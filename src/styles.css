@@ -62,3 +62,25 @@ label.check { justify-content: flex-start; }
 .speed span { margin-right: 4px; }
 .speed button { min-width: 44px; padding: 6px 10px; }
 .speed button.on { background: var(--swim); color: #04121c; border-color: var(--swim); font-weight: 600; }
+.strava { display: flex; flex-direction: column; gap: 10px; background: var(--panel); border-radius: 14px; padding: 14px 16px; }
+.strava-connect {
+  align-self: flex-start; background: #fc5200; color: #fff; font-weight: 600; text-decoration: none;
+  border-radius: 8px; padding: 10px 18px;
+}
+.strava-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.strava-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 420px; overflow-y: auto; }
+.strava-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.strava-list li:first-child { border-top: 0; }
+.strava-list label { flex: 1; justify-content: flex-start; align-items: flex-start; gap: 10px; cursor: pointer; min-width: 0; }
+.strava-list li.blocked { opacity: 0.45; }
+.strava-list li.blocked label { cursor: not-allowed; }
+.strava-list input { margin-top: 4px; }
+.strava-list a { color: #fc5200; font-size: 12px; white-space: nowrap; }
+.strava-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.strava-name small { color: var(--muted); font-size: 12px; }
+.chip { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; margin-top: 2px; white-space: nowrap; color: #04121c; background: var(--run); }
+.chip.swim { background: var(--swim); }
+.chip.bike { background: var(--bike); }
+.strava-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.powered { margin: 0; font-size: 11px; color: var(--muted); text-align: right; }

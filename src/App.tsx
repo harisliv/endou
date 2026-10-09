@@ -7,6 +7,7 @@ import { DURATION_FRAMES, FPS, HEIGHT, WIDTH } from './story/timeline';
 import { checkExportSupport, renderStory, shareOrDownload } from './export/exportVideo';
 import { formatClock, formatDistance } from './story/format';
 import type { Activity } from './model';
+import { StravaPanel } from './strava/StravaPanel';
 
 type ExportState = { kind: 'idle' } | { kind: 'rendering'; progress: number } | { kind: 'done'; message: string } | { kind: 'error'; message: string };
 
@@ -32,6 +33,14 @@ export function App() {
       .catch(() => setSamples([]));
   }, []);
 
+  const showActivity = useCallback((a: Activity, name: string) => {
+    setError(null);
+    setMap(null);
+    setExportState({ kind: 'idle' });
+    setActivity(a);
+    setFileName(name);
+  }, []);
+
   const loadBuffer = useCallback(async (buf: ArrayBuffer, name: string) => {
     setError(null);
     setMap(null);
@@ -39,14 +48,12 @@ export function App() {
     setExportState({ kind: 'idle' });
     setStatus('Reading file…');
     try {
-      const a = await parseFit(buf);
-      setActivity(a);
-      setFileName(name);
+      showActivity(await parseFit(buf), name);
     } catch (e) {
       setStatus(null);
       setError(e instanceof Error ? e.message : 'Could not read this file.');
     }
-  }, []);
+  }, [showActivity]);
 
   useEffect(() => {
     if (!activity) return;
@@ -101,11 +108,12 @@ export function App() {
     <div className="page">
       <header>
         <h1>Race Story</h1>
-        <p>Turn a Garmin FIT file into a 30-second Instagram story. Everything stays on this device; only map tiles are fetched.</p>
+        <p>Turn a Garmin FIT file or your Strava activities into a 30-second Instagram story.</p>
       </header>
 
       <div className="layout">
         <section className="controls">
+          <StravaPanel onActivity={showActivity} />
           <DropZone onFile={(f) => f.arrayBuffer().then((b) => loadBuffer(b, f.name))} />
           {samples.length > 0 && (
             <div className="samples">
