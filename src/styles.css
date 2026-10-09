@@ -1,0 +1,60 @@
+:root {
+  --bg: #0b0f17;
+  --panel: #131a26;
+  --line: #222c3c;
+  --text: #e8ecf3;
+  --muted: #8b96a8;
+  --swim: #38bdf8;
+  --transition: #c3cad6;
+  --bike: #fbbf24;
+  --run: #a78bfa;
+  --hr: #f43f5e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.page { max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; }
+header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.01em; }
+header p { margin: 0 0 24px; color: var(--muted); }
+.layout { display: grid; grid-template-columns: 1fr 380px; gap: 32px; align-items: start; }
+@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
+.controls { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.drop {
+  display: flex; flex-direction: column; gap: 4px; padding: 28px 20px;
+  border: 1.5px dashed var(--line); border-radius: 14px; cursor: pointer; text-align: center;
+  background: var(--panel);
+}
+.drop.over, .drop:hover { border-color: var(--swim); }
+.drop input { display: none; }
+.drop span { color: var(--muted); font-size: 13px; }
+.samples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+button, select {
+  font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer;
+}
+button.primary { background: var(--swim); color: #04121c; border: 0; font-weight: 600; padding: 10px 20px; }
+fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+legend { color: var(--muted); padding: 0 6px; font-size: 13px; }
+label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+label.check { justify-content: flex-start; }
+.summary { background: var(--panel); border-radius: 12px; padding: 12px 16px; }
+.summary ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.summary li b { margin-right: 4px; }
+.summary li.swim b { color: var(--swim); }
+.summary li.transition b { color: var(--transition); }
+.summary li.bike b { color: var(--bike); }
+.summary li.run b, .summary li.other b { color: var(--run); }
+.export { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.export progress { flex: 1; min-width: 120px; }
+.error { color: var(--hr); margin: 0; }
+.status { color: var(--muted); margin: 0; }
+.preview { position: sticky; top: 16px; }
+.placeholder {
+  aspect-ratio: 1080 / 1920; border-radius: 16px; border: 1px dashed var(--line);
+  display: grid; place-items: center; color: var(--muted);
+}
