@@ -5,3 +5,4 @@ samples
 *.zip
 .vercel
 .env*
+!.env.example
