@@ -58,3 +58,7 @@ label.check { justify-content: flex-start; }
   aspect-ratio: 1080 / 1920; border-radius: 16px; border: 1px dashed var(--line);
   display: grid; place-items: center; color: var(--muted);
 }
+.speed { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.speed span { margin-right: 4px; }
+.speed button { min-width: 44px; padding: 6px 10px; }
+.speed button.on { background: var(--swim); color: #04121c; border-color: var(--swim); font-weight: 600; }

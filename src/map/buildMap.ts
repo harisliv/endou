@@ -18,14 +18,37 @@ export type MapOptions = {
 
 export type WaterLabel = { text: string; x: number; y: number; fontSize: number };
 
+/**
+ * A view onto the route. Positions are in "route space": the pixel space of the
+ * whole-route view. On screen, p maps to (p - c) * s + focus.
+ */
+export type Camera = { cx: number; cy: number; s: number };
+
+/** Route-space rectangle. */
+export type Rect = { x: number; y: number; w: number; h: number };
+
+/** A leg's camera. With `follow`, the centre tracks the dot inside that route-space box. */
+export type LegCamera = Camera & { follow?: { x0: number; y0: number; x1: number; y1: number } };
+
+/**
+ * A basemap drawn at zoom `s` for the route-space area `rect`, so zoomed-in
+ * views stay sharp. Its image is rect.w·s × rect.h·s pixels.
+ */
+export type MapLayer = { s: number; rect: Rect; image: string; waterLabel: WaterLabel | null };
+
 export type StoryMap = {
-  /** Static basemap as an SVG data URI (water, parks, main roads). */
-  basemap: string;
-  /** Projected x/y per activity point; null when there is no GPS or the point is trimmed. */
+  /** Sorted from widest (s = 1) to most zoomed in. */
+  layers: MapLayer[];
+  /** Screen point the camera centre is drawn at. */
+  focus: [number, number];
+  /** The whole-route view. */
+  full: Camera;
+  /** One camera per activity leg. */
+  legCams: LegCamera[];
+  /** Route-space x/y per activity point; null when there is no GPS or the point is trimmed. */
   xs: (number | null)[];
   ys: (number | null)[];
   areaName: string | null;
-  waterLabel: WaterLabel | null;
 };
 
 const MAP_COLORS = {
@@ -55,19 +78,32 @@ const PLACE_CLASSES: Record<Exclude<AreaLevel, 'hidden'>, string[]> = {
   neighbourhood: ['suburb', 'quarter', 'neighbourhood', 'village', 'hamlet', 'town', 'city'],
 };
 
+/** How far the camera zooms in, relative to the whole-route view. */
+const SWIM_PADDING = 1.15;
+const RUN_PADDING = 1.5;
+const MAX_ZOOM_IN = 24;
+/** The run is zoomed in, but less than the swim. */
+const RUN_VS_SWIM = 0.5;
+/** Largest basemap image side, in pixels. */
+const MAX_LAYER_PX = 4096;
+
 export async function buildStoryMap(activity: Activity, opts: MapOptions): Promise<StoryMap> {
   const total = activity.points[activity.points.length - 1]?.dist ?? 0;
+  // Trimming hides home; a swim cannot reveal it, so swim points are never trimmed.
+  const isSwim = new Uint8Array(activity.points.length);
+  for (const leg of activity.legs) if (leg.kind === 'swim') isSwim.fill(1, leg.firstPoint, leg.lastPoint);
   const visible = activity.points.map(
-    (p) => p.lat !== null && p.lon !== null && p.dist >= opts.trimMeters && p.dist <= total - opts.trimMeters,
+    (p, i) => p.lat !== null && p.lon !== null && (isSwim[i] === 1 || (p.dist >= opts.trimMeters && p.dist <= total - opts.trimMeters)),
   );
   const coords: LonLat[] = activity.points.filter((_, i) => visible[i]).map((p) => [p.lon!, p.lat!]);
+  const focus: [number, number] = [(opts.routeBox[0][0] + opts.routeBox[1][0]) / 2, (opts.routeBox[0][1] + opts.routeBox[1][1]) / 2];
+  const full: Camera = { cx: focus[0], cy: focus[1], s: 1 };
   if (coords.length < 2) {
-    return { basemap: '', xs: activity.points.map(() => null), ys: activity.points.map(() => null), areaName: null, waterLabel: null };
+    const nulls = activity.points.map(() => null);
+    return { layers: [], focus, full, legCams: activity.legs.map(() => full), xs: nulls, ys: nulls, areaName: null };
   }
 
-  const projection = geoMercator().fitExtent(opts.routeBox, { type: 'MultiPoint', coordinates: coords });
-  const project = (c: LonLat) => projection(c) as [number, number];
-
+  const master = geoMercator().fitExtent(opts.routeBox, { type: 'MultiPoint', coordinates: coords });
   const xs: (number | null)[] = [];
   const ys: (number | null)[] = [];
   activity.points.forEach((p, i) => {
@@ -76,36 +112,125 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
       ys.push(null);
       return;
     }
-    const [x, y] = project([p.lon!, p.lat!]);
-    xs.push(round(x));
-    ys.push(round(y));
+    const [x, y] = master([p.lon!, p.lat!]) as [number, number];
+    xs.push(Math.round(x * 100) / 100);
+    ys.push(Math.round(y * 100) / 100);
   });
 
+  const boxW = opts.routeBox[1][0] - opts.routeBox[0][0];
+  const boxH = opts.routeBox[1][1] - opts.routeBox[0][1];
+  const fitLeg = (from: number, to: number, padding: number): Camera | null => {
+    const box = legBox(xs, ys, from, to);
+    if (!box) return null;
+    const s = Math.min(boxW / Math.max(1, (box.x1 - box.x0) * padding), boxH / Math.max(1, (box.y1 - box.y0) * padding), MAX_ZOOM_IN);
+    return { cx: (box.x0 + box.x1) / 2, cy: (box.y0 + box.y1) / 2, s: Math.max(1, s) };
+  };
+
+  const swimCams = activity.legs.map((l) => (l.kind === 'swim' ? fitLeg(l.firstPoint, l.lastPoint, SWIM_PADDING) : null));
+  const swimZoom = Math.max(0, ...swimCams.map((c) => c?.s ?? 0));
+  const legCams: LegCamera[] = activity.legs.map((l, li) => {
+    if (l.kind === 'swim') return swimCams[li] ?? full;
+    if (l.kind !== 'run') return full;
+    const fit = fitLeg(l.firstPoint, l.lastPoint, RUN_PADDING);
+    if (!fit) return full;
+    if (!swimZoom) return fit;
+    const target = Math.max(1, swimZoom * RUN_VS_SWIM);
+    if (fit.s >= target) return { ...fit, s: target };
+    // The whole run doesn't fit at this zoom: follow the dot instead.
+    const box = legBox(xs, ys, l.firstPoint, l.lastPoint)!;
+    const bw = box.x1 - box.x0;
+    const bh = box.y1 - box.y0;
+    const s = Math.max(1, Math.min(target, (MAX_LAYER_PX - opts.width) / Math.max(1, bw), (MAX_LAYER_PX - opts.height) / Math.max(1, bh)));
+    return { cx: fit.cx, cy: fit.cy, s, follow: box };
+  });
+
+  // One basemap per distinct camera; the whole-route one first.
+  const layerSpecs: { s: number; rect: Rect }[] = [{ s: 1, rect: viewRect(full, focus, opts) }];
+  for (const cam of legCams) {
+    if (cam.s <= 1.05) continue;
+    const rect = cam.follow
+      ? {
+          x: cam.follow.x0 - focus[0] / cam.s,
+          y: cam.follow.y0 - focus[1] / cam.s,
+          w: cam.follow.x1 - cam.follow.x0 + opts.width / cam.s,
+          h: cam.follow.y1 - cam.follow.y0 + opts.height / cam.s,
+        }
+      : viewRect(cam, focus, opts);
+    if (!layerSpecs.some((l) => Math.abs(l.s - cam.s) < 0.01 && Math.abs(l.rect.x - rect.x) < 1 && Math.abs(l.rect.y - rect.y) < 1)) {
+      layerSpecs.push({ s: cam.s, rect });
+    }
+  }
+
+  // Large water bodies and town names often only appear in lower-zoom tiles.
+  const center = master.invert!(focus)! as LonLat;
+  const labelZ = 11;
+  const labelTiles = [-1, 0, 1].flatMap((dx) =>
+    [-1, 0, 1].map((dy) => ({ x: Math.floor(lonToTileX(center[0], labelZ)) + dx, y: Math.floor(latToTileY(center[1], labelZ)) + dy, z: labelZ })),
+  );
+  const labelFeatures = await fetchTiles(labelTiles);
+  const waterName = pickWaterName(labelFeatures, center);
+
+  const layers = await Promise.all(
+    layerSpecs.map(async ({ s: zoom, rect }) => {
+      // Same mercator as the master view, scaled to this layer: pixel q = (p - rect origin) · zoom.
+      const [tx, ty] = master.translate();
+      const projection = geoMercator()
+        .scale(master.scale() * zoom)
+        .translate([(tx - rect.x) * zoom, (ty - rect.y) * zoom]);
+      const width = Math.round(rect.w * zoom);
+      const height = Math.round(rect.h * zoom);
+      const { image, waterPath, features } = await drawBasemap(projection, width, height);
+      // Whole-route layer: keep the label between the panels. Zoomed layers: anywhere.
+      const labelBox: [[number, number], [number, number]] = zoom === 1 ? opts.labelBox : [[0, 0], [width, height]];
+      const waterLabel = placeWaterLabel(
+        waterName,
+        waterPath,
+        xs.map((x) => (x === null ? null : (x - rect.x) * zoom)),
+        ys.map((y) => (y === null ? null : (y - rect.y) * zoom)),
+        { width, height, labelBox },
+      );
+      return { layer: { s: zoom, rect, image, waterLabel } satisfies MapLayer, features };
+    }),
+  );
+
+  const allLabels = [...layers[0].features, ...labelFeatures];
+  return {
+    layers: layers.map((l) => l.layer).sort((a, b) => a.s - b.s),
+    focus,
+    full,
+    legCams,
+    xs,
+    ys,
+    areaName: opts.areaLevel === 'hidden' ? null : pickArea(allLabels, center, opts.areaLevel),
+  };
+}
+
+/** Route-space area a static camera sees. */
+function viewRect(cam: Camera, focus: [number, number], opts: MapOptions): Rect {
+  return { x: cam.cx - focus[0] / cam.s, y: cam.cy - focus[1] / cam.s, w: opts.width / cam.s, h: opts.height / cam.s };
+}
+
+function legBox(xs: (number | null)[], ys: (number | null)[], from: number, to: number) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let k = from; k < to; k++) {
+    const x = xs[k], y = ys[k];
+    if (x === null || y === null) continue;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  return Number.isFinite(x0) ? { x0, y0, x1, y1 } : null;
+}
+
+async function drawBasemap(projection: ReturnType<typeof geoMercator>, width: number, height: number) {
+  const project = (c: LonLat) => projection(c) as [number, number];
   const [west, north] = projection.invert!([0, 0])!;
-  const [east, south] = projection.invert!([opts.width, opts.height])!;
+  const [east, south] = projection.invert!([width, height])!;
   const cardBBox: BBox = { west, south, east, north };
 
   // d3 mercator: world width in px = 2π·scale. Vector tiles are designed for 512 px.
   const preferredZoom = Math.log2((2 * Math.PI * projection.scale()) / 512) + 0.5;
   const z = pickZoom(cardBBox, preferredZoom);
-  const tiles = tilesForBBox(cardBBox, z);
-
-  // Large water bodies and town names often only appear in lower-zoom tiles.
-  const center = projection.invert!([(opts.routeBox[0][0] + opts.routeBox[1][0]) / 2, (opts.routeBox[0][1] + opts.routeBox[1][1]) / 2])!;
-  const labelZ = Math.min(z, 11);
-  const labelTiles = [-1, 0, 1].flatMap((dx) =>
-    [-1, 0, 1].map((dy) => ({
-      x: Math.floor(lonToTileX(center[0], labelZ)) + dx,
-      y: Math.floor(latToTileY(center[1], labelZ)) + dy,
-      z: labelZ,
-    })),
-  );
-
-  const [features, labelFeatures] = await Promise.all([
-    fetchTiles(tiles),
-    labelZ === z ? Promise.resolve([] as TileFeature[]) : fetchTiles(labelTiles),
-  ]);
-  const allLabels = [...features, ...labelFeatures];
+  const features = await fetchTiles(tilesForBBox(cardBBox, z));
 
   const water: string[] = [];
   const parks: string[] = [];
@@ -122,7 +247,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
   roads.sort((a, b) => a.style.width - b.style.width);
 
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${opts.width}" height="${opts.height}" viewBox="0 0 ${opts.width} ${opts.height}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `<rect width="100%" height="100%" fill="${MAP_COLORS.land}"/>`,
     `<path fill="${MAP_COLORS.park}" fill-rule="nonzero" d="${parks.join('')}"/>`,
     `<path fill="${MAP_COLORS.water}" fill-rule="nonzero" d="${water.join('')}"/>`,
@@ -132,13 +257,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     `</svg>`,
   ].join('');
 
-  return {
-    basemap: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-    xs,
-    ys,
-    areaName: opts.areaLevel === 'hidden' ? null : pickArea(allLabels, center as LonLat, opts.areaLevel),
-    waterLabel: placeWaterLabel(pickWaterName(allLabels, center as LonLat), water.join(''), xs, ys, opts),
-  };
+  return { image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, waterPath: water.join(''), features };
 }
 
 const round = (v: number) => Math.round(v * 10) / 10;
@@ -202,7 +321,7 @@ function placeWaterLabel(
   waterPath: string,
   xs: (number | null)[],
   ys: (number | null)[],
-  opts: MapOptions,
+  opts: { width: number; height: number; labelBox: [[number, number], [number, number]] },
 ): WaterLabel | null {
   if (!text || !waterPath || typeof document === 'undefined') return null;
   const cell = 12;

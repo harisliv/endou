@@ -21,6 +21,7 @@ export function App() {
   const [showHr, setShowHr] = useState(true);
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
   const [samples, setSamples] = useState<string[]>([]);
+  const [speed, setSpeed] = useState<1 | 2 | 3>(1);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -100,7 +101,7 @@ export function App() {
     <div className="page">
       <header>
         <h1>Race Story</h1>
-        <p>Turn a Garmin FIT file into a 15-second Instagram story. Everything stays on this device; only map tiles are fetched.</p>
+        <p>Turn a Garmin FIT file into a 30-second Instagram story. Everything stays on this device; only map tiles are fetched.</p>
       </header>
 
       <div className="layout">
@@ -191,10 +192,21 @@ export function App() {
               controls
               loop
               autoPlay
+              playbackRate={speed}
               acknowledgeRemotionLicense
             />
           ) : (
             <div className="placeholder">Preview appears here</div>
+          )}
+          {props && (
+            <div className="speed" role="group" aria-label="Preview speed">
+              <span>⏩ Speed</span>
+              {([1, 2, 3] as const).map((s) => (
+                <button key={s} type="button" aria-pressed={speed === s} className={speed === s ? 'on' : ''} onClick={() => setSpeed(s)}>
+                  {s}×
+                </button>
+              ))}
+            </div>
           )}
         </section>
       </div>

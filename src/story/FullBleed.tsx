@@ -3,9 +3,10 @@ import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotio
 import { loadFont as loadBarlow } from '@remotion/google-fonts/BarlowCondensed';
 import { loadFont as loadInter } from '@remotion/google-fonts/Inter';
 import { COLORS, type Activity } from '../model';
-import type { StoryMap } from '../map/buildMap';
+import type { StoryMap, WaterLabel } from '../map/buildMap';
+import { cameraAt, layerOpacities, layerTransform, routeToScreen } from './camera';
 import { formatClock, formatDistance, formatPace } from './format';
-import { activityTitle, buildSegments, DRAW_END, frameState, HEIGHT, legAvgSpeed, pointAt, WIDTH } from './timeline';
+import { activityTitle, buildSegments, frameState, HEIGHT, legAvgSpeed, OUTRO_END, pointAt, WIDTH } from './timeline';
 
 const { fontFamily: display } = loadBarlow('normal', { weights: ['500', '700', '800'], subsets: ['latin'] });
 const { fontFamily: body } = loadInter('normal', { weights: ['400', '600'], subsets: ['latin'] });
@@ -39,55 +40,68 @@ export const FullBleed: React.FC<StoryProps> = ({ activity, map, showHr }) => {
   const p1 = activity.points[Math.min(i + 1, activity.points.length - 1)];
 
   const basePath = useMemo(() => pathBetween(map, 0, activity.points.length), [map, activity]);
+  const finished = state.phase === 'outro' || state.phase === 'totals';
   const legPaths = activity.legs.map((l, li) => {
     if (li > state.legIndex || state.phase === 'intro') return '';
-    if (li < state.legIndex || state.phase === 'totals') return pathBetween(map, l.firstPoint, l.lastPoint);
+    if (li < state.legIndex || finished) return pathBetween(map, l.firstPoint, l.lastPoint);
     return pathBetween(map, l.firstPoint, Math.min(i + 1, l.lastPoint), dotXY(map, i, frac));
   });
-  const dot = state.phase === 'intro' ? firstVisible(map) : dotXY(map, i, frac);
+  const dotRoute = state.phase === 'intro' ? firstVisible(map) : dotXY(map, i, frac);
+
+  const cam = cameraAt(frame, segments, map, activity);
+  const view = routeToScreen(cam, map.focus);
+  const dot = dotRoute ? [dotRoute[0] * view.s + view.tx, dotRoute[1] * view.s + view.ty] : null;
+  const opacities = layerOpacities(map.layers, cam);
 
   const mapIn = interpolate(frame, [0, 18], [0, 1], { extrapolateRight: 'clamp' });
   const isTransition = leg.kind === 'transition';
   const speed = p0.speed + (p1.speed - p0.speed) * frac;
   const pace = formatPace(leg.kind, speed);
   const hr = p0.hr ?? p1.hr;
+  const routeStroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.bg, fontFamily: body, color: 'white' }}>
-      {map.basemap && <Img src={map.basemap} style={{ position: 'absolute', inset: 0, width: WIDTH, height: HEIGHT, opacity: mapIn }} />}
-      {map.waterLabel && (
-        <div
-          style={{
-            position: 'absolute',
-            left: map.waterLabel.x - 500,
-            top: map.waterLabel.y - map.waterLabel.fontSize,
-            width: 1000,
-            textAlign: 'center',
-            fontFamily: display,
-            fontStyle: 'italic',
-            fontWeight: 500,
-            fontSize: map.waterLabel.fontSize,
-            lineHeight: `${map.waterLabel.fontSize * 2}px`,
-            letterSpacing: '0.3em',
-            color: '#3d6a92',
-            opacity: mapIn,
-          }}
-        >
-          {map.waterLabel.text}
-        </div>
-      )}
+    <AbsoluteFill style={{ backgroundColor: COLORS.bg, fontFamily: body, color: 'white', overflow: 'hidden' }}>
+      <AbsoluteFill style={{ opacity: mapIn }}>
+        {map.layers.map((layer, li) => {
+          if (opacities[li] <= 0) return null;
+          const t = layerTransform(layer, cam, map.focus);
+          const width = Math.round(layer.rect.w * layer.s);
+          const height = Math.round(layer.rect.h * layer.s);
+          return (
+            <div
+              key={li}
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width,
+                height,
+                transformOrigin: '0 0',
+                transform: `translate(${t.tx}px, ${t.ty}px) scale(${t.r})`,
+                opacity: opacities[li],
+              }}
+            >
+              <Img src={layer.image} style={{ position: 'absolute', left: 0, top: 0, width, height }} />
+              {layer.waterLabel && <WaterName label={layer.waterLabel} />}
+            </div>
+          );
+        })}
+      </AbsoluteFill>
 
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, opacity: mapIn }}>
-        <path d={basePath} fill="none" stroke="#05070c" strokeOpacity={0.85} strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" />
-        <path d={basePath} fill="none" stroke="#ffffff" strokeOpacity={0.2} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
-        {legPaths.map((d, li) =>
-          d ? (
-            <g key={li}>
-              <path d={d} fill="none" stroke="#05070c" strokeWidth={17} strokeLinecap="round" strokeLinejoin="round" />
-              <path d={d} fill="none" stroke={legColor(activity.legs[li].kind)} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />
-            </g>
-          ) : null,
-        )}
+        <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
+          <path d={basePath} {...routeStroke} stroke="#05070c" strokeOpacity={0.85} strokeWidth={14} />
+          <path d={basePath} {...routeStroke} stroke="#ffffff" strokeOpacity={0.2} strokeWidth={5} />
+          {legPaths.map((d, li) =>
+            d ? (
+              <g key={li}>
+                <path d={d} {...routeStroke} stroke="#05070c" strokeWidth={17} />
+                <path d={d} {...routeStroke} stroke={legColor(activity.legs[li].kind)} strokeWidth={8} />
+              </g>
+            ) : null,
+          )}
+        </g>
         {dot && <Dot x={dot[0]} y={dot[1]} color={legColor(leg.kind)} frame={frame} pulse={isTransition && state.phase === 'draw'} />}
       </svg>
 
@@ -102,12 +116,33 @@ export const FullBleed: React.FC<StoryProps> = ({ activity, map, showHr }) => {
         frame={frame}
       />
 
-      <div style={{ position: 'absolute', right: 28, bottom: 22, fontSize: 20, color: 'rgba(255,255,255,0.45)' }}>© OpenStreetMap</div>
-
-      {state.phase === 'totals' && <Totals activity={activity} showHr={showHr} frame={frame - DRAW_END} />}
+      {state.phase === 'totals' && <Totals activity={activity} showHr={showHr} frame={frame - OUTRO_END} />}
     </AbsoluteFill>
   );
 };
+
+function WaterName({ label }: { label: WaterLabel }) {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: label.x - 500,
+        top: label.y - label.fontSize,
+        width: 1000,
+        textAlign: 'center',
+        fontFamily: display,
+        fontStyle: 'italic',
+        fontWeight: 500,
+        fontSize: label.fontSize,
+        lineHeight: `${label.fontSize * 2}px`,
+        letterSpacing: '0.3em',
+        color: '#3d6a92',
+      }}
+    >
+      {label.text}
+    </div>
+  );
+}
 
 function TopPanel({ activity, map, frame, state }: { activity: Activity; map: StoryMap; frame: number; state: ReturnType<typeof frameState> }) {
   const leg = activity.legs[state.legIndex];
@@ -383,6 +418,25 @@ function Totals({ activity, showHr, frame }: { activity: Activity; showHr: boole
             </div>
           );
         })}
+      </div>
+
+      {/* End title crediting the map data, as the OpenStreetMap licence (ODbL) requires. */}
+      <div
+        style={{
+          ...appear(40),
+          position: 'absolute',
+          left: SIDE,
+          right: SIDE,
+          bottom: 380,
+          textAlign: 'center',
+          fontSize: 26,
+          lineHeight: '40px',
+          color: 'rgba(255,255,255,0.55)',
+        }}
+      >
+        Map data from OpenStreetMap
+        <br />
+        <span style={{ fontSize: 22, color: 'rgba(255,255,255,0.4)' }}>openstreetmap.org/copyright</span>
       </div>
     </AbsoluteFill>
   );
