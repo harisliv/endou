@@ -17,8 +17,28 @@ export type StravaActivity = {
   startLatLng: [number, number] | null;
   endLatLng: [number, number] | null;
   avgHr: number | null;
+  /** Recorded on a trainer or treadmill. */
+  trainer: boolean;
+  /** Recording device as Strava names it, e.g. "Garmin Forerunner 965". */
+  device: string | null;
 };
 
+export type StravaLap = {
+  /** ISO start time. */
+  start: string;
+  /** Wall-clock seconds. */
+  elapsed: number;
+  /** Metres. */
+  distance: number;
+  /** m/s over moving time. */
+  avgSpeed: number;
+  avgHr: number | null;
+  /** Null when Strava only estimated the power. */
+  avgWatts: number | null;
+  avgCadence: number | null;
+};
+
+/** Everything recorded during one activity: the streams plus the laps. */
 export type StravaStreams = {
   /** Seconds since activity start. */
   time: number[];
@@ -28,4 +48,6 @@ export type StravaStreams = {
   heartrate: number[] | null;
   /** Smoothed speed in m/s. */
   velocity: number[] | null;
+  watts: (number | null)[] | null;
+  laps: StravaLap[];
 };

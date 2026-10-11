@@ -45,7 +45,10 @@ function devStravaApi(): Plugin {
           const url = `http://${req.headers.host}${req.originalUrl ?? req.url}`;
           const headers = new Headers();
           for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
-          const response = await handleStrava(new Request(url, { method: req.method, headers }), env);
+          const chunks: Buffer[] = [];
+          if (req.method !== 'GET' && req.method !== 'HEAD') for await (const c of req) chunks.push(c as Buffer);
+          const body = chunks.length ? Buffer.concat(chunks) : undefined;
+          const response = await handleStrava(new Request(url, { method: req.method, headers, body }), env);
           res.statusCode = response.status;
           response.headers.forEach((v, k) => k !== 'set-cookie' && res.setHeader(k, v));
           const cookies = response.headers.getSetCookie();

@@ -1,7 +1,8 @@
 // Joins separate Strava activities (a swim, a ride, a run…) into one
 // multisport Activity, the same shape a Garmin multisport FIT file produces.
 
-import type { Activity, Leg, LegKind, TrackPoint } from '../model';
+import type { Activity, Leg, LegKind, SceneHints, TrackPoint } from '../model';
+import { classifyLaps, type RawLap } from '../laps';
 import type { StravaActivity, StravaStreams } from './types';
 
 /** Longest pause allowed between one activity ending and the next starting. */
@@ -55,6 +56,7 @@ export function buildActivity(parts: Part[]): Activity {
   const t0 = startMs(sorted[0].summary);
   const points: TrackPoint[] = [];
   const legs: Leg[] = [];
+  const laps: RawLap[] = [];
   let distOffset = 0;
   let transitions = 0;
 
@@ -75,6 +77,7 @@ export function buildActivity(parts: Part[]): Activity {
     streams.time.forEach((time, k) => {
       const ll = streams.latlng?.[k];
       const hr = streams.heartrate?.[k];
+      const w = streams.watts?.[k];
       points.push({
         t: Math.max(lastT, offset + time),
         lat: ll ? ll[0] : null,
@@ -82,8 +85,21 @@ export function buildActivity(parts: Part[]): Activity {
         dist: distOffset + (streams.distance?.[k] ?? 0),
         speed: streams.velocity?.[k] ?? 0,
         hr: typeof hr === 'number' && hr > 0 ? hr : null,
+        watts: typeof w === 'number' ? w : null,
       });
     });
+    for (const lap of streams.laps) {
+      const start = (Date.parse(lap.start) - t0) / 1000;
+      laps.push({
+        start,
+        end: start + lap.elapsed,
+        distance: lap.distance,
+        avgSpeed: lap.avgSpeed,
+        avgHr: lap.avgHr === null ? null : Math.round(lap.avgHr),
+        avgWatts: lap.avgWatts === null ? null : Math.round(lap.avgWatts),
+        avgCadence: lap.avgCadence === null ? null : Math.round(lap.avgCadence),
+      });
+    }
     // The transition is drawn as a connector from the previous track's last point to this one's first.
     if (transition) {
       transition.firstPoint = Math.max(0, first - 1);
@@ -108,6 +124,7 @@ export function buildActivity(parts: Part[]): Activity {
   const hrTime = withHr.reduce((a, l) => a + (l.end - l.start), 0);
 
   return {
+    source: { from: 'strava', devices: sorted.map((p) => p.summary.device).filter((d): d is string => !!d) },
     startTime: new Date(t0).toISOString(),
     duration: legs[legs.length - 1].end,
     distance: legs.reduce((a, l) => a + l.distance, 0),
@@ -115,8 +132,20 @@ export function buildActivity(parts: Part[]): Activity {
     maxHr: hrs.length ? Math.max(...hrs) : null,
     legs,
     points,
+    laps: classifyLaps(laps.sort((a, b) => a.start - b.start)),
+    hints: sorted.length === 1 ? hintsFor(sorted[0]) : {},
     isMultisport: legs.length > 1,
     hasGps: points.some((p) => p.lat !== null),
+  };
+}
+
+/** Strava has no pool flag, but a swim without GPS is a pool swim. */
+function hintsFor({ summary, streams }: Part): SceneHints {
+  const kind = legKindOf(summary.sportType);
+  const gps = !!streams.latlng?.length;
+  return {
+    pool: kind === 'swim' && !gps,
+    indoor: kind === 'bike' && (summary.trainer || summary.sportType === 'VirtualRide' || !gps),
   };
 }
 

@@ -20,6 +20,7 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -90,6 +91,8 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
     setMe({ configured: true, connected: false });
     setActivities([]);
     setSelected([]);
+    // Strava API Policy 2.5: confirm the deletion to the athlete in writing.
+    setNotice('Disconnected. Your Strava access is revoked and endou keeps no Strava data about you.');
   };
 
   if (!me) return null;
@@ -106,6 +109,7 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
           Connect with Strava
         </a>
         <span className="status">Pick recent activities and join a swim, ride and run into one story.</span>
+        {notice && <p className="status">{notice}</p>}
         {error && <p className="error">{error}</p>}
       </div>
     );

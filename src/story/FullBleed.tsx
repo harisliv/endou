@@ -1,15 +1,11 @@
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
-import { loadFont as loadBarlow } from '@remotion/google-fonts/BarlowCondensed';
-import { loadFont as loadInter } from '@remotion/google-fonts/Inter';
 import { COLORS, type Activity } from '../model';
 import type { StoryMap, WaterLabel } from '../map/buildMap';
 import { cameraAt, layerOpacities, layerTransform, routeToScreen } from './camera';
 import { formatClock, formatDistance, formatPace } from './format';
 import { activityTitle, buildSegments, frameState, HEIGHT, legAvgSpeed, OUTRO_END, pointAt, WIDTH } from './timeline';
-
-const { fontFamily: display } = loadBarlow('normal', { weights: ['500', '700', '800'], subsets: ['latin'] });
-const { fontFamily: body } = loadInter('normal', { weights: ['400', '600'], subsets: ['latin'] });
+import { body, DeviceCredit, display, Heart, SIDE, SourceCredits, Stat } from './ui';
 
 export type StoryProps = {
   activity: Activity;
@@ -27,7 +23,6 @@ export const FULL_BLEED_LABEL_BOX: [[number, number], [number, number]] = [
   [1040, 1330],
 ];
 
-const SIDE = 72;
 const legColor = (kind: Activity['legs'][number]['kind']) => COLORS[kind];
 
 export const FullBleed: React.FC<StoryProps> = ({ activity, map, showHr }) => {
@@ -204,6 +199,7 @@ function TopPanel({ activity, map, frame, state }: { activity: Activity; map: St
           {formatClock(state.t, activity.duration >= 3600)}
         </span>
       </div>
+      <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
     </div>
   );
 }
@@ -334,20 +330,6 @@ function HrLine({ activity, t, top, width }: { activity: Activity; t: number; to
   );
 }
 
-function Heart({ hr, frame, size }: { hr: number | null; frame: number; size: number }) {
-  // Beat at the actual heart rate.
-  const phase = ((frame / 30) * ((hr ?? 60) / 60)) % 1;
-  const beat = 1 + 0.16 * Math.max(0, Math.sin(phase * Math.PI * 2)) ** 3;
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" style={{ transform: `scale(${beat})` }}>
-      <path
-        d="M12 21s-7.5-4.6-10-9.4C.4 8.4 2.2 4.5 6 4.5c2.2 0 3.6 1.3 6 3.6 2.4-2.3 3.8-3.6 6-3.6 3.8 0 5.6 3.9 4 7.1C19.5 16.4 12 21 12 21z"
-        fill={COLORS.hr}
-      />
-    </svg>
-  );
-}
-
 function Dot({ x, y, color, frame, pulse }: { x: number; y: number; color: string; frame: number; pulse: boolean }) {
   const ring = pulse ? (frame % 24) / 24 : 0;
   return (
@@ -379,6 +361,7 @@ function Totals({ activity, showHr, frame }: { activity: Activity; showHr: boole
       <div style={{ ...appear(6), fontFamily: display, fontWeight: 800, fontSize: 230, lineHeight: '230px' }}>
         {formatClock(activity.duration * countUp(6), activity.duration >= 3600)}
       </div>
+      <DeviceCredit activity={activity} />
 
       <div style={{ display: 'flex', gap: 80, marginTop: 24 }}>
         <Stat label="DISTANCE" value={dist.value} unit={dist.unit} style={appear(12)} />
@@ -438,19 +421,8 @@ function Totals({ activity, showHr, frame }: { activity: Activity; showHr: boole
         <br />
         <span style={{ fontSize: 22, color: 'rgba(255,255,255,0.4)' }}>openstreetmap.org/copyright</span>
       </div>
+      <SourceCredits activity={activity} bottom={300} />
     </AbsoluteFill>
-  );
-}
-
-function Stat({ label, value, unit, color, style }: { label: string; value: string; unit: string; color?: string; style: React.CSSProperties }) {
-  return (
-    <div style={style}>
-      <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: '0.2em', color: 'rgba(255,255,255,0.55)' }}>{label}</div>
-      <div style={{ fontFamily: display, fontWeight: 700, fontSize: 96, lineHeight: '100px', color: color ?? 'white' }}>
-        {value}
-        <span style={{ fontSize: 40, fontWeight: 500, color: 'rgba(255,255,255,0.6)', marginLeft: 10 }}>{unit}</span>
-      </div>
-    </div>
   );
 }
 

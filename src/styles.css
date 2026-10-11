@@ -84,3 +84,4 @@ label.check { justify-content: flex-start; }
 .strava-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 .powered { margin: 0; font-size: 11px; color: var(--muted); text-align: right; }
+.hint { font-size: 13px; margin-top: -6px; }

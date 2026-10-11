@@ -5,10 +5,12 @@
 //   GET  /api/strava/login       redirect to Strava's consent screen
 //   GET  /api/strava/callback    code -> tokens, stored in a sealed cookie
 //   GET  /api/strava/activities  recent activities, ?page=1
-//   GET  /api/strava/streams     GPS/time/HR streams, ?id=123
-//   POST /api/strava/logout      deauthorize and forget the tokens
+//   GET  /api/strava/streams     GPS/time/HR/power streams and laps, ?id=123
+//   POST /api/strava/logout      revoke the tokens and forget them
+//   GET  /api/strava/webhook     Strava's subscription check (hub.challenge echo)
+//   POST /api/strava/webhook     Strava's push events (deauthorize, activity create/update/delete)
 
-import type { StravaActivity, StravaMe, StravaStreams } from '../src/strava/types';
+import type { StravaActivity, StravaLap, StravaMe, StravaStreams } from '../src/strava/types';
 import { cookie, readCookie, seal, unseal } from './session.js';
 
 export type StravaEnv = {
@@ -16,6 +18,8 @@ export type StravaEnv = {
   STRAVA_CLIENT_SECRET?: string;
   /** Any long random string; encrypts the session cookie. */
   SESSION_SECRET?: string;
+  /** Any random string; Strava echoes it back when the webhook subscription is created. */
+  STRAVA_WEBHOOK_VERIFY_TOKEN?: string;
 };
 
 type Config = { clientId: string; clientSecret: string; secret: string };
@@ -41,6 +45,7 @@ export async function handleStrava(request: Request, env: StravaEnv): Promise<Re
   const config = readConfig(env);
 
   if (request.method === 'GET' && action === 'me') return me(request, config);
+  if (action === 'webhook') return webhook(request, url, env);
   if (!config) return json({ error: 'Strava is not configured on this server.' }, 503);
 
   if (request.method === 'GET') {
@@ -72,7 +77,9 @@ function login(request: Request, config: Config): Response {
     redirect_uri: `${new URL(request.url).origin}/api/strava/callback`,
     response_type: 'code',
     approval_prompt: 'auto',
-    scope: 'read,activity:read_all',
+    // activity:read, not read_all: Strava then leaves out privacy-zone points and "Only You"
+    // activities, so a video someone shares can never reveal a hidden start or finish.
+    scope: 'read,activity:read',
     state,
   }).toString();
   return redirect(authorize.toString(), [cookie(request, STATE, state, 600)]);
@@ -99,10 +106,47 @@ async function callback(request: Request, config: Config): Promise<Response> {
 
 async function logout(request: Request, config: Config): Promise<Response> {
   const session = await unseal<Session>(readCookie(request, SESSION), config.secret);
-  if (session && session.expiresAt > Date.now() / 1000) {
-    await fetch('https://www.strava.com/oauth/deauthorize', { method: 'POST', headers: { authorization: `Bearer ${session.access}` } }).catch(() => {});
+  if (session) {
+    // Revoking the refresh token also revokes its access tokens, and works after the access token expired.
+    await fetch('https://www.strava.com/oauth/revoke', {
+      method: 'POST',
+      headers: { authorization: `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString('base64')}` },
+      body: new URLSearchParams({ token: session.refresh, token_type_hint: 'refresh_token' }),
+    }).catch(() => {});
   }
   return new Response(null, { status: 204, headers: { 'set-cookie': cookie(request, SESSION, '', 0) } });
+}
+
+type WebhookEvent = {
+  object_type: 'activity' | 'athlete';
+  object_id: number;
+  aspect_type: 'create' | 'update' | 'delete';
+  owner_id: number;
+  updates?: Record<string, string>;
+};
+
+/**
+ * Strava pushes deauthorizations and activity deletions here. Nothing about an athlete is
+ * stored server-side (tokens live in their own cookie, streams are never kept), so there is
+ * nothing to purge yet; once a database holds anything keyed by athlete, delete it here
+ * (Policy 6.3: within 48 h of an activity deletion; 7.4: within 30 days of a revocation).
+ * Strava expects a 200 within two seconds, so keep any work here short or queue it.
+ */
+async function webhook(request: Request, url: URL, env: StravaEnv): Promise<Response> {
+  const verifyToken = env.STRAVA_WEBHOOK_VERIFY_TOKEN;
+  if (!verifyToken) return json({ error: 'Webhook is not configured on this server.' }, 503);
+
+  if (request.method === 'GET') {
+    const p = url.searchParams;
+    if (p.get('hub.mode') !== 'subscribe' || p.get('hub.verify_token') !== verifyToken) return json({ error: 'Forbidden' }, 403);
+    return json({ 'hub.challenge': p.get('hub.challenge') ?? '' });
+  }
+  if (request.method === 'POST') {
+    const event = (await request.json().catch(() => null)) as WebhookEvent | null;
+    if (!event) return json({ error: 'Bad event.' }, 400);
+    return json({ ok: true });
+  }
+  return json({ error: 'Not found' }, 404);
 }
 
 /** Runs `fn` with a valid access token, refreshing it (and the cookie) when it is about to expire. */
@@ -153,6 +197,19 @@ type RawActivity = {
   end_latlng?: number[];
   average_heartrate?: number;
   manual?: boolean;
+  trainer?: boolean;
+  device_name?: string;
+};
+
+type RawLap = {
+  start_date: string;
+  elapsed_time: number;
+  distance: number;
+  average_speed?: number;
+  average_heartrate?: number;
+  average_watts?: number;
+  device_watts?: boolean;
+  average_cadence?: number;
 };
 
 const latLng = (v: number[] | undefined): [number, number] | null => (Array.isArray(v) && v.length === 2 ? [v[0], v[1]] : null);
@@ -175,6 +232,8 @@ async function activities(url: URL, token: string): Promise<Response> {
       startLatLng: latLng(a.start_latlng),
       endLatLng: latLng(a.end_latlng),
       avgHr: a.average_heartrate ?? null,
+      trainer: a.trainer ?? false,
+      device: a.device_name ?? null,
     }));
   return json({ activities: list, hasMore: raw.length === PER_PAGE });
 }
@@ -182,15 +241,31 @@ async function activities(url: URL, token: string): Promise<Response> {
 async function streams(url: URL, token: string): Promise<Response> {
   const id = url.searchParams.get('id') ?? '';
   if (!/^\d+$/.test(id)) return json({ error: 'Bad activity id.' }, 400);
-  const got = await stravaGet(`/activities/${id}/streams?keys=time,latlng,distance,heartrate,velocity_smooth&key_by_type=true`, token);
+  const [got, gotLaps] = await Promise.all([
+    stravaGet(`/activities/${id}/streams?keys=time,latlng,distance,heartrate,velocity_smooth,watts&key_by_type=true`, token),
+    stravaGet(`/activities/${id}/laps`, token),
+  ]);
   if ('error' in got) return got.error;
+  if ('error' in gotLaps) return gotLaps.error;
   const s = got.data as Partial<Record<string, { data: unknown[] }>>;
+  const laps: StravaLap[] = (gotLaps.data as RawLap[]).map((l) => ({
+    start: l.start_date,
+    elapsed: l.elapsed_time,
+    distance: l.distance,
+    avgSpeed: l.average_speed ?? (l.elapsed_time > 0 ? l.distance / l.elapsed_time : 0),
+    avgHr: l.average_heartrate ?? null,
+    // Without a power meter Strava fills in an estimate, which would make up the indoor graph.
+    avgWatts: l.device_watts && l.average_watts ? l.average_watts : null,
+    avgCadence: l.average_cadence ?? null,
+  }));
   const body: StravaStreams = {
     time: (s.time?.data as number[] | undefined) ?? [],
     latlng: (s.latlng?.data as [number, number][] | undefined) ?? null,
     distance: (s.distance?.data as number[] | undefined) ?? null,
     heartrate: (s.heartrate?.data as number[] | undefined) ?? null,
     velocity: (s.velocity_smooth?.data as number[] | undefined) ?? null,
+    watts: (s.watts?.data as (number | null)[] | undefined) ?? null,
+    laps,
   };
   return json(body);
 }

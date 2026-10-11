@@ -1,5 +1,6 @@
 import FitParser from 'fit-file-parser';
-import type { Activity, Leg, LegKind, TrackPoint } from '../model';
+import type { Activity, Leg, LegKind, SceneHints, TrackPoint } from '../model';
+import { classifyLaps, type RawLap } from '../laps';
 
 const SPEED_WINDOW_S = 15;
 
@@ -11,6 +12,19 @@ type FitRecord = {
   enhanced_speed?: number;
   speed?: number;
   heart_rate?: number;
+  power?: number;
+};
+
+type FitLap = {
+  start_time?: Date | string;
+  total_elapsed_time?: number;
+  total_timer_time?: number;
+  total_distance?: number;
+  enhanced_avg_speed?: number;
+  avg_speed?: number;
+  avg_heart_rate?: number;
+  avg_power?: number;
+  avg_cadence?: number;
 };
 
 type FitSession = {
@@ -21,7 +35,22 @@ type FitSession = {
   total_distance?: number;
   avg_heart_rate?: number;
   max_heart_rate?: number;
+  pool_length?: number;
 };
+
+const INDOOR_SUB_SPORTS = new Set(['indoor_cycling', 'virtual_activity', 'spin', 'indoor_running', 'treadmill']);
+
+function hintsFor(session: FitSession | undefined): SceneHints {
+  if (!session) return {};
+  const pool = session.sub_sport === 'lap_swimming';
+  const length = session.pool_length;
+  return {
+    pool,
+    poolLength: pool && length && length >= 10 && length <= 100 ? length : undefined,
+    indoor: INDOOR_SUB_SPORTS.has(session.sub_sport ?? ''),
+    track: session.sub_sport === 'track',
+  };
+}
 
 function legKind(sport: string | undefined): LegKind {
   switch (sport) {
@@ -84,6 +113,7 @@ export async function parseFit(buffer: ArrayBuffer): Promise<Activity> {
       dist: raw + offset,
       speed: r.enhanced_speed ?? r.speed ?? 0,
       hr: typeof r.heart_rate === 'number' && r.heart_rate > 0 ? r.heart_rate : null,
+      watts: typeof r.power === 'number' ? r.power : null,
     };
   });
 
@@ -123,6 +153,24 @@ export async function parseFit(buffer: ArrayBuffer): Promise<Activity> {
   }
   legs[legs.length - 1].lastPoint = points.length;
 
+  const laps: RawLap[] = ((fit.laps ?? []) as FitLap[])
+    .filter((l) => l.start_time !== undefined && (l.total_elapsed_time ?? 0) > 0)
+    .map((l) => {
+      const start = (ms(l.start_time) - t0) / 1000;
+      const elapsed = l.total_elapsed_time!;
+      const distance = l.total_distance ?? 0;
+      return {
+        start,
+        end: start + elapsed,
+        distance,
+        avgSpeed: l.enhanced_avg_speed ?? l.avg_speed ?? distance / (l.total_timer_time || elapsed),
+        avgHr: l.avg_heart_rate ?? null,
+        avgWatts: l.avg_power || null,
+        avgCadence: l.avg_cadence ?? null,
+      };
+    })
+    .sort((a, b) => a.start - b.start);
+
   const hrs = points.map((p) => p.hr).filter((h): h is number => h !== null);
   const sessionAvgHr = (() => {
     const weighted = legs.filter((l) => l.avgHr !== null);
@@ -131,6 +179,7 @@ export async function parseFit(buffer: ArrayBuffer): Promise<Activity> {
   })();
 
   return {
+    source: { from: 'fit', devices: [] },
     startTime: new Date(t0).toISOString(),
     duration: Math.max(lastT, legs[legs.length - 1].end),
     distance: legs.reduce((a, l) => a + l.distance, 0),
@@ -138,6 +187,8 @@ export async function parseFit(buffer: ArrayBuffer): Promise<Activity> {
     maxHr: hrs.length ? Math.max(...hrs) : null,
     legs,
     points,
+    laps: classifyLaps(laps),
+    hints: sessions.length === 1 ? hintsFor(sessions[0]) : {},
     isMultisport: legs.length > 1,
     hasGps: points.some((p) => p.lat !== null),
   };

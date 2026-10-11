@@ -1,5 +1,4 @@
 import { canRenderMediaOnWeb, renderMediaOnWeb } from '@remotion/web-renderer';
-import { FullBleed, type StoryProps } from '../story/FullBleed';
 import { DURATION_FRAMES, FPS, HEIGHT, WIDTH } from '../story/timeline';
 
 export async function checkExportSupport(): Promise<string | null> {
@@ -12,11 +11,16 @@ export async function checkExportSupport(): Promise<string | null> {
   }
 }
 
-export async function renderStory(props: StoryProps, onProgress: (p: number) => void, signal?: AbortSignal): Promise<Blob> {
+export async function renderStory<P extends Record<string, unknown>>(
+  component: React.ComponentType<P>,
+  props: P,
+  onProgress: (p: number) => void,
+  signal?: AbortSignal,
+): Promise<Blob> {
   const { getBlob } = await renderMediaOnWeb({
     composition: {
       id: 'story',
-      component: FullBleed,
+      component,
       durationInFrames: DURATION_FRAMES,
       fps: FPS,
       width: WIDTH,
@@ -36,22 +40,34 @@ export async function renderStory(props: StoryProps, onProgress: (p: number) => 
   return getBlob();
 }
 
-/** Opens the share sheet with the MP4 when supported (phones), otherwise downloads it. */
-export async function shareOrDownload(blob: Blob, filename: string): Promise<'shared' | 'downloaded'> {
-  const file = new File([blob], filename, { type: 'video/mp4' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return 'shared';
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return 'shared';
-    }
+export function toMp4File(blob: Blob, filename: string): File {
+  return new File([blob], filename, { type: 'video/mp4' });
+}
+
+/** True on phones whose share sheet accepts video files (iOS Safari, Android Chrome). */
+export function canShareFile(file: File): boolean {
+  return !!navigator.canShare?.({ files: [file] });
+}
+
+/**
+ * Opens the share sheet with the MP4; the user picks Instagram → Story from there.
+ * Must run directly inside a tap handler: browsers drop the user gesture after a few
+ * seconds, so never await anything slow (like rendering) before calling this.
+ */
+export async function shareFile(file: File): Promise<'shared' | 'cancelled' | 'failed'> {
+  try {
+    await navigator.share({ files: [file] });
+    return 'shared';
+  } catch (e) {
+    return e instanceof DOMException && e.name === 'AbortError' ? 'cancelled' : 'failed';
   }
-  const url = URL.createObjectURL(blob);
+}
+
+export function downloadFile(file: File): void {
+  const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return 'downloaded';
 }
