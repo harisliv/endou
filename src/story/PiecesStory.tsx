@@ -5,9 +5,8 @@ import type { StoryMap } from '../map/buildMap';
 import { computeSplits, elevationProfile, type Split, type SplitBy } from '../splits';
 import { formatClock, formatDistance, formatPace } from './format';
 import { LEFT_BADGE_X, layoutPieces, partialPolyline, RIGHT_BADGE_X, type Piece } from './piecesLayout';
-import { dotXY, pathBetween } from './route';
-import { buildSplitSegments, splitFrame } from './splitsTimeline';
-import { activityTitle, HEIGHT, OUTRO_END, pointAt, WIDTH } from './timeline';
+import { pathBetween } from './route';
+import { activityTitle, FPS, HEIGHT, INTRO_END, WIDTH } from './timeline';
 import { body, DeviceCredit, display, SIDE, smallCaps, SourceCredits, Stat } from './ui';
 
 export type PiecesStoryProps = {
@@ -19,17 +18,25 @@ export type PiecesStoryProps = {
 
 /** One color per split, cycled, so neighbouring pieces always contrast. */
 const PALETTE = ['#ff5d73', '#ffb547', '#c6f432', '#2ee6a6', '#4cc9f0', '#6c8cff', '#b47cff', '#ff7ad9'];
-/** Frames a finished piece takes to fly into place. */
-const FLY_FRAMES = 16;
+/** Frames a piece takes to slide into place. */
+const SLIDE_FRAMES = 22;
+/** Frames between one piece setting off and the next, so they arrive almost together. */
+const STAGGER_FRAMES = 4;
+/** However many pieces there are, the last one sets off within this many frames of the first. */
+const MAX_SPREAD_FRAMES = 48;
+/** Frames it takes to fade in as it starts sliding. */
+const FADE_FRAMES = 10;
 /** Frames its callout line takes to draw once it has landed. */
 const LEADER_FRAMES = 10;
 const LIVE_TOP = 1440;
+/** The finished route holds until here, then makes room for the totals. */
+const TOTALS_START = Math.round(10 * FPS);
 /** The finished artwork shrinks to this and moves up to make room for the totals. */
 const OUTRO_SCALE = 0.56;
 const OUTRO_CENTER_Y = 730;
 const ART_CENTER: [number, number] = [WIDTH / 2, 960];
 
-const snap = Easing.out(Easing.back(1.4));
+const slide = Easing.out(Easing.cubic);
 
 export const PiecesStory: React.FC<PiecesStoryProps> = ({ activity, map, splitBy, showHr }) => {
   const frame = useCurrentFrame();
@@ -38,15 +45,23 @@ export const PiecesStory: React.FC<PiecesStoryProps> = ({ activity, map, splitBy
     let n = 0;
     return splits.map((s) => (s.rest ? COLORS.transition : PALETTE[n++ % PALETTE.length]));
   }, [splits]);
-  const segments = useMemo(() => buildSplitSegments(splits), [splits]);
   const layout = useMemo(() => layoutPieces(map, splits), [map, splits]);
+  const paths = useMemo(() => layout.pieces.map((p) => (p.visible ? pathBetween(map, p.firstPoint, p.lastPoint) : '')), [layout, map]);
+  /** Frame each piece sets off; pieces hidden by trimming keep the previous one's slot. */
+  const starts = useMemo(() => {
+    const shown = layout.pieces.filter((p) => p.visible).length;
+    const stagger = Math.min(STAGGER_FRAMES, MAX_SPREAD_FRAMES / Math.max(1, shown - 1));
+    let j = 0;
+    return layout.pieces.map((p) => INTRO_END + (p.visible ? j++ : Math.max(0, j - 1)) * stagger);
+  }, [layout]);
+  const lastLanding = Math.max(...starts) + SLIDE_FRAMES;
   const ghost = useMemo(() => pathBetween(map, splits[0].firstPoint, splits[splits.length - 1].lastPoint), [map, splits]);
-  const state = splitFrame(frame, segments, splits, OUTRO_END);
-  const { i, frac } = pointAt(activity, state.t);
-  const started = state.phase !== 'intro';
+  /** Clock and distance count up while the pieces come in. */
+  const progress = Easing.out(Easing.cubic)(interpolate(frame, [INTRO_END, lastLanding], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
+  const started = frame >= INTRO_END;
 
   const fadeIn = interpolate(frame, [0, 18], [0, 1], { extrapolateRight: 'clamp' });
-  const outro = interpolate(frame, [OUTRO_END, OUTRO_END + 20], [0, 1], {
+  const outro = interpolate(frame, [TOTALS_START, TOTALS_START + 20], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.cubic),
@@ -64,7 +79,7 @@ export const PiecesStory: React.FC<PiecesStoryProps> = ({ activity, map, splitBy
           <path d={ghost} {...stroke} stroke="#ffffff" strokeOpacity={0.07} strokeWidth={10} />
 
           {layout.pieces.map((piece, k) => {
-            const landed = segments[k].f1 + FLY_FRAMES;
+            const landed = starts[k] + SLIDE_FRAMES;
             if (!piece.callout || frame < landed) return null;
             return (
               <CalloutMark
@@ -80,42 +95,28 @@ export const PiecesStory: React.FC<PiecesStoryProps> = ({ activity, map, splitBy
           })}
 
           {layout.pieces.map((piece, k) => {
-            if (!started || !piece.visible || k > state.index) return null;
-            const { f1 } = segments[k];
-            const drawing = k === state.index && state.phase === 'draw';
-            const fly = snap(interpolate(frame, [f1, f1 + FLY_FRAMES], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
-            const appear = interpolate(frame, [segments[k].f0, segments[k].f0 + 6], [0, 1], { extrapolateRight: 'clamp' });
-            const tip = drawing ? dotXY(map, i, frac) : null;
-            const d = drawing ? pathBetween(map, piece.firstPoint, Math.min(i + 1, piece.lastPoint), tip) : pathBetween(map, piece.firstPoint, piece.lastPoint);
-            const flash = interpolate(frame, [f1 + FLY_FRAMES - 2, f1 + FLY_FRAMES + 8], [0.8, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-            const [cx, cyP] = piece.center;
-            const ox = piece.from[0] * (1 - fly);
-            const oy = piece.from[1] * (1 - fly);
+            if (!piece.visible || frame < starts[k]) return null;
+            const f0 = starts[k];
+            const landed = f0 + SLIDE_FRAMES;
+            const u = slide(interpolate(frame, [f0, landed], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
+            const fade = interpolate(frame, [f0, f0 + FADE_FRAMES], [0, 1], { extrapolateRight: 'clamp' });
+            const flash = interpolate(frame, [landed - 2, landed + 8], [0.8, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+            const d = paths[k];
             return (
-              <g
-                key={`p${k}`}
-                opacity={appear}
-                transform={`translate(${cx + ox} ${cyP + oy}) rotate(${piece.spin * (1 - fly)}) translate(${-cx} ${-cyP})`}
-              >
+              <g key={`p${k}`} opacity={fade} transform={`translate(${piece.from * (1 - u)} 0)`}>
                 <path d={d} {...stroke} stroke="#05070c" strokeWidth={20} />
                 <path d={d} {...stroke} stroke={colors[k]} strokeWidth={10} />
                 {flash > 0 && <path d={d} {...stroke} stroke="#ffffff" strokeOpacity={flash} strokeWidth={10} />}
-                {tip && (
-                  <>
-                    <circle cx={tip[0]} cy={tip[1]} r={30} fill={colors[k]} opacity={0.2} />
-                    <circle cx={tip[0]} cy={tip[1]} r={11} fill={colors[k]} stroke="#ffffff" strokeWidth={4} />
-                  </>
-                )}
               </g>
             );
           })}
         </g>
       </svg>
 
-      <Header activity={activity} map={map} splits={splits} colors={colors} index={state.index} intro={!started} frame={frame} segmentStart={segments[state.index].f0} t={state.t} fade={1 - outro} />
+      <Header activity={activity} map={map} seconds={(splits[splits.length - 1].end - splits[0].start) * progress} fade={1 - outro} />
 
-      {outro < 1 && <LiveStats activity={activity} splits={splits} point={i} t={state.t} opacity={(started ? 1 : 0) * (1 - outro)} />}
-      {frame >= OUTRO_END && <Totals activity={activity} areaName={map.areaName} splits={splits} colors={colors} showHr={showHr} frame={frame - OUTRO_END} />}
+      {outro < 1 && <LiveStats activity={activity} splits={splits} progress={progress} opacity={(started ? 1 : 0) * (1 - outro)} />}
+      {frame >= TOTALS_START && <Totals activity={activity} areaName={map.areaName} splits={splits} colors={colors} showHr={showHr} frame={frame - TOTALS_START} />}
     </AbsoluteFill>
   );
 };
@@ -194,36 +195,9 @@ function CalloutMark({
   );
 }
 
-function Header({
-  activity,
-  map,
-  splits,
-  colors,
-  index,
-  intro,
-  frame,
-  segmentStart,
-  t,
-  fade,
-}: {
-  activity: Activity;
-  map: StoryMap;
-  splits: Split[];
-  colors: string[];
-  index: number;
-  intro: boolean;
-  frame: number;
-  segmentStart: number;
-  t: number;
-  fade: number;
-}) {
+function Header({ activity, map, seconds, fade }: { activity: Activity; map: StoryMap; seconds: number; fade: number }) {
   const title = activityTitle(activity);
   const date = new Date(activity.startTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const labelIn = interpolate(frame - (intro ? 0 : segmentStart), [0, 8], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-    easing: Easing.out(Easing.cubic),
-  });
   return (
     <>
       <div style={{ ...smallCaps, fontSize: 28, letterSpacing: '0.18em', position: 'absolute', left: SIDE, right: SIDE, top: 210, display: 'flex', justifyContent: 'space-between' }}>
@@ -231,34 +205,20 @@ function Header({
         <span>{date}</span>
       </div>
       <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 262, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', opacity: fade }}>
-        <span
-          style={{
-            fontFamily: display,
-            fontWeight: 800,
-            fontSize: 112,
-            lineHeight: '120px',
-            color: intro ? '#ffffff' : colors[index],
-            opacity: labelIn,
-            transform: `translateY(${(1 - labelIn) * 18}px)`,
-          }}
-        >
-          {intro ? title : splits[index].label}
-        </span>
-        <span style={{ fontFamily: display, fontWeight: 700, fontSize: 132, lineHeight: '120px' }}>
-          {formatClock(t - splits[0].start, activity.duration >= 3600)}
-        </span>
+        <span style={{ fontFamily: display, fontWeight: 800, fontSize: 112, lineHeight: '120px' }}>{title}</span>
+        <span style={{ fontFamily: display, fontWeight: 700, fontSize: 132, lineHeight: '120px' }}>{formatClock(seconds, activity.duration >= 3600)}</span>
       </div>
       <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
     </>
   );
 }
 
-/** Distance and average pace so far, under the artwork while it builds. */
-function LiveStats({ activity, splits, point, t, opacity }: { activity: Activity; splits: Split[]; point: number; t: number; opacity: number }) {
-  const covered = Math.max(0, activity.points[point].dist - splits[0].distStart);
-  const elapsed = t - splits[0].start;
-  const dist = formatDistance(covered);
-  const pace = formatPace(activity.legs[0].kind, elapsed > 0 ? covered / elapsed : 0);
+/** Distance counting up and the average pace, under the artwork while it comes together. */
+function LiveStats({ activity, splits, progress, opacity }: { activity: Activity; splits: Split[]; progress: number; opacity: number }) {
+  const distance = splits[splits.length - 1].distEnd - splits[0].distStart;
+  const duration = splits[splits.length - 1].end - splits[0].start;
+  const dist = formatDistance(distance * progress);
+  const pace = formatPace(activity.legs[0].kind, duration > 0 ? distance / duration : 0);
   return (
     <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: LIVE_TOP, display: 'flex', justifyContent: 'space-between', opacity }}>
       <Live label="DISTANCE" value={dist.value} unit={dist.unit} />

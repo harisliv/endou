@@ -1,8 +1,9 @@
-// Geometry for the pieces story: each split's slice of the route, where it flies in from,
+// Geometry for the pieces story: each split's slice of the route, which side it slides in from,
 // and where its pace callout sits. All in route space, which is screen space for this story.
 
 import type { StoryMap } from '../map/buildMap';
 import type { Split } from '../splits';
+import { WIDTH } from './timeline';
 
 /** The route is fitted between the two callout columns. */
 export const PIECES_ROUTE_BOX: [[number, number], [number, number]] = [
@@ -18,11 +19,8 @@ const LABEL_BOTTOM = 1380;
 const MAX_LABEL_GAP = 76;
 /** Labels a column holds before the rest go to the other side. */
 const COLUMN_CAPACITY = Math.floor((LABEL_BOTTOM - LABEL_TOP) / 40) + 1;
-/** A piece starts this far out from its place, or less when that would leave the screen. */
-const FLY_DISTANCE = 300;
-const MIN_FLY = 90;
-/** Keeps flying pieces off the header and the live stats. */
-const FLY_BOUNDS = { x0: 24, x1: 1056, y0: 470, y1: 1410 };
+/** A piece starts against the screen edge it comes from, and at least this far from its place. */
+const MIN_SLIDE = 160;
 
 export type Callout = {
   side: 'left' | 'right';
@@ -37,12 +35,8 @@ export type Piece = {
   firstPoint: number;
   lastPoint: number;
   visible: boolean;
-  /** Middle of the piece's bounding box; it spins around this. */
-  center: [number, number];
-  /** Where the piece starts, as an offset from its place. */
-  from: [number, number];
-  /** Degrees it is turned when it starts. */
-  spin: number;
+  /** Horizontal offset the piece starts at: positive comes in from the right, negative from the left. */
+  from: number;
   callout: Callout | null;
 };
 
@@ -53,66 +47,51 @@ export type PiecesLayout = {
 };
 
 export function layoutPieces(map: StoryMap, splits: Split[]): PiecesLayout {
-  const [[bx0, by0], [bx1, by1]] = PIECES_ROUTE_BOX;
-  const routeCenter: [number, number] = [(bx0 + bx1) / 2, (by0 + by1) / 2];
-
-  const pieces: Piece[] = splits.map((s, k) => {
+  const bounds: { x0: number; x1: number }[] = [];
+  const pieces: Piece[] = splits.map((s) => {
     let x0 = Infinity;
-    let y0 = Infinity;
     let x1 = -Infinity;
-    let y1 = -Infinity;
     const visiblePts: number[] = [];
     for (let p = s.firstPoint; p < s.lastPoint; p++) {
       const x = map.xs[p];
-      const y = map.ys[p];
-      if (x === null || y === null) continue;
+      if (x === null || map.ys[p] === null) continue;
       visiblePts.push(p);
       x0 = Math.min(x0, x);
       x1 = Math.max(x1, x);
-      y0 = Math.min(y0, y);
-      y1 = Math.max(y1, y);
     }
+    bounds.push({ x0, x1 });
     const visible = visiblePts.length >= 2;
-    if (!visible) return { firstPoint: s.firstPoint, lastPoint: s.lastPoint, visible, center: routeCenter, from: [0, 0], spin: 0, callout: null };
-
-    const center: [number, number] = [(x0 + x1) / 2, (y0 + y1) / 2];
-    let dx = center[0] - routeCenter[0];
-    let dy = center[1] - routeCenter[1];
-    const len = Math.hypot(dx, dy);
-    if (len < 1) [dx, dy] = [k % 2 ? 1 : -1, -0.4];
-    const n = Math.hypot(dx, dy);
-    dx /= n;
-    dy /= n;
-    // Farthest the piece can travel along (dx, dy) and still be on screen.
-    const room = Math.min(
-      dx > 0 ? (FLY_BOUNDS.x1 - x1) / dx : dx < 0 ? (FLY_BOUNDS.x0 - x0) / dx : Infinity,
-      dy > 0 ? (FLY_BOUNDS.y1 - y1) / dy : dy < 0 ? (FLY_BOUNDS.y0 - y0) / dy : Infinity,
-    );
-    const dist = Math.max(MIN_FLY, Math.min(FLY_DISTANCE, room));
-    const spin = (k % 2 ? 1 : -1) * (12 + ((k * 7) % 10));
-
     const mid = visiblePts[Math.floor(visiblePts.length / 2)];
-    const anchor: [number, number] = [map.xs[mid]!, map.ys[mid]!];
+    const anchor: [number, number] | null = visible ? [map.xs[mid]!, map.ys[mid]!] : null;
     return {
       firstPoint: s.firstPoint,
       lastPoint: s.lastPoint,
       visible,
-      center,
-      from: [dx * dist, dy * dist],
-      spin,
-      callout: s.rest ? null : { side: 'left', anchor, y: anchor[1] },
+      from: 0,
+      callout: anchor && !s.rest ? { side: 'left', anchor, y: anchor[1] } : null,
     };
   });
 
   // Each callout goes to the column on its side of the route; when one column is full,
   // the anchors nearest the middle move over.
   const labelled = pieces.filter((p) => p.callout !== null).sort((a, b) => a.callout!.anchor[0] - b.callout!.anchor[0]);
-  const midX = (Math.min(...labelled.map((p) => p.callout!.anchor[0])) + Math.max(...labelled.map((p) => p.callout!.anchor[0]))) / 2;
+  const [[bx0], [bx1]] = PIECES_ROUTE_BOX;
+  const midX = labelled.length
+    ? (labelled[0].callout!.anchor[0] + labelled[labelled.length - 1].callout!.anchor[0]) / 2
+    : (bx0 + bx1) / 2;
   const leftCount = Math.min(
     labelled.length,
     Math.max(labelled.length - COLUMN_CAPACITY, Math.min(COLUMN_CAPACITY, labelled.filter((p) => p.callout!.anchor[0] < midX).length)),
   );
   labelled.forEach((p, i) => (p.callout!.side = i < leftCount ? 'left' : 'right'));
+
+  // Pieces take turns: the first comes in from the right, the next from the left, and so on.
+  let turn = 0;
+  pieces.forEach((p, k) => {
+    if (!p.visible) return;
+    const { x0, x1 } = bounds[k];
+    p.from = turn++ % 2 === 0 ? Math.max(MIN_SLIDE, WIDTH - x1) : -Math.max(MIN_SLIDE, x0);
+  });
 
   let gap = MAX_LABEL_GAP;
   for (const side of ['left', 'right'] as const) {
