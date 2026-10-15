@@ -2,9 +2,9 @@
 // single line underneath that fills lap by lap as the session plays.
 
 import { useMemo } from 'react';
-import { lapFrameState, type LapTimeline } from '../lapTimeline';
+import { lapFrameState, sessionFrame, type LapTimeline } from '../lapTimeline';
 import { alpha, type Theme } from '../themes';
-import { DURATION_FRAMES, FPS, WIDTH } from '../timeline';
+import { MAX_FRAMES, FPS, WIDTH } from '../timeline';
 import { SIDE, useTheme } from '../ui';
 import type { Series } from './Indoor';
 import { joint, rideMotion } from './Room';
@@ -32,7 +32,7 @@ function lineX(tl: LapTimeline, frame: number): number {
 function LapLine({ tl, frame }: { tl: LapTimeline; frame: number }) {
   const t = useTheme();
   const w = Math.max(4, weight(t) * 0.8);
-  const now = lineX(tl, frame);
+  const now = lineX(tl, sessionFrame(frame, tl));
   const dash = t.line?.ground === 'dashed' ? `${w * 2.2} ${w * 1.8}` : t.line?.ground === 'dots' ? `0.1 ${w * 2.2}` : undefined;
   return (
     <g>
@@ -56,9 +56,9 @@ function LapLine({ tl, frame }: { tl: LapTimeline; frame: number }) {
 /** Per-frame stride turns for a run: quicker legs on faster laps, standing still on rests. */
 function runMotion(tl: LapTimeline) {
   const top = Math.max(0.1, ...tl.laps.map((l) => l.avgSpeed));
-  const turns = new Float32Array(DURATION_FRAMES + 1);
-  const moving = new Float32Array(DURATION_FRAMES);
-  for (let f = 0; f < DURATION_FRAMES; f++) {
+  const turns = new Float32Array(MAX_FRAMES + 1);
+  const moving = new Float32Array(MAX_FRAMES);
+  for (let f = 0; f < MAX_FRAMES; f++) {
     const st = lapFrameState(f, tl);
     const lap = tl.laps[st.lap];
     const rest = lap.effort === 'rest' || st.phase === 'intro' || st.phase === 'totals';
@@ -120,9 +120,9 @@ function Runner({ x, phase, moving, ground }: { x: number; phase: number; moving
 export function MinimalRun({ frame, tl, resting }: { frame: number; tl: LapTimeline; resting: boolean }) {
   const t = useTheme();
   const motion = useMemo(() => runMotion(tl), [tl]);
-  const f = Math.min(DURATION_FRAMES - 1, Math.max(0, frame));
+  const f = Math.min(MAX_FRAMES - 1, Math.max(0, frame));
   const moving = resting ? 0 : motion.moving[f];
-  const x = Math.min(LINE_X1 - 60, Math.max(LINE_X0 + 40, lineX(tl, frame)));
+  const x = Math.min(LINE_X1 - 60, Math.max(LINE_X0 + 40, lineX(tl, sessionFrame(frame, tl))));
   return (
     <svg width={WIDTH} height={1300} style={{ position: 'absolute', left: 0, top: 0 }}>
       <Runner x={x} phase={motion.turns[f] * Math.PI * 2} moving={moving} ground={LINE_Y - weight(t) / 2 - 4} />
@@ -136,7 +136,7 @@ export function MinimalTreadmill({ frame, tl, resting }: { frame: number; tl: La
   const t = useTheme();
   const w = weight(t);
   const motion = useMemo(() => runMotion(tl), [tl]);
-  const f = Math.min(DURATION_FRAMES - 1, Math.max(0, frame));
+  const f = Math.min(MAX_FRAMES - 1, Math.max(0, frame));
   const moving = resting ? 0 : motion.moving[f];
   const deckY = 1040;
   const x0 = 250;
@@ -150,7 +150,7 @@ export function MinimalTreadmill({ frame, tl, resting }: { frame: number; tl: La
       <path d={`M${x1 - 30} ${deckY}L${x1 + 50} ${720}`} {...round} stroke={t.ink} strokeWidth={w} />
       <path d={`M${x1 + 50} ${720}L${x1 - 70} ${860}`} {...round} stroke={t.ink} strokeOpacity={0.55} strokeWidth={w * 0.8} />
       <rect x={x1 + 4} y={672} width={118} height={58} rx={10} fill="none" stroke={t.ink} strokeWidth={w * 0.8} />
-      <path d={`M${x1 + 22} 701H${x1 + 22 + 82 * ((lineX(tl, frame) - LINE_X0) / (LINE_X1 - LINE_X0))}`} {...round} stroke={t.accent} strokeWidth={w * 0.9} />
+      <path d={`M${x1 + 22} 701H${x1 + 22 + 82 * ((lineX(tl, sessionFrame(frame, tl)) - LINE_X0) / (LINE_X1 - LINE_X0))}`} {...round} stroke={t.accent} strokeWidth={w * 0.9} />
       <Runner x={500} phase={motion.turns[f] * Math.PI * 2} moving={moving} ground={deckY - w * 0.8} />
       <path d={`M${x0} ${deckY}H${x1}`} {...round} stroke={t.ink} strokeWidth={w * 1.6} />
       <path d={marks.join('')} {...round} stroke={t.ink} strokeOpacity={0.35} strokeWidth={Math.max(3, w * 0.5)} />
@@ -176,7 +176,7 @@ export function MinimalRide({ frame, tl, series, resting }: { frame: number; tl:
   const t = useTheme();
   const w = weight(t);
   const motion = useMemo(() => rideMotion(tl, series), [tl, series]);
-  const f = Math.min(DURATION_FRAMES - 1, Math.max(0, frame));
+  const f = Math.min(MAX_FRAMES - 1, Math.max(0, frame));
   const effort = motion.effort[f];
   const crank = motion.turns[f] * Math.PI * 2;
   const pedal = (a: number): Pt => ({ x: BB.x + Math.cos(a) * 48, y: BB.y + Math.sin(a) * 48 });

@@ -124,7 +124,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .bar progress { flex: 1; height: 8px; accent-color: var(--swim); }
 .pct { color: #fff; font-variant-numeric: tabular-nums; font-size: 14px; min-width: 40px; text-align: right; }
 .scrub { flex: 1; min-width: 0; accent-color: var(--swim); height: 28px; margin: 0; }
-.pill.speed { min-width: 48px; padding: 0 10px; }
+.pill.length { min-width: 52px; padding: 0 10px; font-variant-numeric: tabular-nums; }
 .format-toggle {
   align-self: center; display: flex; padding: 3px; border-radius: 999px; background: rgba(12, 15, 22, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.16); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);

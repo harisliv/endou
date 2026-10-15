@@ -8,8 +8,8 @@ import { layerOpacities, layerTransform, routeToScreen } from './camera';
 import { formatClock, formatDistance, formatPace } from './format';
 import { dotXY, pathBetween } from './route';
 import { buildSplitSegments, ROW_DROP_FRAMES, splitFrame, type SplitFrame } from './splitsTimeline';
-import { activityTitle, DRAW_END, HEIGHT, OUTRO_END, pointAt, WIDTH } from './timeline';
-import { DeviceCredit, display, fade, Heart, RouteStroke, SIDE, smallCaps, SourceCredits, Stat, storyRoot, svgDisplay, StoryProviders, useHrColor, useTheme } from './ui';
+import { activityTitle, HEIGHT, pacing, pointAt, WIDTH, type Beat, type StoryLength } from './timeline';
+import { cardEntrances, DeviceCredit, display, fade, Heart, RouteStroke, SIDE, smallCaps, SourceCredits, Stat, storyRoot, svgDisplay, StoryProviders, useHrColor, useTheme } from './ui';
 
 export type SplitsStoryProps = {
   activity: Activity;
@@ -19,6 +19,7 @@ export type SplitsStoryProps = {
   theme: Theme;
   /** Max heart rate the Garmin zone colours are drawn from. */
   maxHr: number;
+  length: StoryLength;
 };
 
 /** The route sits between the title and the elevation strip. */
@@ -46,18 +47,23 @@ export const SplitsStory: React.FC<SplitsStoryProps> = ({ theme, maxHr, ...props
   </StoryProviders>
 );
 
-function Splits({ activity, map, splitBy, showHr }: Omit<SplitsStoryProps, 'theme' | 'maxHr'>) {
+function Splits({ activity, map, splitBy, showHr, length }: Omit<SplitsStoryProps, 'theme' | 'maxHr'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
+  const p = pacing(length);
   const splits = useMemo(() => computeSplits(activity, splitBy), [activity, splitBy]);
   // Split colours run along the theme's palette, slow to fast.
   const colors = useMemo(() => relativeSpeeds(splits).map((rel) => (rel === null ? dim(t, 0.45) : ramp(t, rel))), [splits, t]);
   const elev = useMemo(() => elevationProfile(activity.points), [activity]);
-  const segments = useMemo(() => buildSplitSegments(splits), [splits]);
-  const state = splitFrame(frame, segments, splits, OUTRO_END);
+  const segments = useMemo(() => buildSplitSegments(splits, p), [splits, p]);
+  const state = splitFrame(frame, segments, splits, p);
   const { i, frac } = pointAt(activity, state.t);
-
-  const cam = { ...map.full, s: 1 + PUSH_IN * interpolate(frame, [0, DRAW_END], [0, 1], { extrapolateRight: 'clamp' }) };
+  /** Whether the splits play out on screen, rather than the route arriving finished. */
+  const journey = p.beat === 'full' || p.beat === 'steps';
+  const totals = state.phase === 'totals' && (
+    <Totals activity={activity} splits={splits} colors={colors} elev={elev} relSpeeds={relativeSpeeds(splits)} showHr={showHr} beat={p.beat} frame={frame - p.outroEnd} />
+  );
+  const cam = { ...map.full, s: 1 + PUSH_IN * interpolate(frame, [Math.min(0, p.introEnd), p.drawEnd], [0, 1], { extrapolateRight: 'clamp' }) };
   const view = routeToScreen(cam, map.focus);
   const opacities = layerOpacities(map.layers, cam);
   const mapIn = interpolate(frame, [0, 18], [0, 1], { extrapolateRight: 'clamp' });
@@ -76,6 +82,9 @@ function Splits({ activity, map, splitBy, showHr }: Omit<SplitsStoryProps, 'them
   const routeStroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const;
   const badge = casing(t);
   const climbedTo = finished ? splits[splits.length - 1].lastPoint - 1 : started ? i : splits[0].firstPoint;
+
+  // The shortest stories are the totals card alone.
+  if (p.beat === 'totals' || p.beat === 'card') return <AbsoluteFill style={storyRoot(t)}>{totals}</AbsoluteFill>;
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
@@ -109,7 +118,13 @@ function Splits({ activity, map, splitBy, showHr }: Omit<SplitsStoryProps, 'them
         <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
           <path d={basePath} {...routeStroke} stroke={badge} strokeOpacity={0.85} strokeWidth={14} />
           <path d={basePath} {...routeStroke} stroke={t.ink} strokeOpacity={0.2} strokeWidth={5} />
-          {splitPaths.map((d, k) => (d ? <RouteStroke key={`c${k}`} d={d} color={colors[k]} width={9} scaleFree /> : null))}
+          {splitPaths.map((d, k) => {
+            if (!d) return null;
+            // In a steps story each split flashes as it lands.
+            const landing = p.beat === 'steps' && k === state.index && state.phase === 'draw';
+            const flash = landing ? interpolate(state.sinceStart, [6, 18], [0.7, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) : 0;
+            return <RouteStroke key={`c${k}`} d={d} color={colors[k]} width={9} flash={flash} scaleFree />;
+          })}
         </g>
         {markers.map((m) =>
           started && (m.split < state.index || finished) ? (
@@ -121,7 +136,7 @@ function Splits({ activity, map, splitBy, showHr }: Omit<SplitsStoryProps, 'them
             </g>
           ) : null,
         )}
-        {dot && started && !finished && (
+        {dot && started && !finished && p.beat === 'full' && (
           <g>
             <circle cx={dot[0]} cy={dot[1]} r={36} fill={colors[state.index]} opacity={0.18} />
             <circle cx={dot[0]} cy={dot[1]} r={12} fill={colors[state.index]} stroke={t.ink} strokeWidth={4} />
@@ -129,7 +144,7 @@ function Splits({ activity, map, splitBy, showHr }: Omit<SplitsStoryProps, 'them
         )}
       </svg>
 
-      <TopPanel activity={activity} map={map} splits={splits} colors={colors} state={state} frame={frame} segmentsStart={segments[state.index].f0} />
+      <TopPanel activity={activity} map={map} splits={splits} colors={colors} state={state} frame={frame} segmentsStart={segments[state.index].f0} titled={!journey} />
 
       <div
         style={{
@@ -144,11 +159,9 @@ function Splits({ activity, map, splitBy, showHr }: Omit<SplitsStoryProps, 'them
       {elev.has && (
         <Climb meters={elev.gain[climbedTo] - elev.gain[splits[0].firstPoint]} />
       )}
-      {started && <SplitRows activity={activity} splits={splits} colors={colors} elev={elev} state={state} point={i} showHr={showHr} frame={frame} />}
+      {started && journey && <SplitRows activity={activity} splits={splits} colors={colors} elev={elev} state={state} point={i} showHr={showHr} frame={frame} />}
 
-      {state.phase === 'totals' && (
-        <Totals activity={activity} splits={splits} colors={colors} elev={elev} relSpeeds={relativeSpeeds(splits)} showHr={showHr} frame={frame - OUTRO_END} />
-      )}
+      {totals}
     </AbsoluteFill>
   );
 }
@@ -161,6 +174,7 @@ function TopPanel({
   state,
   frame,
   segmentsStart,
+  titled,
 }: {
   activity: Activity;
   map: StoryMap;
@@ -169,11 +183,13 @@ function TopPanel({
   state: SplitFrame;
   frame: number;
   segmentsStart: number;
+  /** Keep the activity title up instead of naming the split being drawn. */
+  titled: boolean;
 }) {
   const t = useTheme();
   const title = activityTitle(activity);
   const date = new Date(activity.startTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  const intro = state.phase === 'intro';
+  const intro = state.phase === 'intro' || titled;
   const label = intro ? title : splits[state.index].label;
   const labelIn = interpolate(frame - (intro ? 0 : segmentsStart), [0, 8], [0, 1], {
     extrapolateLeft: 'clamp',
@@ -352,6 +368,7 @@ function Totals({
   elev,
   relSpeeds,
   showHr,
+  beat,
   frame,
 }: {
   activity: Activity;
@@ -360,17 +377,12 @@ function Totals({
   elev: ElevationProfile;
   relSpeeds: (number | null)[];
   showHr: boolean;
+  beat: Beat;
   frame: number;
 }) {
   const t = useTheme();
   const hrColor = useHrColor();
-  const bg = interpolate(frame, [0, 10], [0, 1], { extrapolateRight: 'clamp' });
-  const countUp = (delay: number) =>
-    interpolate(frame, [delay, delay + 24], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
-  const appear = (delay: number) => {
-    const v = interpolate(frame, [delay, delay + 8], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-    return { opacity: v, transform: `translateY(${(1 - v) * 24}px)` };
-  };
+  const { cover: bg, countUp, appear } = cardEntrances(frame, beat);
   const kind = activity.legs[0].kind;
   const duration = splits[splits.length - 1].end - splits[0].start;
   const dist = formatDistance(activity.distance * countUp(12));
@@ -412,7 +424,7 @@ function Totals({
           FASTEST <span style={{ color: colors[fastest] }}>{splits[fastest].label}</span> · {fastestPace.value} {fastestPace.unit}
         </span>
       </div>
-      <svg width={chartW} height={head + chartH + 40} style={{ marginTop: 16 }}>
+      <svg width={chartW} height={head + chartH + 40} style={{ marginTop: 16, opacity: appear(22).opacity }}>
         {splits.map((s, k) => {
           const grow = countUp(22 + k * stagger);
           const h = (relSpeeds[k] === null ? 0.12 : 0.3 + 0.7 * relSpeeds[k]!) * chartH * grow;

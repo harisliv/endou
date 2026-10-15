@@ -2,7 +2,7 @@
 // in lane 4.
 
 import { useMemo } from 'react';
-import { DURATION_FRAMES, HEIGHT, WIDTH } from '../timeline';
+import { MAX_FRAMES, HEIGHT, WIDTH } from '../timeline';
 import { mix } from '../themes';
 import { useTheme } from '../ui';
 import { fitView, pathOf, project, rectPath, type View } from './perspective';
@@ -56,7 +56,7 @@ export function PoolScene({
     ];
     return fitView(outline, box, { pitch: 0.82, dist: Math.max(40, length * 1.9) }, [base - YAW, base, base + YAW]);
   }, [box, half, hw, length, base]);
-  const view = viewAt(base + YAW - (2 * YAW * frame) / DURATION_FRAMES);
+  const view = viewAt(base + YAW - (2 * YAW * frame) / MAX_FRAMES);
   const ropes = buildRopes(view, length);
 
   const laneY = -hw + LANE / 2 + SWIM_LANE * LANE;

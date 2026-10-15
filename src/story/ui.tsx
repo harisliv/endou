@@ -1,10 +1,11 @@
 // Theme access, type and small pieces shared by every story.
 
 import { createContext, useContext, useMemo } from 'react';
+import { Easing, interpolate } from 'remotion';
 import { garminCredit, type Activity } from '../model';
 import { DEFAULT_MAX_HR, hrZoneColor } from '../hrZones';
 import { alpha, BODY_FONTS, casing, dim, FONTS, isLight, mix, type Theme } from './themes';
-import { HEIGHT, WIDTH } from './timeline';
+import { HEIGHT, WIDTH, type Beat } from './timeline';
 
 /** Left and right margin of every panel. */
 export const SIDE = 72;
@@ -90,6 +91,31 @@ export function Stat({ label, value, unit, color, style }: { label: string; valu
       </div>
     </div>
   );
+}
+
+/** Frames the 5-second story's closing card takes to fade in. */
+export const CARD_FADE = 60;
+
+const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+
+/**
+ * Entrances on a totals card, `frame` frames after it arrives: items rise in one after another and
+ * numbers count up, or on the 5-second card everything fades in together, slowly, at its final value.
+ * `cover` is the card's background over whatever was on screen before it.
+ */
+export function cardEntrances(frame: number, beat: Beat) {
+  if (beat === 'card') {
+    const v = interpolate(frame, [0, CARD_FADE], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
+    return { cover: 1, countUp: (_delay: number) => 1, appear: (_delay: number): { opacity: number; transform?: string } => ({ opacity: v }) };
+  }
+  return {
+    cover: interpolate(frame, [0, 10], [0, 1], clamp),
+    countUp: (delay: number) => interpolate(frame, [delay, delay + 24], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) }),
+    appear: (delay: number): { opacity: number; transform?: string } => {
+      const v = interpolate(frame, [delay, delay + 8], [0, 1], clamp);
+      return { opacity: v, transform: `translateY(${(1 - v) * 24}px)` };
+    },
+  };
 }
 
 /**

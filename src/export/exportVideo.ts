@@ -1,5 +1,5 @@
 import { canRenderMediaOnWeb, renderMediaOnWeb, renderStillOnWeb } from '@remotion/web-renderer';
-import { DURATION_FRAMES, FPS, HEIGHT, WIDTH } from '../story/timeline';
+import { FPS, HEIGHT, WIDTH } from '../story/timeline';
 
 export async function checkExportSupport(): Promise<string | null> {
   try {
@@ -11,8 +11,8 @@ export async function checkExportSupport(): Promise<string | null> {
   }
 }
 
-function composition<P extends Record<string, unknown>>(component: React.ComponentType<P>, props: P) {
-  return { id: 'story', component, durationInFrames: DURATION_FRAMES, fps: FPS, width: WIDTH, height: HEIGHT, defaultProps: props };
+function composition<P extends Record<string, unknown>>(component: React.ComponentType<P>, props: P, durationInFrames: number) {
+  return { id: 'story', component, durationInFrames, fps: FPS, width: WIDTH, height: HEIGHT, defaultProps: props };
 }
 
 // Remotion is free for individuals and companies of up to 3 people.
@@ -21,11 +21,12 @@ const licenseKey = 'free-license';
 export async function renderStory<P extends Record<string, unknown>>(
   component: React.ComponentType<P>,
   props: P,
+  durationInFrames: number,
   onProgress: (p: number) => void,
   signal?: AbortSignal,
 ): Promise<Blob> {
   const { getBlob } = await renderMediaOnWeb({
-    composition: composition(component, props),
+    composition: composition(component, props, durationInFrames),
     inputProps: props,
     container: 'mp4',
     videoCodec: 'h264',
@@ -45,7 +46,7 @@ export async function renderStoryStill<P extends Record<string, unknown>>(
   frame: number,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const still = await renderStillOnWeb({ composition: composition(component, props), inputProps: props, frame, licenseKey, signal: signal ?? null });
+  const still = await renderStillOnWeb({ composition: composition(component, props, frame + 1), inputProps: props, frame, licenseKey, signal: signal ?? null });
   return still.blob({ format: 'png' });
 }
 

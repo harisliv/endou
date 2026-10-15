@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
 import { buildStoryMap, type AreaLevel, type StoryMap } from './map/buildMap';
-import { DURATION_FRAMES, END_FRAME, FPS, HEIGHT, WIDTH } from './story/timeline';
+import { endFrame, FPS, HEIGHT, pacing, STORY_LENGTHS, WIDTH, type StoryLength } from './story/timeline';
 import { canShareFile, checkExportSupport, downloadFile, renderStory, renderStoryStill, shareFile, toMp4File, toPngFile } from './export/exportVideo';
 import { formatClock, formatDistance } from './story/format';
 import { legActivity, type Activity } from './model';
@@ -78,6 +78,25 @@ function savedThemes(): Partial<Record<ThemeFamily, string>> {
   }
 }
 
+const LENGTH_KEY = 'endou.length';
+function savedLength(): StoryLength {
+  try {
+    const v = Number(localStorage.getItem(LENGTH_KEY));
+    return STORY_LENGTHS.find((l) => l === v) ?? 30;
+  } catch {
+    return 30;
+  }
+}
+
+/** What each story length leaves in, for the length button's label. */
+const LENGTH_HINT: Record<StoryLength, string> = {
+  30: 'everything plays out',
+  20: 'splits and laps land one by one',
+  15: 'the finished route, then the totals',
+  10: 'just the totals',
+  5: 'the closing card fading in',
+};
+
 type ExportState =
   | { kind: 'idle' }
   | { kind: 'rendering'; progress: number }
@@ -100,7 +119,7 @@ export function App() {
   /** The athlete's max heart rate for the zone colours; null until they set one. */
   const [maxHrSetting, setMaxHrSetting] = useState(savedMaxHr);
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
-  const [speed, setSpeed] = useState<1 | 2 | 3>(1);
+  const [length, setLength] = useState(savedLength);
   const [format, setFormat] = useState<Format>('video');
   const [view, setView] = useState<View>('route');
   const [poolLength, setPoolLength] = useState(25);
@@ -224,6 +243,15 @@ export function App() {
     };
   }, [routeActivity, areaLevel, trimMeters, usePieces, mapPalette]);
 
+  const changeLength = (l: StoryLength) => {
+    setLength(l);
+    try {
+      localStorage.setItem(LENGTH_KEY, String(l));
+    } catch {
+      // Private mode: the choice just isn't remembered.
+    }
+  };
+
   // Zones need the athlete's max heart rate; until they enter it, never assume one below what this activity reached.
   const maxHr = maxHrSetting ?? Math.max(DEFAULT_MAX_HR, activity?.maxHr ?? 0);
   const changeMaxHr = (v: number) => {
@@ -238,11 +266,11 @@ export function App() {
 
   const story: Story | null = useMemo(() => {
     if (!activity || !theme) return null;
-    if (activeScene) return { kind: 'laps', props: { activity, scene: activeScene, poolLength, showHr, theme, maxHr } };
+    if (activeScene) return { kind: 'laps', props: { activity, scene: activeScene, poolLength, showHr, theme, maxHr, length } };
     if (!routeActivity || !map) return null;
-    const props = { activity: routeActivity, map, splitBy, showHr, theme, maxHr };
+    const props = { activity: routeActivity, map, splitBy, showHr, theme, maxHr, length };
     return usePieces ? { kind: 'pieces', props } : { kind: 'splits', props };
-  }, [activity, routeActivity, activeScene, map, poolLength, showHr, splitBy, usePieces, theme, maxHr]);
+  }, [activity, routeActivity, activeScene, map, poolLength, showHr, splitBy, usePieces, theme, maxHr, length]);
 
   const onExport = async () => {
     if (!story || !theme) return;
@@ -274,22 +302,24 @@ export function App() {
 
   const exportVideo = async (story: Story, signal: AbortSignal) => {
     const onProgress = (p: number) => setExportState({ kind: 'rendering', progress: p });
+    const frames = pacing(story.props.length).durationFrames;
     const blob =
       story.kind === 'splits'
-        ? await renderStory(SplitsStory, story.props, onProgress, signal)
+        ? await renderStory(SplitsStory, story.props, frames, onProgress, signal)
         : story.kind === 'pieces'
-          ? await renderStory(PiecesStory, story.props, onProgress, signal)
-          : await renderStory(LapStory, story.props, onProgress, signal);
+          ? await renderStory(PiecesStory, story.props, frames, onProgress, signal)
+          : await renderStory(LapStory, story.props, frames, onProgress, signal);
     return toMp4File(blob, `${fileName || 'story'}.mp4`);
   };
 
   const exportImage = async (story: Story, signal: AbortSignal) => {
+    const end = endFrame(story.props.length);
     const blob =
       story.kind === 'splits'
-        ? await renderStoryStill(SplitsStory, story.props, END_FRAME, signal)
+        ? await renderStoryStill(SplitsStory, story.props, end, signal)
         : story.kind === 'pieces'
-          ? await renderStoryStill(PiecesStory, story.props, END_FRAME, signal)
-          : await renderStoryStill(LapStory, story.props, END_FRAME, signal);
+          ? await renderStoryStill(PiecesStory, story.props, end, signal)
+          : await renderStoryStill(LapStory, story.props, end, signal);
     return toPngFile(blob, `${fileName || 'story'}.png`);
   };
 
@@ -346,7 +376,7 @@ export function App() {
         <section className={`preview ${hasStage ? '' : 'empty'}`} ref={stageRef}>
           <div className={`stage ${asleep ? 'asleep' : ''}`} onPointerDown={wake} onPointerMove={wake}>
             {story ? (
-              <StoryPlayer story={story} format={format} speed={speed} onRef={setPlayer} />
+              <StoryPlayer story={story} format={format} onRef={setPlayer} />
             ) : (
               <div className="placeholder">
                 {loading ? <span className="spinner" aria-label="Loading" /> : null}
@@ -518,7 +548,7 @@ export function App() {
                   <>
                     <FormatToggle format={format} onChange={setFormat} />
                     <div className="bar">
-                      {format === 'video' && <Transport player={player} playing={playing} speed={speed} onSpeed={setSpeed} />}
+                      {format === 'video' && <Transport player={player} playing={playing} length={length} onLength={changeLength} />}
                       <button type="button" className={`pill primary ${format === 'image' ? 'grow' : ''}`} onClick={onExport}>
                         {format === 'image' ? 'Export image' : 'Export'}
                       </button>
@@ -546,7 +576,6 @@ export function App() {
 }
 
 const playerProps = {
-  durationInFrames: DURATION_FRAMES,
   fps: FPS,
   compositionWidth: WIDTH,
   compositionHeight: HEIGHT,
@@ -559,20 +588,23 @@ const playerProps = {
 } as const;
 
 /** The playing story, or for the image format just its closing card. */
-function StoryPlayer({ story, format, speed, onRef }: { story: Story; format: Format; speed: number; onRef: (p: PlayerRef | null) => void }) {
+function StoryPlayer({ story, format, onRef }: { story: Story; format: Format; onRef: (p: PlayerRef | null) => void }) {
+  const { length } = story.props;
+  const durationInFrames = pacing(length).durationFrames;
   if (format === 'image') {
-    if (story.kind === 'splits') return <Thumbnail component={SplitsStory} inputProps={story.props} {...stillProps} />;
-    if (story.kind === 'pieces') return <Thumbnail component={PiecesStory} inputProps={story.props} {...stillProps} />;
-    return <Thumbnail component={LapStory} inputProps={story.props} {...stillProps} />;
+    const still = { ...stillProps, durationInFrames, frameToDisplay: endFrame(length) };
+    if (story.kind === 'splits') return <Thumbnail component={SplitsStory} inputProps={story.props} {...still} />;
+    if (story.kind === 'pieces') return <Thumbnail component={PiecesStory} inputProps={story.props} {...still} />;
+    return <Thumbnail component={LapStory} inputProps={story.props} {...still} />;
   }
-  if (story.kind === 'splits') return <Player ref={onRef} component={SplitsStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
-  if (story.kind === 'pieces') return <Player ref={onRef} component={PiecesStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
-  return <Player ref={onRef} component={LapStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
+  // A new length starts the story again from the top.
+  const player = { ...playerProps, durationInFrames };
+  if (story.kind === 'splits') return <Player key={length} ref={onRef} component={SplitsStory} inputProps={story.props} {...player} />;
+  if (story.kind === 'pieces') return <Player key={length} ref={onRef} component={PiecesStory} inputProps={story.props} {...player} />;
+  return <Player key={length} ref={onRef} component={LapStory} inputProps={story.props} {...player} />;
 }
 
 const stillProps = {
-  frameToDisplay: END_FRAME,
-  durationInFrames: DURATION_FRAMES,
   fps: FPS,
   compositionWidth: WIDTH,
   compositionHeight: HEIGHT,
@@ -622,12 +654,14 @@ function ThemePicker({ family, theme, onChange, disabled }: { family: ThemeFamil
   );
 }
 
-/** Play/pause, a scrubber and the preview speed, laid over the bottom of the video. */
-function Transport({ player, playing, speed, onSpeed }: { player: PlayerRef | null; playing: boolean; speed: 1 | 2 | 3; onSpeed: (s: 1 | 2 | 3) => void }) {
+/** Play/pause, a scrubber and the story length, laid over the bottom of the video. */
+function Transport({ player, playing, length, onLength }: { player: PlayerRef | null; playing: boolean; length: StoryLength; onLength: (l: StoryLength) => void }) {
   // Frame updates stay in here so the rest of the app doesn't re-render 30 times a second.
   const [frame, setFrame] = useState(0);
   useEffect(() => {
     if (!player) return;
+    // A new length mounts a new player, which starts from the top.
+    setFrame(player.getCurrentFrame());
     const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
     player.addEventListener('frameupdate', onFrame);
     return () => player.removeEventListener('frameupdate', onFrame);
@@ -641,7 +675,7 @@ function Transport({ player, playing, speed, onSpeed }: { player: PlayerRef | nu
         className="scrub"
         type="range"
         min={0}
-        max={DURATION_FRAMES - 1}
+        max={endFrame(length)}
         value={frame}
         aria-label="Position"
         onChange={(e) => {
@@ -650,8 +684,15 @@ function Transport({ player, playing, speed, onSpeed }: { player: PlayerRef | nu
           player?.seekTo(f);
         }}
       />
-      <button type="button" className="pill speed" aria-label="Preview speed" onClick={() => onSpeed(speed === 3 ? 1 : ((speed + 1) as 2 | 3))}>
-        {speed}×
+      {/* Shorter stories leave animations out rather than play faster. */}
+      <button
+        type="button"
+        className="pill length"
+        aria-label={`Story length ${length} seconds: ${LENGTH_HINT[length]}. Change length`}
+        title={LENGTH_HINT[length]}
+        onClick={() => onLength(STORY_LENGTHS[(STORY_LENGTHS.indexOf(length) + 1) % STORY_LENGTHS.length])}
+      >
+        {length}s
       </button>
     </>
   );

@@ -2,7 +2,7 @@
 // square root of its duration so a long warm-up does not swallow the reps.
 
 import type { Activity, Lap } from '../model';
-import { DRAW_END, INTRO_END, OUTRO_END } from './timeline';
+import { stepProgress, type Pacing } from './timeline';
 
 export type LapScene = 'track' | 'treadmill' | 'pool' | 'indoor';
 
@@ -29,7 +29,8 @@ export function storyLaps(activity: Activity): Lap[] {
 
 export type LapTimeline = {
   laps: Lap[];
-  /** First frame of each lap, plus DRAW_END at the end. */
+  pacing: Pacing;
+  /** First frame of each lap, plus the pacing's drawEnd at the end. */
   frames: number[];
   /** Metres covered before each lap starts. */
   startDist: number[];
@@ -38,13 +39,14 @@ export type LapTimeline = {
   workCount: number;
 };
 
-export function buildLapTimeline(activity: Activity): LapTimeline {
+export function buildLapTimeline(activity: Activity, pacing: Pacing): LapTimeline {
+  const { introEnd, drawEnd } = pacing;
   const laps = storyLaps(activity);
   const weights = laps.map((l) => Math.sqrt(l.end - l.start) * (l.effort === 'rest' ? REST_WEIGHT : 1));
   const sum = weights.reduce((a, w) => a + w, 0) || 1;
-  const frames = [INTRO_END];
-  for (const w of weights) frames.push(frames[frames.length - 1] + (w / sum) * (DRAW_END - INTRO_END));
-  frames[frames.length - 1] = DRAW_END;
+  const frames = [introEnd];
+  for (const w of weights) frames.push(frames[frames.length - 1] + (w / sum) * (drawEnd - introEnd));
+  frames[frames.length - 1] = drawEnd;
 
   const startDist: number[] = [];
   let d = 0;
@@ -54,7 +56,7 @@ export function buildLapTimeline(activity: Activity): LapTimeline {
   }
   let n = 0;
   const numbers = laps.map((l) => (l.effort === 'rest' ? null : ++n));
-  return { laps, frames, startDist, numbers, workCount: n };
+  return { laps, pacing, frames, startDist, numbers, workCount: n };
 }
 
 export type LapFrame = {
@@ -70,14 +72,25 @@ export type LapFrame = {
 
 export function lapFrameState(frame: number, tl: LapTimeline): LapFrame {
   const { laps, frames, startDist } = tl;
+  const { introEnd, drawEnd, outroEnd, beat } = tl.pacing;
   const last = laps.length - 1;
   const at = (lap: number, u: number): LapFrame => {
     const l = laps[lap];
     return { phase: 'draw', t: l.start + u * (l.end - l.start), lap, u, dist: startDist[lap] + u * l.distance };
   };
-  if (frame < INTRO_END) return { ...at(0, 0), phase: 'intro' };
-  if (frame >= DRAW_END) return { ...at(last, 1), phase: frame < OUTRO_END ? 'outro' : 'totals' };
+  if (frame < introEnd) return { ...at(0, 0), phase: 'intro' };
+  if (frame >= drawEnd) return { ...at(last, 1), phase: frame < outroEnd ? 'outro' : 'totals' };
   let lap = 0;
   while (lap < last && frame >= frames[lap + 1]) lap++;
-  return at(lap, Math.min(1, Math.max(0, (frame - frames[lap]) / (frames[lap + 1] - frames[lap]))));
+  const span = frames[lap + 1] - frames[lap];
+  // A steps story lands each lap whole in a few frames instead of playing it out.
+  if (beat === 'steps') return at(lap, stepProgress(frame - frames[lap], span));
+  return at(lap, Math.min(1, Math.max(0, (frame - frames[lap]) / span)));
+}
+
+/** The frame the session has reached on the lap timeline: the frame itself, or in a steps story where the landing lap is. */
+export function sessionFrame(frame: number, tl: LapTimeline): number {
+  const st = lapFrameState(frame, tl);
+  if (st.phase !== 'draw') return frame;
+  return tl.frames[st.lap] + st.u * (tl.frames[st.lap + 1] - tl.frames[st.lap]);
 }

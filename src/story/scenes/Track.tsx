@@ -2,7 +2,7 @@
 // round lane 1 counter-clockwise from the finish line.
 
 import { useMemo } from 'react';
-import { DURATION_FRAMES, HEIGHT, WIDTH } from '../timeline';
+import { MAX_FRAMES, HEIGHT, WIDTH } from '../timeline';
 import { mix } from '../themes';
 import { useTheme } from '../ui';
 import { fitView, pathOf, project, rectPath, type View } from './perspective';
@@ -68,7 +68,7 @@ export function TrackScene({
 }) {
   const t = useTheme();
   const viewAt = useMemo(() => fitView(ring(OUTER + 4, 90), box, { pitch: 1.1, dist: 260 }, [-YAW, 0, YAW]), [box]);
-  const view = viewAt(-YAW + (2 * YAW * frame) / DURATION_FRAMES);
+  const view = viewAt(-YAW + (2 * YAW * frame) / MAX_FRAMES);
 
   const outer = pathOf(view, ring(OUTER), true);
   const inner = pathOf(view, ring(KERB), true);

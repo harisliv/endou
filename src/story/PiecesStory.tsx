@@ -7,8 +7,8 @@ import { computeSplits, elevationProfile, type Split, type SplitBy } from '../sp
 import { formatClock, formatDistance, formatPace } from './format';
 import { LEFT_BADGE_X, layoutPieces, partialPolyline, RIGHT_BADGE_X, type Piece } from './piecesLayout';
 import { pathBetween } from './route';
-import { activityTitle, FPS, HEIGHT, INTRO_END, WIDTH } from './timeline';
-import { Backdrop, DeviceCredit, display, RouteStroke, SIDE, smallCaps, SourceCredits, Stat, storyRoot, svgDisplay, StoryProviders, useHrColor, useTheme } from './ui';
+import { activityTitle, FPS, HEIGHT, pacing, WIDTH, type Beat, type StoryLength } from './timeline';
+import { Backdrop, CARD_FADE, cardEntrances, DeviceCredit, display, RouteStroke, SIDE, smallCaps, SourceCredits, Stat, storyRoot, svgDisplay, StoryProviders, useHrColor, useTheme } from './ui';
 
 export type PiecesStoryProps = {
   activity: Activity;
@@ -18,6 +18,7 @@ export type PiecesStoryProps = {
   theme: Theme;
   /** Max heart rate the Garmin zone colours are drawn from. */
   maxHr: number;
+  length: StoryLength;
 };
 /** Frames a piece takes to slide into place. */
 const SLIDE_FRAMES = 22;
@@ -27,10 +28,14 @@ const STAGGER_FRAMES = 4;
 const MAX_SPREAD_FRAMES = 48;
 /** Frames it takes to fade in as it starts sliding. */
 const FADE_FRAMES = 10;
+/** In a steps story the pieces fade in where they belong, one after another, this many frames apart. */
+const STEP_STAGGER_FRAMES = 8;
+/** However many pieces a steps story has, the last one starts within this many frames of the first. */
+const STEP_SPREAD_FRAMES = 150;
 /** Frames its callout line takes to draw once it has landed. */
 const LEADER_FRAMES = 10;
 const LIVE_TOP = 1440;
-/** The finished route holds until here, then makes room for the totals. */
+/** The finished route holds until here (or the story's own totals frame, if sooner), then makes room for the totals. */
 const TOTALS_START = Math.round(10 * FPS);
 /** The finished artwork shrinks to this and moves up to make room for the totals. */
 const OUTRO_SCALE = 0.56;
@@ -45,9 +50,14 @@ export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, ...props
   </StoryProviders>
 );
 
-function Pieces({ activity, map, splitBy, showHr }: Omit<PiecesStoryProps, 'theme' | 'maxHr'>) {
+function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
+  const p = pacing(length);
+  const steps = p.beat === 'steps';
+  const totalsStart = Math.min(TOTALS_START, p.outroEnd);
+  /** Frames a piece takes to land: sliding in, or in a steps story fading in place. */
+  const landFrames = steps ? FADE_FRAMES : SLIDE_FRAMES;
   const splits = useMemo(() => computeSplits(activity, splitBy), [activity, splitBy]);
   // One colour per split, cycled, so neighbouring pieces always contrast.
   const colors = useMemo(() => {
@@ -58,23 +68,30 @@ function Pieces({ activity, map, splitBy, showHr }: Omit<PiecesStoryProps, 'them
   const paths = useMemo(() => layout.pieces.map((p) => (p.visible ? pathBetween(map, p.firstPoint, p.lastPoint) : '')), [layout, map]);
   /** Frame each piece sets off; pieces hidden by trimming keep the previous one's slot. */
   const starts = useMemo(() => {
-    const shown = layout.pieces.filter((p) => p.visible).length;
-    const stagger = Math.min(STAGGER_FRAMES, MAX_SPREAD_FRAMES / Math.max(1, shown - 1));
+    const shown = layout.pieces.filter((piece) => piece.visible).length;
+    const stagger = steps
+      ? Math.min(STEP_STAGGER_FRAMES, STEP_SPREAD_FRAMES / Math.max(1, shown - 1))
+      : Math.min(STAGGER_FRAMES, MAX_SPREAD_FRAMES / Math.max(1, shown - 1));
     let j = 0;
-    return layout.pieces.map((p) => INTRO_END + (p.visible ? j++ : Math.max(0, j - 1)) * stagger);
-  }, [layout]);
-  const lastLanding = Math.max(...starts) + SLIDE_FRAMES;
+    return layout.pieces.map((piece) => p.introEnd + (piece.visible ? j++ : Math.max(0, j - 1)) * stagger);
+  }, [layout, p, steps]);
+  const lastLanding = Math.max(...starts) + landFrames;
   const ghost = useMemo(() => pathBetween(map, splits[0].firstPoint, splits[splits.length - 1].lastPoint), [map, splits]);
   /** Clock and distance count up while the pieces come in. */
-  const progress = Easing.out(Easing.cubic)(interpolate(frame, [INTRO_END, lastLanding], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
-  const started = frame >= INTRO_END;
+  const progress = Easing.out(Easing.cubic)(interpolate(frame, [p.introEnd, lastLanding], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
+  const started = frame >= p.introEnd;
 
-  const fadeIn = interpolate(frame, [0, 18], [0, 1], { extrapolateRight: 'clamp' });
-  const outro = interpolate(frame, [TOTALS_START, TOTALS_START + 20], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-    easing: Easing.inOut(Easing.cubic),
-  });
+  // The 5-second card fades in slowly, all at once.
+  const fadeIn = interpolate(frame, [0, p.beat === 'card' ? CARD_FADE : 18], [0, 1], { extrapolateRight: 'clamp' });
+  // Without a journey the totals arrive with the artwork already in its place above them.
+  const outro =
+    totalsStart <= 0
+      ? 1
+      : interpolate(frame, [totalsStart, totalsStart + 20], [0, 1], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+          easing: Easing.inOut(Easing.cubic),
+        });
   const scale = 1 - (1 - OUTRO_SCALE) * outro;
   const cy = ART_CENTER[1] + (OUTRO_CENTER_Y - ART_CENTER[1]) * outro;
   const artTransform = `translate(${ART_CENTER[0]} ${cy}) scale(${scale}) translate(${-ART_CENTER[0]} ${-ART_CENTER[1]})`;
@@ -88,7 +105,7 @@ function Pieces({ activity, map, splitBy, showHr }: Omit<PiecesStoryProps, 'them
           <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10} />
 
           {layout.pieces.map((piece, k) => {
-            const landed = starts[k] + SLIDE_FRAMES;
+            const landed = starts[k] + landFrames;
             if (!piece.callout || frame < landed) return null;
             return (
               <CalloutMark
@@ -106,8 +123,8 @@ function Pieces({ activity, map, splitBy, showHr }: Omit<PiecesStoryProps, 'them
           {layout.pieces.map((piece, k) => {
             if (!piece.visible || frame < starts[k]) return null;
             const f0 = starts[k];
-            const landed = f0 + SLIDE_FRAMES;
-            const u = slide(interpolate(frame, [f0, landed], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
+            const landed = f0 + landFrames;
+            const u = steps ? 1 : slide(interpolate(frame, [f0, landed], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }));
             const fade = interpolate(frame, [f0, f0 + FADE_FRAMES], [0, 1], { extrapolateRight: 'clamp' });
             const flash = interpolate(frame, [landed - 2, landed + 8], [0.8, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
             return (
@@ -119,10 +136,12 @@ function Pieces({ activity, map, splitBy, showHr }: Omit<PiecesStoryProps, 'them
         </g>
       </svg>
 
-      <Header activity={activity} map={map} seconds={(splits[splits.length - 1].end - splits[0].start) * progress} fade={1 - outro} />
+      <Header activity={activity} map={map} seconds={(splits[splits.length - 1].end - splits[0].start) * progress} fade={1 - outro} labelIn={p.beat === 'card' ? fadeIn : 1} />
 
       {outro < 1 && <LiveStats activity={activity} splits={splits} progress={progress} opacity={(started ? 1 : 0) * (1 - outro)} />}
-      {frame >= TOTALS_START && <Totals activity={activity} areaName={map.areaName} splits={splits} colors={colors} showHr={showHr} frame={frame - TOTALS_START} />}
+      {frame >= totalsStart && (
+        <Totals activity={activity} areaName={map.areaName} splits={splits} colors={colors} showHr={showHr} beat={p.beat} frame={frame - totalsStart} />
+      )}
     </AbsoluteFill>
   );
 }
@@ -184,13 +203,13 @@ function CalloutMark({
   );
 }
 
-function Header({ activity, map, seconds, fade }: { activity: Activity; map: StoryMap; seconds: number; fade: number }) {
+function Header({ activity, map, seconds, fade, labelIn }: { activity: Activity; map: StoryMap; seconds: number; fade: number; labelIn: number }) {
   const t = useTheme();
   const title = activityTitle(activity);
   const date = new Date(activity.startTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <>
-      <div style={{ ...smallCaps(t), fontSize: 28, letterSpacing: '0.18em', position: 'absolute', left: SIDE, right: SIDE, top: 210, display: 'flex', justifyContent: 'space-between' }}>
+      <div style={{ ...smallCaps(t), fontSize: 28, letterSpacing: '0.18em', position: 'absolute', left: SIDE, right: SIDE, top: 210, display: 'flex', justifyContent: 'space-between', opacity: labelIn }}>
         <span>{[title, map.areaName].filter(Boolean).join(' · ')}</span>
         <span>{date}</span>
       </div>
@@ -237,6 +256,7 @@ function Totals({
   splits,
   colors,
   showHr,
+  beat,
   frame,
 }: {
   activity: Activity;
@@ -244,16 +264,12 @@ function Totals({
   splits: Split[];
   colors: string[];
   showHr: boolean;
+  beat: Beat;
   frame: number;
 }) {
   const t = useTheme();
   const elev = useMemo(() => elevationProfile(activity.points), [activity]);
-  const countUp = (delay: number) =>
-    interpolate(frame, [delay, delay + 24], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
-  const appear = (delay: number) => {
-    const v = interpolate(frame, [delay, delay + 8], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-    return { opacity: v, transform: `translateY(${(1 - v) * 24}px)` };
-  };
+  const { countUp, appear } = cardEntrances(frame, beat);
   const kind = activity.legs[0].kind;
   const duration = splits[splits.length - 1].end - splits[0].start;
   const distance = splits[splits.length - 1].distEnd - splits[0].distStart;

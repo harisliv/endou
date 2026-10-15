@@ -13,8 +13,8 @@ import { CartoonPool } from './scenes/CartoonPool';
 import { RoomScene } from './scenes/Room';
 import { MinimalRide, MinimalRun, MinimalSwim, MinimalTreadmill } from './scenes/Minimal';
 import { TrackScene, type SceneBox } from './scenes/Track';
-import { INTRO_END, OUTRO_END, pointAt, WIDTH, HEIGHT } from './timeline';
-import { Backdrop, DeviceCredit, display, fade, Heart, SIDE, smallCaps, SourceCredits, Stat, storyRoot, StoryProviders, useHrColor, useTheme } from './ui';
+import { FPS, pacing, pointAt, WIDTH, HEIGHT, type Beat, type StoryLength } from './timeline';
+import { Backdrop, cardEntrances, DeviceCredit, display, fade, Heart, SIDE, smallCaps, SourceCredits, Stat, storyRoot, StoryProviders, useHrColor, useTheme } from './ui';
 
 export type LapStoryProps = {
   activity: Activity;
@@ -25,7 +25,11 @@ export type LapStoryProps = {
   theme: Theme;
   /** Max heart rate the Garmin zone colours are drawn from. */
   maxHr: number;
+  length: StoryLength;
 };
+
+/** Frames the venue takes to fade in. */
+const SCENE_FADE = FPS;
 
 const TITLE: Record<LapScene, string> = { track: 'TRACK SESSION', treadmill: 'TREADMILL RUN', pool: 'POOL SWIM', indoor: 'INDOOR RIDE' };
 const BOX: Record<LapScene, SceneBox> = {
@@ -44,11 +48,12 @@ export const LapStory: React.FC<LapStoryProps> = ({ theme, maxHr, ...props }) =>
   </StoryProviders>
 );
 
-function Laps({ activity, scene, poolLength, showHr }: Omit<LapStoryProps, 'theme' | 'maxHr'>) {
+function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProps, 'theme' | 'maxHr'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
+  const p = pacing(length);
 
-  const tl = useMemo(() => buildLapTimeline(activity), [activity]);
+  const tl = useMemo(() => buildLapTimeline(activity, p), [activity, p]);
   const metric = useMemo(() => (scene === 'indoor' ? rideMetric(activity) : null), [activity, scene]);
   const series = useMemo(
     () => (metric ? rideSeries(activity, metric, tl.laps[0].start, tl.laps[tl.laps.length - 1].end) : []),
@@ -59,8 +64,13 @@ function Laps({ activity, scene, poolLength, showHr }: Omit<LapStoryProps, 'them
   const color = effortColor(t, lap);
   const box = BOX[scene];
 
-  const sceneIn = interpolate(frame, [0, INTRO_END], [0, 1], { extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
+  const sceneIn = interpolate(frame, [0, SCENE_FADE], [0, 1], { extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
   const resting = lap.effort === 'rest' && state.phase === 'draw';
+  const totals = state.phase === 'totals' && (
+    <LapTotals activity={activity} scene={scene} tl={tl} metric={metric} showHr={showHr} beat={p.beat} frame={frame - p.outroEnd} />
+  );
+  // The shortest stories are the totals card alone.
+  if (p.beat === 'totals' || p.beat === 'card') return <AbsoluteFill style={storyRoot(t)}>{totals}</AbsoluteFill>;
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
@@ -91,19 +101,34 @@ function Laps({ activity, scene, poolLength, showHr }: Omit<LapStoryProps, 'them
         )}
       </AbsoluteFill>
 
-      <Header activity={activity} scene={scene} tl={tl} state={state} frame={frame} />
+      <Header activity={activity} scene={scene} tl={tl} state={state} frame={frame} titled={p.beat === 'reveal'} />
       <SplitChips tl={tl} scene={scene} metric={metric} state={state} frame={frame} />
       <LapPanel activity={activity} scene={scene} tl={tl} state={state} frame={frame} showHr={showHr} metric={metric} series={series} poolLength={poolLength} />
 
-      {state.phase === 'totals' && <LapTotals activity={activity} scene={scene} tl={tl} metric={metric} showHr={showHr} frame={frame - OUTRO_END} />}
+      {totals}
     </AbsoluteFill>
   );
 }
 
-function Header({ activity, scene, tl, state, frame }: { activity: Activity; scene: LapScene; tl: LapTimeline; state: LapFrame; frame: number }) {
+function Header({
+  activity,
+  scene,
+  tl,
+  state,
+  frame,
+  titled,
+}: {
+  activity: Activity;
+  scene: LapScene;
+  tl: LapTimeline;
+  state: LapFrame;
+  frame: number;
+  /** Keep the session title up instead of naming the lap. */
+  titled: boolean;
+}) {
   const t = useTheme();
   const lap = tl.laps[state.lap];
-  const intro = state.phase === 'intro';
+  const intro = state.phase === 'intro' || titled;
   const date = new Date(activity.startTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const labelIn = interpolate(frame - (intro ? 0 : tl.frames[state.lap]), [0, 8], [0, 1], {
     extrapolateLeft: 'clamp',
@@ -347,16 +372,26 @@ function LapStrip({ tl, state, frame }: { tl: LapTimeline; state: LapFrame; fram
   );
 }
 
-function LapTotals({ activity, scene, tl, metric, showHr, frame }: { activity: Activity; scene: LapScene; tl: LapTimeline; metric: RideMetric | null; showHr: boolean; frame: number }) {
+function LapTotals({
+  activity,
+  scene,
+  tl,
+  metric,
+  showHr,
+  beat,
+  frame,
+}: {
+  activity: Activity;
+  scene: LapScene;
+  tl: LapTimeline;
+  metric: RideMetric | null;
+  showHr: boolean;
+  beat: Beat;
+  frame: number;
+}) {
   const t = useTheme();
   const hrColor = useHrColor();
-  const bg = interpolate(frame, [0, 10], [0, 1], { extrapolateRight: 'clamp' });
-  const countUp = (delay: number) =>
-    interpolate(frame, [delay, delay + 24], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
-  const appear = (delay: number) => {
-    const v = interpolate(frame, [delay, delay + 8], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-    return { opacity: v, transform: `translateY(${(1 - v) * 24}px)` };
-  };
+  const { cover: bg, countUp, appear } = cardEntrances(frame, beat);
 
   const color = t.accent;
   const numbered = tl.laps.map((lap, i) => ({ lap, n: tl.numbers[i] })).filter((r): r is { lap: Lap; n: number } => r.n !== null);
@@ -414,7 +449,7 @@ function LapTotals({ activity, scene, tl, metric, showHr, frame }: { activity: A
                 alignItems: 'center',
                 gap: 20,
                 borderBottom: `2px solid ${dim(t, 0.1)}`,
-                opacity: (appear(delay).opacity as number) * (lap.effort === 'work' ? 1 : 0.55),
+                opacity: appear(delay).opacity * (lap.effort === 'work' ? 1 : 0.55),
               }}
             >
               <span style={{ ...display(t, 'bold', font), width: font * 2.4, color: effortColor(t, lap) }}>L{n}</span>

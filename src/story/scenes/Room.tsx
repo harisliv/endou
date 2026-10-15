@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 import { lapFrameState, type LapTimeline } from '../lapTimeline';
 import { mix, type RoomDecor } from '../themes';
-import { DURATION_FRAMES, FPS, WIDTH } from '../timeline';
+import { MAX_FRAMES, FPS, WIDTH } from '../timeline';
 import { bodyFamily, svgDisplay, useTheme } from '../ui';
 import { METRIC_UNIT, seriesAt, type RideMetric, type Series } from './Indoor';
 
@@ -38,9 +38,9 @@ export function rideMotion(tl: LapTimeline, series: Series) {
   const sorted = series.map((s) => s.v).sort((a, b) => a - b);
   const lo = sorted[Math.floor(sorted.length * 0.1)] ?? 0;
   const hi = sorted[Math.floor(sorted.length * 0.97)] ?? 1;
-  const effort = new Float32Array(DURATION_FRAMES);
-  const turns = new Float32Array(DURATION_FRAMES + 1);
-  for (let f = 0; f < DURATION_FRAMES; f++) {
+  const effort = new Float32Array(MAX_FRAMES);
+  const turns = new Float32Array(MAX_FRAMES + 1);
+  for (let f = 0; f < MAX_FRAMES; f++) {
     const st = lapFrameState(f, tl);
     const lap = tl.laps[st.lap];
     let e: number;
@@ -93,7 +93,7 @@ export function RoomScene({
   const th = useTheme();
   const room = th.room!;
   const motion = useMemo(() => rideMotion(tl, series), [tl, series]);
-  const f = Math.min(DURATION_FRAMES - 1, Math.max(0, frame));
+  const f = Math.min(MAX_FRAMES - 1, Math.max(0, frame));
   const effort = motion.effort[f];
   const turns = motion.turns[f];
   const crank = turns * Math.PI * 2;
