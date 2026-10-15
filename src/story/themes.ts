@@ -459,3 +459,36 @@ export function themeFor(family: ThemeFamily, id: string | undefined): Theme {
   const t = id ? BY_ID.get(id) : undefined;
   return t && t.family === family ? t : THEMES[family][0];
 }
+
+// ---- descriptions, for the theme gallery ----
+
+const PATTERN_LABEL: Record<Pattern, string> = {
+  plain: 'plain', dots: 'dots', grid: 'grid', lines: 'ruled lines', diagonal: 'stripes', rings: 'rings', topo: 'contours',
+  halftone: 'halftone', sunburst: 'sunburst', waves: 'waves', scanlines: 'scanlines', stars: 'stars', confetti: 'confetti',
+  frame: 'framed', polka: 'polka dots',
+};
+
+const ROUTE_LABEL: Record<RouteStyle, string> = {
+  solid: 'solid line', glow: 'glowing line', outline: 'outlined line', dashed: 'dashed line', double: 'double line',
+  chunky: 'chunky line', marker: 'marker line',
+};
+
+const ROUTE_FAMILIES: ThemeFamily[] = ['run', 'bike', 'swim'];
+
+/** A short line on what a theme looks like: its story style, then its type. */
+export function describeTheme(t: Theme): { look: string; type: string } {
+  let look: string;
+  if (ROUTE_FAMILIES.includes(t.family)) {
+    const base = t.layout === 'map' ? 'Street map' : 'Route pieces';
+    look = `${base} · ${t.pattern === 'plain' ? ROUTE_LABEL[t.route] : `${PATTERN_LABEL[t.pattern]}, ${ROUTE_LABEL[t.route]}`}`;
+  } else if (t.scene === 'minimal') {
+    look = `Line figures · ${{ solid: 'solid', dashed: 'dashed', dots: 'dotted' }[t.line?.ground ?? 'solid']} lane`;
+  } else if (t.scene === 'cartoon') {
+    look = t.family === 'pool' ? 'Cartoon pool from above' : 'Cartoon room on a trainer';
+  } else {
+    look = t.family === 'indoor' ? 'Power graph' : '3D venue';
+  }
+  const display = FONTS[t.font].family;
+  const body = BODY_FONTS[t.body].family;
+  return { look, type: display === body ? display : `${display} + ${body}` };
+}

@@ -14,6 +14,7 @@ import { PIECES_ROUTE_BOX } from './story/piecesLayout';
 import { splitUnit, type SplitBy } from './splits';
 import { mapColors, themeFor, THEMES, type Theme, type ThemeFamily } from './story/themes';
 import { loadThemeFonts } from './story/fonts';
+import { ThemeGallery } from './ThemeGallery';
 import { DEFAULT_MAX_HR, HR_ZONE_COLORS } from './hrZones';
 
 type Story = { kind: 'laps'; props: LapStoryProps } | { kind: 'splits'; props: SplitsStoryProps } | { kind: 'pieces'; props: PiecesStoryProps };
@@ -538,8 +539,10 @@ function StoryPlayer({ story, speed, onRef }: { story: Story; speed: number; onR
   return <Player ref={onRef} component={LapStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
 }
 
-/** Theme dropdown with previous/next arrows, so themes can be flicked through while the story plays. */
+/** The theme name opens the full-screen gallery; the arrows flick through themes while the story plays. */
 function ThemePicker({ family, theme, onChange, disabled }: { family: ThemeFamily; theme: Theme; onChange: (t: Theme) => void; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   const list = THEMES[family];
   const i = list.findIndex((t) => t.id === theme.id);
   const step = (d: number) => onChange(list[(i + d + list.length) % list.length]);
@@ -548,24 +551,20 @@ function ThemePicker({ family, theme, onChange, disabled }: { family: ThemeFamil
       <button type="button" className="pill icon" aria-label="Previous theme" disabled={disabled} onClick={() => step(-1)}>
         <Icon name="prev" />
       </button>
-      <select
-        className="pill"
-        aria-label={`${FAMILY_LABEL[family]} theme`}
-        value={theme.id}
+      <button
+        type="button"
+        className="pill theme-open"
+        aria-haspopup="dialog"
+        aria-label={`${FAMILY_LABEL[family]} theme: ${theme.name}. Show all themes`}
         disabled={disabled}
-        onChange={(e) => onChange(list.find((t) => t.id === e.target.value)!)}
+        onClick={() => setOpen(true)}
       >
-        <optgroup label={`${FAMILY_LABEL[family]} themes`}>
-          {list.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </optgroup>
-      </select>
+        <span>{theme.name}</span>
+      </button>
       <button type="button" className="pill icon" aria-label="Next theme" disabled={disabled} onClick={() => step(1)}>
         <Icon name="next" />
       </button>
+      {open && <ThemeGallery family={family} label={FAMILY_LABEL[family]} theme={theme} onPick={onChange} onClose={close} />}
     </div>
   );
 }
