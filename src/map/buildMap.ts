@@ -27,9 +27,6 @@ export type Camera = { cx: number; cy: number; s: number };
 /** Route-space rectangle. */
 export type Rect = { x: number; y: number; w: number; h: number };
 
-/** A leg's camera. With `follow`, the centre tracks the dot inside that route-space box. */
-export type LegCamera = Camera & { follow?: { x0: number; y0: number; x1: number; y1: number } };
-
 /**
  * A basemap drawn at zoom `s` for the route-space area `rect`, so zoomed-in
  * views stay sharp. Its image is rect.w·s × rect.h·s pixels.
@@ -43,8 +40,6 @@ export type StoryMap = {
   focus: [number, number];
   /** The whole-route view. */
   full: Camera;
-  /** One camera per activity leg. */
-  legCams: LegCamera[];
   /** Route-space x/y per activity point; null when there is no GPS or the point is trimmed. */
   xs: (number | null)[];
   ys: (number | null)[];
@@ -78,15 +73,6 @@ const PLACE_CLASSES: Record<Exclude<AreaLevel, 'hidden'>, string[]> = {
   neighbourhood: ['suburb', 'quarter', 'neighbourhood', 'village', 'hamlet', 'town', 'city'],
 };
 
-/** How far the camera zooms in, relative to the whole-route view. */
-const SWIM_PADDING = 1.15;
-const RUN_PADDING = 1.5;
-const MAX_ZOOM_IN = 24;
-/** The run is zoomed in, but less than the swim. */
-const RUN_VS_SWIM = 0.5;
-/** Largest basemap image side, in pixels. */
-const MAX_LAYER_PX = 4096;
-
 export async function buildStoryMap(activity: Activity, opts: MapOptions): Promise<StoryMap> {
   const total = activity.points[activity.points.length - 1]?.dist ?? 0;
   // Trimming hides home; a swim cannot reveal it, so swim points are never trimmed.
@@ -100,7 +86,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
   const full: Camera = { cx: focus[0], cy: focus[1], s: 1 };
   if (coords.length < 2) {
     const nulls = activity.points.map(() => null);
-    return { layers: [], focus, full, legCams: activity.legs.map(() => full), xs: nulls, ys: nulls, areaName: null };
+    return { layers: [], focus, full, xs: nulls, ys: nulls, areaName: null };
   }
 
   const master = geoMercator().fitExtent(opts.routeBox, { type: 'MultiPoint', coordinates: coords });
@@ -117,49 +103,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     ys.push(Math.round(y * 100) / 100);
   });
 
-  const boxW = opts.routeBox[1][0] - opts.routeBox[0][0];
-  const boxH = opts.routeBox[1][1] - opts.routeBox[0][1];
-  const fitLeg = (from: number, to: number, padding: number): Camera | null => {
-    const box = legBox(xs, ys, from, to);
-    if (!box) return null;
-    const s = Math.min(boxW / Math.max(1, (box.x1 - box.x0) * padding), boxH / Math.max(1, (box.y1 - box.y0) * padding), MAX_ZOOM_IN);
-    return { cx: (box.x0 + box.x1) / 2, cy: (box.y0 + box.y1) / 2, s: Math.max(1, s) };
-  };
-
-  const swimCams = activity.legs.map((l) => (l.kind === 'swim' ? fitLeg(l.firstPoint, l.lastPoint, SWIM_PADDING) : null));
-  const swimZoom = Math.max(0, ...swimCams.map((c) => c?.s ?? 0));
-  const legCams: LegCamera[] = activity.legs.map((l, li) => {
-    if (l.kind === 'swim') return swimCams[li] ?? full;
-    if (l.kind !== 'run') return full;
-    const fit = fitLeg(l.firstPoint, l.lastPoint, RUN_PADDING);
-    if (!fit) return full;
-    if (!swimZoom) return fit;
-    const target = Math.max(1, swimZoom * RUN_VS_SWIM);
-    if (fit.s >= target) return { ...fit, s: target };
-    // The whole run doesn't fit at this zoom: follow the dot instead.
-    const box = legBox(xs, ys, l.firstPoint, l.lastPoint)!;
-    const bw = box.x1 - box.x0;
-    const bh = box.y1 - box.y0;
-    const s = Math.max(1, Math.min(target, (MAX_LAYER_PX - opts.width) / Math.max(1, bw), (MAX_LAYER_PX - opts.height) / Math.max(1, bh)));
-    return { cx: fit.cx, cy: fit.cy, s, follow: box };
-  });
-
-  // One basemap per distinct camera; the whole-route one first.
   const layerSpecs: { s: number; rect: Rect }[] = [{ s: 1, rect: viewRect(full, focus, opts) }];
-  for (const cam of legCams) {
-    if (cam.s <= 1.05) continue;
-    const rect = cam.follow
-      ? {
-          x: cam.follow.x0 - focus[0] / cam.s,
-          y: cam.follow.y0 - focus[1] / cam.s,
-          w: cam.follow.x1 - cam.follow.x0 + opts.width / cam.s,
-          h: cam.follow.y1 - cam.follow.y0 + opts.height / cam.s,
-        }
-      : viewRect(cam, focus, opts);
-    if (!layerSpecs.some((l) => Math.abs(l.s - cam.s) < 0.01 && Math.abs(l.rect.x - rect.x) < 1 && Math.abs(l.rect.y - rect.y) < 1)) {
-      layerSpecs.push({ s: cam.s, rect });
-    }
-  }
 
   // Large water bodies and town names often only appear in lower-zoom tiles.
   const center = master.invert!(focus)! as LonLat;
@@ -198,7 +142,6 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     layers: layers.map((l) => l.layer).sort((a, b) => a.s - b.s),
     focus,
     full,
-    legCams,
     xs,
     ys,
     areaName: opts.areaLevel === 'hidden' ? null : pickArea(allLabels, center, opts.areaLevel),
@@ -208,17 +151,6 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
 /** Route-space area a static camera sees. */
 function viewRect(cam: Camera, focus: [number, number], opts: MapOptions): Rect {
   return { x: cam.cx - focus[0] / cam.s, y: cam.cy - focus[1] / cam.s, w: opts.width / cam.s, h: opts.height / cam.s };
-}
-
-function legBox(xs: (number | null)[], ys: (number | null)[], from: number, to: number) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let k = from; k < to; k++) {
-    const x = xs[k], y = ys[k];
-    if (x === null || y === null) continue;
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-    y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-  }
-  return Number.isFinite(x0) ? { x0, y0, x1, y1 } : null;
 }
 
 async function drawBasemap(projection: ReturnType<typeof geoMercator>, width: number, height: number) {

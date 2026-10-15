@@ -1,5 +1,4 @@
-// Lap effort, inferred the same way for Strava and FIT laps so both sources
-// render alike. Strava laps carry no intensity field, so it is guessed.
+// Lap effort. Strava laps carry no intensity field, so it is guessed from pace.
 
 import type { Lap } from './model';
 

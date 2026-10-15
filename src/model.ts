@@ -1,4 +1,5 @@
-// Source-agnostic activity model. FIT upload is one producer; a Garmin or
+// Source-agnostic activity model. Strava is the only producer today; the native
+// app's Apple Health / Health Connect import will produce the same shape.
 // aggregator feed can produce the same shape later.
 
 export type LegKind = 'swim' | 'transition' | 'bike' | 'run' | 'other';
@@ -29,6 +30,8 @@ export type TrackPoint = {
   speed: number;
   hr: number | null;
   watts: number | null;
+  /** Metres above sea level, as recorded (barometric or GPS). */
+  alt: number | null;
 };
 
 /** A lap as the watch recorded it: a workout step, a lap-button press or an auto-lap. */
@@ -51,15 +54,12 @@ export type Lap = {
 /** What the source says about where a single-sport activity happened; used to pre-tick the lap views. */
 export type SceneHints = {
   pool?: boolean;
-  /** Metres, when the source records it (FIT does, Strava does not). */
-  poolLength?: number;
   indoor?: boolean;
-  track?: boolean;
 };
 
 /** Where the data came from; drives the attribution the story must show. */
 export type ActivitySource = {
-  from: 'strava' | 'fit';
+  from: 'strava';
   /** Recording devices as the source names them, e.g. "Garmin Forerunner 965". */
   devices: string[];
 };
@@ -81,11 +81,36 @@ export type Activity = {
   hasGps: boolean;
 };
 
+/** One leg of a multisport activity as a single-sport activity of its own, with time and distance from zero. */
+export function legActivity(activity: Activity, index: number): Activity {
+  const leg = activity.legs[index];
+  const pts = activity.points.slice(leg.firstPoint, leg.lastPoint);
+  const d0 = pts[0]?.dist ?? 0;
+  const points = pts.map((p) => ({ ...p, t: p.t - leg.start, dist: p.dist - d0 }));
+  const laps = activity.laps
+    .filter((l) => l.start >= leg.start - 1 && l.end <= leg.end + 1)
+    .map((l) => ({ ...l, start: l.start - leg.start, end: l.end - leg.start }));
+  const hrs = points.map((p) => p.hr).filter((h): h is number => h !== null);
+  return {
+    source: activity.source,
+    startTime: new Date(Date.parse(activity.startTime) + leg.start * 1000).toISOString(),
+    duration: leg.end - leg.start,
+    distance: leg.distance,
+    avgHr: leg.avgHr,
+    maxHr: hrs.length ? Math.max(...hrs) : null,
+    legs: [{ ...leg, start: 0, end: leg.end - leg.start, firstPoint: 0, lastPoint: points.length }],
+    points,
+    laps,
+    hints: {},
+    isMultisport: false,
+    hasGps: points.some((p) => p.lat !== null),
+  };
+}
+
 /**
  * Garmin's API brand guidelines require "Garmin [device model]" on every exported image of
  * Garmin-recorded data that reaches us through Strava (Strava API Policy 4.4), or just "Garmin"
- * when the model is unknown. Null when no Garmin device is involved. FIT uploads are exempt:
- * they come from the athlete, not from a Garmin or Strava API.
+ * when the model is unknown. Null when no Garmin device is involved.
  */
 export function garminCredit(source: ActivitySource): string | null {
   if (source.from !== 'strava') return null;
@@ -103,3 +128,15 @@ export const COLORS = {
   hr: '#f43f5e',
   bg: '#0b0f17',
 } as const;
+
+/** First index whose t >= value. */
+export function lowerBound(points: TrackPoint[], value: number): number {
+  let lo = 0;
+  let hi = points.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].t < value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}

@@ -49,5 +49,7 @@ export type StravaStreams = {
   /** Smoothed speed in m/s. */
   velocity: number[] | null;
   watts: (number | null)[] | null;
+  /** Metres above sea level. */
+  altitude: number[] | null;
   laps: StravaLap[];
 };

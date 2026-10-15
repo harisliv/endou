@@ -1,7 +1,6 @@
 node_modules
 dist
 *.tsbuildinfo
-samples
 *.zip
 .vercel
 .env*

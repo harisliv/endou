@@ -32,14 +32,14 @@ What Strava says it looks for (FAQ): apps that **complement the Strava experienc
 
 | Rule | Clause | Impact on us |
 |---|---|---|
-| A user's data may be shown **only to that user** | Policy §2.3, §6.2 | **Biggest grey area.** We render a video *for the user*, and the user shares it themselves. That is defensible as the user exporting their own data (§6.6). But **no public share pages hosted by us** (e.g. `enouliv.app/s/abc`), no feeds, no leaderboards. Ask Strava explicitly in the review form. |
-| **No AI** on Strava data: training, grounding, RAG or "operation" of an AI app | §5.3 | **No LLM-written captions, AI voiceover or AI-picked highlights from Strava data.** AI features may only use FIT-upload data, never Strava-sourced data. |
+| A user's data may be shown **only to that user** | Policy §2.3, §6.2 | **Biggest grey area.** We render a video *for the user*, and the user shares it themselves. That is defensible as the user exporting their own data (§6.6). But **no public share pages hosted by us** (e.g. `endou.vercel.app/s/abc`), no feeds, no leaderboards. Ask Strava explicitly in the review form. |
+| **No AI** on Strava data: training, grounding, RAG or "operation" of an AI app | §5.3 | **No LLM-written captions, AI voiceover or AI-picked highlights from Strava data.** With FIT upload dropped (2026-10-11), no AI features on activity data at all. |
 | No vector stores or search indexes of Strava data | §5.5 | Don't build "search your activities". |
 | Cache Strava data for **7 days max** | §6.2 | Fine with in-browser rendering. Don't persist streams server-side. Store only our own outputs (theme choice, render settings). |
 | User deletions reflected within **48 h**, full deletion within 30 days of revocation | §6.3, §7.4 | Subscribe to the **webhook** for `athlete deauthorize` and purge. |
 | Can't charge users **for access to Strava data** | §5.8 | Charge for **themes, premium renders and formats**: "functionality not provided by the Strava Platform". |
 | Must not compete with or imitate Strava | §5.2 | Strava has its own share stickers. Position the product as a *cinematic story studio*, not a feed or tracker, and avoid Strava's orange look. |
-| Strava data can't appear in **advertising** without written consent | §5.9 | Marketing videos must use **FIT-file data** (yours or consenting athletes'), not API-pulled data. |
+| Strava data can't appear in **advertising** without written consent | §5.9 | Marketing videos need Strava's written consent, or must use mock data. |
 | Garmin-recorded activities need **Garmin attribution** | §4.4 | Show a Garmin attribution on the story when `device_name` is a Garmin device. |
 | No intermediaries, proxies or MCP re-exposure | §5.16 | Our own server proxy is a direct integration, which is fine. Don't add Zapier-style or agent layers. |
 
@@ -58,7 +58,7 @@ What Strava says it looks for (FAQ): apps that **complement the Strava experienc
 
 ### Don't depend on Strava alone
 
-- **FIT upload is our insurance.** It bypasses every rule above, AI included. Keep it first-class.
+- **FIT upload was dropped on 2026-10-11.** Strava is now the only source, so losing Strava access means losing the product. The options below are the fallbacks to revisit if that risk grows.
 - **Garmin Connect API:** new partner applications are **paused** as of Sep 2026 (forum reports, no official statement). Existing users can still export FIT.
 - **Polar AccessLink:** open and free. **COROS:** partner application form. **Apple Health / Health Connect:** need a native app.
 
@@ -108,7 +108,7 @@ Theme (data, Zod-validated)      ← what users pick
   ├─ tokens: color, type, motion, layout
   └─ scene map: which scene component per sport/segment
 Story primitives (render-safe)   ← StatNumber, RouteLine, LapBars, SplitTable, Venue, Map, Title, Badge, Attribution
-Scene components                 ← Intro, Map flyover, Track/Pool/Indoor, Laps, Outro
+Scene components                 ← Intro, Map, Track/Pool/Indoor, Laps, Outro
 Composition                      ← timeline + camera (existing timeline.ts / camera.ts)
 ```
 
@@ -128,22 +128,22 @@ type StoryTheme = {
 
 - **Primitives read only tokens** (`useTheme()`). There are no hard-coded `COLORS` or `SIDE`; today `model.ts` and `ui.tsx` hold them, and those become the default theme.
 - **Every primitive is render-safe by contract.** Each uses SVG, flexbox, transforms, opacity and canvas/WebGL only. Add a lint rule or a dev-time check against the unsupported CSS list.
-- **Themes swap tokens first and scenes second.** Most themes are tokens only. A "hero" theme can replace a scene slot (e.g. the map flyover gets a WebGPU holographic terrain).
+- **Themes swap tokens first and scenes second.** Most themes are tokens only. A "hero" theme can replace a scene slot with its own look (e.g. a neon-glow route), but never a 3D terrain flyover: we promised Strava we won't build one (decided 2026-10-11).
 - **Aspect ratio is a token.** Lay out against safe-area insets so one theme exports 9:16, 1:1 and 16:9.
 
 ### Workbench and QA
 
 - **Remotion Studio is the story's Storybook.** Register one composition per theme × fixture activity (run, swim, multisport, indoor).
 - **Visual regression:** `renderStill` key frames per theme in CI, then diff the images.
-- **Theme distribution:** themes can live as items in a private **shadcn registry** (GitHub registries are supported since Aug 2026), so new themes ship as `shadcn add @enouliv/theme-neon` without app releases. Optional, but it fits "many themes".
+- **Theme distribution:** themes can live as items in a private **shadcn registry** (GitHub registries are supported since Aug 2026), so new themes ship as `shadcn add @endou/theme-neon` without app releases. Optional, but it fits "many themes".
 
 ### Making it look pioneering, within the rules
 
-- WebGPU/TSL materials on route lines and terrain: holographic, chrome and neon glow, rendered through `<ThreeCanvas>`.
+- WebGPU/TSL materials on route lines, numbers and venue scenes: holographic, chrome and neon glow, rendered through `<ThreeCanvas>`. No 3D terrain flyovers (see section 4).
 - Camera moves in 3D space (you already have `camera.ts`), with depth-of-field and bloom post-processing in three.js.
 - GSAP SplitText kinetic typography on the numbers. Heart-rate-synced pulses (you already do this in `Heart`).
 - Data-driven audio: beats on lap splits (`@remotion/media` `<Audio>` works client-side).
-- **Not** AI-generated narration from Strava data (§5.3). If AI is a selling point, gate it to FIT-uploaded activities.
+- **Not** AI-generated narration from Strava data (§5.3). With Strava as the only source, AI can't touch activity data at all.
 
 ---
 
@@ -158,7 +158,7 @@ So a subscription is allowed **only if what it buys is ours and isn't a Strava l
 ### How to structure the product so it's defensible
 
 1. **The subscription buys the studio, not the data.** Sell themes, formats, scene types, exports and branding. Connecting Strava and seeing your own activity stays **free**.
-2. **Be source-agnostic.** The same paid features work on FIT uploads (and Polar/COROS later). Strava is one import option, not the thing being sold.
+2. **Sell the rendering, not the import.** Strava is the only source since FIT upload was dropped (2026-10-11), so the case rests on the paid features being our own creative work.
 3. **Lead with what Strava doesn't do:** the track, pool and indoor scenes, lap and split storytelling, multisport stitching (tri/duathlon in one story), kinetic-type themes, and multiple aspect ratios. A plain map flyover should not be the headline paid feature.
 4. **Visually distinct from Strava** (§5.2): no orange-on-white Strava look, and no "Strava" in the product name.
 5. **Disclose the paid model in the Developer Program form** and get Strava's answer in writing before launch. Their discretion is final (§3.6), and access can be pulled at any time.
@@ -167,11 +167,11 @@ So a subscription is allowed **only if what it buys is ours and isn't a Strava l
 
 | | Free | Pro (monthly / yearly) |
 |---|---|---|
-| Sources | Strava, FIT | Same |
+| Sources | Strava | Same |
 | Themes | 1–2 basic | All, plus new monthly drops |
 | Export | 1080p, watermark, 9:16 only | Up to 4K, no watermark, 9:16 / 1:1 / 16:9 |
 | Scenes | Map + stats | Track / pool / indoor / laps / multisport |
-| Extras | — | Custom colours and fonts, music beds, AI captions **on FIT activities only** (§5.3) |
+| Extras | — | Custom colours and fonts, music beds (no AI on activity data, §5.3) |
 
 ### Enforcing the paywall when rendering happens in the browser
 
@@ -199,7 +199,7 @@ Client-side rendering means a paywall check in JS can be bypassed. Make the serv
 
 1. Is a user-initiated MP4 export of their **own** activity, which they share themselves, compliant with §2.3 / §6.2?
 2. May the "Powered by Strava" mark appear as a static end-card in exported videos? (The guidelines suggest yes.)
-3. Is a paid subscription for themes, formats and scene types acceptable under §5.8, given connecting Strava stays free, the same features work on FIT files, and we don't offer an aerial map flyover as a paid feature? (Section 4.)
+3. Is a paid subscription for themes, formats and scene types acceptable under §5.8, given connecting Strava stays free and we don't offer an aerial map flyover as a paid feature? (Section 4.)
 
 ## Sources
 

@@ -1,5 +1,5 @@
 // Joins separate Strava activities (a swim, a ride, a run…) into one
-// multisport Activity, the same shape a Garmin multisport FIT file produces.
+// multisport Activity with synthesized transitions.
 
 import type { Activity, Leg, LegKind, SceneHints, TrackPoint } from '../model';
 import { classifyLaps, type RawLap } from '../laps';
@@ -78,6 +78,7 @@ export function buildActivity(parts: Part[]): Activity {
       const ll = streams.latlng?.[k];
       const hr = streams.heartrate?.[k];
       const w = streams.watts?.[k];
+      const alt = streams.altitude?.[k];
       points.push({
         t: Math.max(lastT, offset + time),
         lat: ll ? ll[0] : null,
@@ -86,6 +87,7 @@ export function buildActivity(parts: Part[]): Activity {
         speed: streams.velocity?.[k] ?? 0,
         hr: typeof hr === 'number' && hr > 0 ? hr : null,
         watts: typeof w === 'number' ? w : null,
+        alt: typeof alt === 'number' ? alt : null,
       });
     });
     for (const lap of streams.laps) {

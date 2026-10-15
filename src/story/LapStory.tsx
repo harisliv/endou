@@ -367,7 +367,7 @@ function LapTotals({ activity, scene, tl, metric, showHr, frame }: { activity: A
       </div>
       <DeviceCredit activity={activity} />
 
-      <div style={{ display: 'flex', gap: 72, marginTop: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 72, marginTop: 8 }}>
         {activity.distance > 0 && <Stat label="DISTANCE" value={dist.value} unit={dist.unit} style={appear(12)} />}
         {scene === 'indoor' && avgWatts !== null && <Stat label="AVG POWER" value={String(Math.round(avgWatts * countUp(14)))} unit="W" color={color} style={appear(14)} />}
         {showHr && activity.avgHr !== null && (

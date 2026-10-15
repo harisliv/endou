@@ -105,10 +105,20 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
   if (!me.connected) {
     return (
       <div className="strava">
+        {/* Official button artwork from Strava's brand guidelines; it must link to their OAuth page. */}
         <a className="strava-connect" href="/api/strava/login">
-          Connect with Strava
+          <img src="/brand/btn_strava_connect_with_orange.svg" alt="Connect with Strava" width={237} height={48} />
         </a>
         <span className="status">Pick recent activities and join a swim, ride and run into one story.</span>
+        {/* Strava API Policy 2.1: what we collect, how, and how to withdraw or delete, before connecting. */}
+        <p className="consent">
+          Connecting lets endou read your activity list and, for the activities you pick, the time, distance, GPS track, speed, heart rate,
+          power and laps, plus your name and the recording device. It is fetched from Strava only when you make a story, used only to build your
+          video on your device, and never stored by us. Privacy zones and "Only You" activities are never fetched. You can withdraw any time with
+          Disconnect here or under <a href="https://www.strava.com/settings/apps" target="_blank" rel="noreferrer">My Apps on Strava</a>; to ask
+          for deletion or a copy of your data, email <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.com</a> and we confirm in
+          writing. See the <a href="/privacy.html">privacy policy</a>.
+        </p>
         {notice && <p className="status">{notice}</p>}
         {error && <p className="error">{error}</p>}
       </div>
@@ -125,6 +135,15 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
           Disconnect
         </button>
       </div>
+      {/* Strava API Policy 2.4: a clear way back to the athlete's Strava account. */}
+      <p className="strava-links">
+        <a href="https://www.strava.com/dashboard" target="_blank" rel="noreferrer">
+          Open Strava
+        </a>
+        <a href="https://www.strava.com/settings/apps" target="_blank" rel="noreferrer">
+          Manage access on Strava
+        </a>
+      </p>
       <p className="status">Tick one activity, or several back-to-back ones (at most 30 min and 2 km apart) to make a multisport story.</p>
 
       <ul className="strava-list">

@@ -242,7 +242,7 @@ async function streams(url: URL, token: string): Promise<Response> {
   const id = url.searchParams.get('id') ?? '';
   if (!/^\d+$/.test(id)) return json({ error: 'Bad activity id.' }, 400);
   const [got, gotLaps] = await Promise.all([
-    stravaGet(`/activities/${id}/streams?keys=time,latlng,distance,heartrate,velocity_smooth,watts&key_by_type=true`, token),
+    stravaGet(`/activities/${id}/streams?keys=time,latlng,distance,heartrate,velocity_smooth,watts,altitude&key_by_type=true`, token),
     stravaGet(`/activities/${id}/laps`, token),
   ]);
   if ('error' in got) return got.error;
@@ -265,6 +265,7 @@ async function streams(url: URL, token: string): Promise<Response> {
     heartrate: (s.heartrate?.data as number[] | undefined) ?? null,
     velocity: (s.velocity_smooth?.data as number[] | undefined) ?? null,
     watts: (s.watts?.data as (number | null)[] | undefined) ?? null,
+    altitude: (s.altitude?.data as number[] | undefined) ?? null,
     laps,
   };
   return json(body);
