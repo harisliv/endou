@@ -9,9 +9,14 @@ import { StravaPanel } from './strava/StravaPanel';
 import { LapStory, type LapStoryProps } from './story/LapStory';
 import type { LapScene } from './story/lapTimeline';
 import { SplitsStory, SPLITS_LABEL_BOX, SPLITS_ROUTE_BOX, type SplitsStoryProps } from './story/SplitsStory';
+import { PiecesStory, type PiecesStoryProps } from './story/PiecesStory';
+import { PIECES_ROUTE_BOX } from './story/piecesLayout';
 import { splitUnit, type SplitBy } from './splits';
 
-type Story = { kind: 'laps'; props: LapStoryProps } | { kind: 'splits'; props: SplitsStoryProps };
+type Story = { kind: 'laps'; props: LapStoryProps } | { kind: 'splits'; props: SplitsStoryProps } | { kind: 'pieces'; props: PiecesStoryProps };
+
+/** How a run with a GPS track is drawn: km pieces flying together, or the route on a street map. */
+type RunStyle = 'pieces' | 'map';
 
 /** Legs a splits story can show: a run, ride or other sport with a GPS track. A swim's splits mean little on a map. */
 function splitLegs(activity: Activity): number[] {
@@ -58,6 +63,7 @@ export function App() {
   /** Leg shown as a splits story, or null when the activity has none. */
   const [splitLeg, setSplitLeg] = useState<number | null>(null);
   const [splitBy, setSplitBy] = useState<SplitBy>('distance');
+  const [runStyle, setRunStyle] = useState<RunStyle>('pieces');
   const abortRef = useRef<AbortController | null>(null);
 
   const showActivity = useCallback((a: Activity, name: string) => {
@@ -83,6 +89,9 @@ export function App() {
     () => (activity && showSplits ? (activity.legs.length > 1 ? legActivity(activity, splitLeg!) : activity) : null),
     [activity, showSplits, splitLeg],
   );
+  // Only runs get the pieces story for now; other sports keep the street map.
+  const isRun = mapActivity?.legs[0].kind === 'run';
+  const usePieces = isRun && runStyle === 'pieces';
 
   useEffect(() => {
     // The lap views draw their own venue; no map needed.
@@ -96,10 +105,11 @@ export function App() {
     buildStoryMap(mapActivity, {
       width: WIDTH,
       height: HEIGHT,
-      routeBox: SPLITS_ROUTE_BOX,
+      routeBox: usePieces ? PIECES_ROUTE_BOX : SPLITS_ROUTE_BOX,
       labelBox: SPLITS_LABEL_BOX,
       areaLevel,
       trimMeters,
+      basemap: !usePieces,
     })
       .then((m) => {
         if (cancelled) return;
@@ -114,14 +124,15 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [mapActivity, areaLevel, trimMeters]);
+  }, [mapActivity, areaLevel, trimMeters, usePieces]);
 
   const story: Story | null = useMemo(() => {
     if (!activity) return null;
     if (activeScene) return { kind: 'laps', props: { activity, scene: activeScene, poolLength, showHr } };
     if (!mapActivity || !map) return null;
-    return { kind: 'splits', props: { activity: mapActivity, map, splitBy, showHr } };
-  }, [activity, mapActivity, activeScene, map, poolLength, showHr, splitBy]);
+    const props = { activity: mapActivity, map, splitBy, showHr };
+    return usePieces ? { kind: 'pieces', props } : { kind: 'splits', props };
+  }, [activity, mapActivity, activeScene, map, poolLength, showHr, splitBy, usePieces]);
 
   const onExport = async () => {
     if (!story) return;
@@ -138,7 +149,9 @@ export function App() {
       const blob =
         story.kind === 'splits'
           ? await renderStory(SplitsStory, story.props, onProgress, ac.signal)
-          : await renderStory(LapStory, story.props, onProgress, ac.signal);
+          : story.kind === 'pieces'
+            ? await renderStory(PiecesStory, story.props, onProgress, ac.signal)
+            : await renderStory(LapStory, story.props, onProgress, ac.signal);
       const file = toMp4File(blob, `${fileName || 'story'}.mp4`);
       // Sharing needs a fresh tap, so phones get a Share button instead of sharing here.
       if (canShareFile(file)) {
@@ -232,6 +245,15 @@ export function App() {
                       </select>
                     </label>
                   )}
+                  {isRun && (
+                    <label>
+                      Style
+                      <select value={runStyle} onChange={(e) => setRunStyle(e.target.value as RunStyle)}>
+                        <option value="pieces">Pieces: km by km, with paces</option>
+                        <option value="map">Map: route on the streets</option>
+                      </select>
+                    </label>
+                  )}
                   {showSplits && mapActivity && mapActivity.laps.length > 1 && (
                     <label>
                       Split by
@@ -302,6 +324,8 @@ export function App() {
           {story ? (
             story.kind === 'splits' ? (
               <Player component={SplitsStory} inputProps={story.props} {...playerProps} playbackRate={speed} />
+            ) : story.kind === 'pieces' ? (
+              <Player component={PiecesStory} inputProps={story.props} {...playerProps} playbackRate={speed} />
             ) : (
               <Player component={LapStory} inputProps={story.props} {...playerProps} playbackRate={speed} />
             )

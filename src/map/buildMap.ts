@@ -14,6 +14,8 @@ export type MapOptions = {
   areaLevel: AreaLevel;
   /** Metres hidden at the start and end of the route. */
   trimMeters: number;
+  /** False skips drawing the street map; only the route projection and place name are built. */
+  basemap?: boolean;
 };
 
 export type WaterLabel = { text: string; x: number; y: number; fontSize: number };
@@ -103,7 +105,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     ys.push(Math.round(y * 100) / 100);
   });
 
-  const layerSpecs: { s: number; rect: Rect }[] = [{ s: 1, rect: viewRect(full, focus, opts) }];
+  const layerSpecs: { s: number; rect: Rect }[] = opts.basemap === false ? [] : [{ s: 1, rect: viewRect(full, focus, opts) }];
 
   // Large water bodies and town names often only appear in lower-zoom tiles.
   const center = master.invert!(focus)! as LonLat;
@@ -137,7 +139,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     }),
   );
 
-  const allLabels = [...layers[0].features, ...labelFeatures];
+  const allLabels = [...(layers[0]?.features ?? []), ...labelFeatures];
   return {
     layers: layers.map((l) => l.layer).sort((a, b) => a.s - b.s),
     focus,
