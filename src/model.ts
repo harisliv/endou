@@ -55,6 +55,7 @@ export type Lap = {
 export type SceneHints = {
   pool?: boolean;
   indoor?: boolean;
+  treadmill?: boolean;
 };
 
 /** Where the data came from; drives the attribution the story must show. */
@@ -118,16 +119,6 @@ export function garminCredit(source: ActivitySource): string | null {
   if (garmin.length === 0) return null;
   return garmin.map((d) => (/^garmin\b/i.test(d) ? d : `Garmin ${d}`)).join(' · ');
 }
-
-export const COLORS = {
-  swim: '#38bdf8',
-  transition: '#c3cad6',
-  bike: '#fbbf24',
-  run: '#a78bfa',
-  other: '#a78bfa',
-  hr: '#f43f5e',
-  bg: '#0b0f17',
-} as const;
 
 /** First index whose t >= value. */
 export function lowerBound(points: TrackPoint[], value: number): number {

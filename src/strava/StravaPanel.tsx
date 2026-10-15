@@ -11,13 +11,21 @@ const CALLBACK_MESSAGES: Record<string, string> = {
   error: 'Could not connect to Strava. Try again.',
 };
 
-/** Pick one or more recent Strava activities and turn them into one story. */
-export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, name: string) => void }) {
+export type Picked = { activity: Activity; name: string };
+
+/**
+ * Recent Strava activities. A tap opens one as a story straight away; with Multisport on,
+ * back-to-back activities are ticked and joined into one race instead.
+ */
+export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Picked>) => void }) {
   const [me, setMe] = useState<StravaMe | null>(null);
   const [activities, setActivities] = useState<StravaActivity[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [multisport, setMultisport] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
+  /** The activity (or joined ids) shown in the story. */
+  const [current, setCurrent] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -72,18 +80,24 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
 
   const toggle = (id: number) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
-  const makeStory = async () => {
-    setBusy(`Downloading ${chosen.length === 1 ? 'track' : `${chosen.length} tracks`}…`);
+  const open = (list: StravaActivity[]) => {
+    const key = list.map((a) => a.id).join('+');
+    setCurrent(key);
     setError(null);
-    try {
-      const streams = await Promise.all(chosen.map((a) => fetchStreams(a.id)));
-      const activity = buildActivity(chosen.map((summary, i) => ({ summary, streams: streams[i] })));
-      onActivity(activity, `strava-${chosen[0].start.slice(0, 10)}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
+    const load = (async () => {
+      const streams = await Promise.all(list.map((a) => fetchStreams(a.id)));
+      const activity = buildActivity(list.map((summary, i) => ({ summary, streams: streams[i] })));
+      return { activity, name: `strava-${list[0].start.slice(0, 10)}` };
+    })();
+    load.catch((e) => {
+      if (e instanceof Error && /connect again/i.test(e.message)) setMe({ configured: true, connected: false });
+    });
+    onPick(key, load);
+  };
+
+  const toggleMultisport = () => {
+    setMultisport((m) => !m);
+    setSelected([]);
   };
 
   const onDisconnect = async () => {
@@ -91,6 +105,7 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
     setMe({ configured: true, connected: false });
     setActivities([]);
     setSelected([]);
+    setCurrent(null);
     // Strava API Policy 2.5: confirm the deletion to the athlete in writing.
     setNotice('Disconnected. Your Strava access is revoked and endou keeps no Strava data about you.');
   };
@@ -144,27 +159,46 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
           Manage access on Strava
         </a>
       </p>
-      <p className="status">Tick one activity, or several back-to-back ones (at most 30 min and 2 km apart) to make a multisport story.</p>
+      <div className="strava-mode">
+        <span className="status">{multisport ? 'Tick back-to-back activities, at most 30 min and 2 km apart.' : 'Tap an activity to make its story.'}</span>
+        <label className="switch">
+          <input type="checkbox" role="switch" checked={multisport} onChange={toggleMultisport} />
+          <span aria-hidden="true" />
+          Multisport
+        </label>
+      </div>
 
       <ul className="strava-list">
         {activities.map((a) => {
-          const reason = blocked.get(a.id);
+          const reason = multisport ? blocked.get(a.id) : undefined;
           const kind = legKindOf(a.sportType);
           const d = formatDistance(a.distance);
+          const ticked = selected.includes(a.id);
+          const info = (
+            <>
+              <span className={`chip ${kind}`}>{sportLabel(a.sportType)}</span>
+              <span className="strava-name">
+                {a.name}
+                <small>
+                  {new Date(a.start).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} ·{' '}
+                  {formatClock(a.elapsed)} · {d.value} {d.unit}
+                  {reason && ` · ${reason}`}
+                </small>
+              </span>
+            </>
+          );
           return (
-            <li key={a.id} className={`${selected.includes(a.id) ? 'selected' : ''} ${reason ? 'blocked' : ''}`}>
-              <label>
-                <input type="checkbox" checked={selected.includes(a.id)} disabled={!!reason || !!busy} onChange={() => toggle(a.id)} />
-                <span className={`chip ${kind}`}>{sportLabel(a.sportType)}</span>
-                <span className="strava-name">
-                  {a.name}
-                  <small>
-                    {new Date(a.start).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} ·{' '}
-                    {formatClock(a.elapsed)} · {d.value} {d.unit}
-                    {reason && ` · ${reason}`}
-                  </small>
-                </span>
-              </label>
+            <li key={a.id} className={`${(multisport ? ticked : current === String(a.id)) ? 'selected' : ''} ${reason ? 'blocked' : ''}`}>
+              {multisport ? (
+                <label>
+                  <input type="checkbox" checked={ticked} disabled={!!reason} onChange={() => toggle(a.id)} />
+                  {info}
+                </label>
+              ) : (
+                <button type="button" className="strava-row" aria-current={current === String(a.id) || undefined} onClick={() => open([a])}>
+                  {info}
+                </button>
+              )}
               <a href={`https://www.strava.com/activities/${a.id}`} target="_blank" rel="noreferrer">
                 View on Strava
               </a>
@@ -178,16 +212,18 @@ export function StravaPanel({ onActivity }: { onActivity: (activity: Activity, n
         </button>
       )}
 
-      <div className="strava-actions">
-        <button type="button" className="primary" disabled={chosen.length === 0 || !!busy} onClick={makeStory}>
-          {chosen.length > 1 ? `Make story: ${chosen.map((a) => sportLabel(a.sportType)).join(' → ')}` : 'Make story'}
-        </button>
-        {selected.length > 0 && (
-          <button type="button" disabled={!!busy} onClick={() => setSelected([])}>
-            Clear
+      {multisport && (
+        <div className="strava-actions">
+          <button type="button" className="primary" disabled={chosen.length < 2} onClick={() => open(chosen)}>
+            {chosen.length > 1 ? `Make story: ${chosen.map((a) => sportLabel(a.sportType)).join(' → ')}` : 'Tick at least two'}
           </button>
-        )}
-      </div>
+          {selected.length > 0 && (
+            <button type="button" onClick={() => setSelected([])}>
+              Clear
+            </button>
+          )}
+        </div>
+      )}
       {busy && <p className="status">{busy}</p>}
       {error && <p className="error">{error}</p>}
       <p className="powered">Powered by Strava</p>

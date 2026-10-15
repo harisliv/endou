@@ -3,14 +3,18 @@
 
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion';
-import { COLORS, type Activity, type Lap } from '../model';
+import type { Activity, Lap } from '../model';
+import { alpha, dim, onColor, type Theme } from './themes';
 import { formatClock, formatDistance, formatPace } from './format';
 import { buildLapTimeline, lapFrameState, type LapFrame, type LapScene, type LapTimeline } from './lapTimeline';
 import { IndoorScene, lapMetric, METRIC_UNIT, rideMetric, rideSeries, seriesAt, type RideMetric, type Series } from './scenes/Indoor';
 import { PoolScene } from './scenes/Pool';
+import { CartoonPool } from './scenes/CartoonPool';
+import { RoomScene } from './scenes/Room';
+import { MinimalRide, MinimalRun, MinimalSwim, MinimalTreadmill } from './scenes/Minimal';
 import { TrackScene, type SceneBox } from './scenes/Track';
 import { INTRO_END, OUTRO_END, pointAt, WIDTH, HEIGHT } from './timeline';
-import { body, DeviceCredit, display, Heart, SIDE, smallCaps, SourceCredits, Stat } from './ui';
+import { Backdrop, DeviceCredit, display, fade, Heart, SIDE, smallCaps, SourceCredits, Stat, storyRoot, StoryProviders, useHrColor, useTheme } from './ui';
 
 export type LapStoryProps = {
   activity: Activity;
@@ -18,21 +22,32 @@ export type LapStoryProps = {
   /** Metres; only used by the pool. */
   poolLength: number;
   showHr: boolean;
+  theme: Theme;
+  /** Max heart rate the Garmin zone colours are drawn from. */
+  maxHr: number;
 };
 
-const TITLE: Record<LapScene, string> = { track: 'TRACK SESSION', pool: 'POOL SWIM', indoor: 'INDOOR RIDE' };
-const SCENE_COLOR: Record<LapScene, string> = { track: COLORS.run, pool: COLORS.swim, indoor: COLORS.bike };
+const TITLE: Record<LapScene, string> = { track: 'TRACK SESSION', treadmill: 'TREADMILL RUN', pool: 'POOL SWIM', indoor: 'INDOOR RIDE' };
 const BOX: Record<LapScene, SceneBox> = {
   track: { x: 50, y: 590, w: 980, h: 620 },
+  treadmill: { x: 50, y: 590, w: 980, h: 620 },
   pool: { x: 50, y: 590, w: 980, h: 620 },
   indoor: { x: SIDE, y: 560, w: WIDTH - SIDE * 2, h: 660 },
 };
 
-const effortColor = (lap: Lap, scene: LapScene) => (lap.effort === 'work' ? SCENE_COLOR[scene] : lap.effort === 'easy' ? '#cbd5e1' : '#64748b');
+const effortColor = (t: Theme, lap: Lap) => (lap.effort === 'work' ? t.accent : lap.effort === 'easy' ? dim(t, 0.75) : dim(t, 0.42));
 const lapName = (tl: LapTimeline, i: number) => (tl.numbers[i] === null ? 'REST' : `LAP ${tl.numbers[i]}`);
 
-export const LapStory: React.FC<LapStoryProps> = ({ activity, scene, poolLength, showHr }) => {
+export const LapStory: React.FC<LapStoryProps> = ({ theme, maxHr, ...props }) => (
+  <StoryProviders theme={theme} maxHr={maxHr}>
+    <Laps {...props} />
+  </StoryProviders>
+);
+
+function Laps({ activity, scene, poolLength, showHr }: Omit<LapStoryProps, 'theme' | 'maxHr'>) {
   const frame = useCurrentFrame();
+  const t = useTheme();
+
   const tl = useMemo(() => buildLapTimeline(activity), [activity]);
   const metric = useMemo(() => (scene === 'indoor' ? rideMetric(activity) : null), [activity, scene]);
   const series = useMemo(
@@ -41,20 +56,27 @@ export const LapStory: React.FC<LapStoryProps> = ({ activity, scene, poolLength,
   );
   const state = lapFrameState(frame, tl);
   const lap = tl.laps[state.lap];
-  const color = effortColor(lap, scene);
+  const color = effortColor(t, lap);
   const box = BOX[scene];
 
   const sceneIn = interpolate(frame, [0, INTRO_END], [0, 1], { extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
   const resting = lap.effort === 'rest' && state.phase === 'draw';
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.bg, fontFamily: body, color: 'white', overflow: 'hidden' }}>
+    <AbsoluteFill style={storyRoot(t)}>
+      <Backdrop frame={frame} />
       <AbsoluteFill style={{ opacity: sceneIn, transform: `translateY(${(1 - sceneIn) * 40}px)` }}>
-        {scene === 'track' && (
+        {scene === 'track' && t.scene === 'minimal' && <MinimalRun frame={frame} tl={tl} resting={resting} />}
+        {scene === 'track' && t.scene !== 'minimal' && (
           <TrackScene box={box} frame={frame} dist={state.dist} lapStartDist={tl.startDist[state.lap]} color={color} resting={resting} />
         )}
-        {scene === 'pool' && <PoolScene box={box} frame={frame} length={poolLength} dist={state.dist} color={color} resting={resting} />}
-        {scene === 'indoor' && (
+        {scene === 'treadmill' && <MinimalTreadmill frame={frame} tl={tl} resting={resting} />}
+        {scene === 'pool' && t.scene === 'minimal' && <MinimalSwim frame={frame} tl={tl} length={poolLength} dist={state.dist} resting={resting} />}
+        {scene === 'pool' && t.scene === 'cartoon' && <CartoonPool frame={frame} length={poolLength} dist={state.dist} resting={resting} />}
+        {scene === 'pool' && t.scene === 'classic' && <PoolScene box={box} frame={frame} length={poolLength} dist={state.dist} color={color} resting={resting} />}
+        {scene === 'indoor' && t.scene === 'minimal' && <MinimalRide frame={frame} tl={tl} series={series} resting={resting} />}
+        {scene === 'indoor' && t.scene === 'cartoon' && <RoomScene frame={frame} tl={tl} series={series} metric={metric} t={state.t} resting={resting} />}
+        {scene === 'indoor' && t.scene === 'classic' && (
           <IndoorScene
             box={box}
             frame={frame}
@@ -64,7 +86,7 @@ export const LapStory: React.FC<LapStoryProps> = ({ activity, scene, poolLength,
             series={series}
             t={state.t}
             current={state.lap}
-            color={SCENE_COLOR.indoor}
+            color={t.accent}
           />
         )}
       </AbsoluteFill>
@@ -76,9 +98,10 @@ export const LapStory: React.FC<LapStoryProps> = ({ activity, scene, poolLength,
       {state.phase === 'totals' && <LapTotals activity={activity} scene={scene} tl={tl} metric={metric} showHr={showHr} frame={frame - OUTRO_END} />}
     </AbsoluteFill>
   );
-};
+}
 
 function Header({ activity, scene, tl, state, frame }: { activity: Activity; scene: LapScene; tl: LapTimeline; state: LapFrame; frame: number }) {
+  const t = useTheme();
   const lap = tl.laps[state.lap];
   const intro = state.phase === 'intro';
   const date = new Date(activity.startTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -97,7 +120,7 @@ function Header({ activity, scene, tl, state, frame }: { activity: Activity; sce
         top: 0,
         width: WIDTH,
         height: 560,
-        backgroundImage: `linear-gradient(180deg, ${COLORS.bg} 0%, rgba(11,15,23,0.92) 55%, rgba(11,15,23,0) 100%)`,
+        backgroundImage: fade(t, '180deg', [55, 100]),
       }}
     >
       <div
@@ -108,10 +131,9 @@ function Header({ activity, scene, tl, state, frame }: { activity: Activity; sce
           top: 210,
           display: 'flex',
           justifyContent: 'space-between',
+          ...smallCaps(t),
           fontSize: 28,
-          fontWeight: 600,
           letterSpacing: '0.18em',
-          color: 'rgba(255,255,255,0.6)',
         }}
       >
         <span>{[TITLE[scene], lapsText].filter(Boolean).join(' · ')}</span>
@@ -120,18 +142,15 @@ function Header({ activity, scene, tl, state, frame }: { activity: Activity; sce
       <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 262, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
         <span
           style={{
-            fontFamily: display,
-            fontWeight: 800,
-            fontSize: 112,
-            lineHeight: '120px',
-            color: intro ? '#ffffff' : effortColor(lap, scene),
+            ...display(t, 'heavy', 112, 120),
+            color: intro ? t.ink : effortColor(t, lap),
             opacity: labelIn,
             transform: `translateY(${(1 - labelIn) * 18}px)`,
           }}
         >
           {intro ? TITLE[scene].split(' ')[0] : lapName(tl, state.lap)}
         </span>
-        <span style={{ fontFamily: display, fontWeight: 700, fontSize: 132, lineHeight: '120px' }}>{formatClock(state.t, activity.duration >= 3600)}</span>
+        <span style={display(t, 'bold', 132, 120)}>{formatClock(state.t, activity.duration >= 3600)}</span>
       </div>
       <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
     </div>
@@ -151,6 +170,7 @@ function sessionSummary(tl: LapTimeline, scene: LapScene): string | null {
 
 /** The last few finished work laps, newest on the right. */
 function SplitChips({ tl, scene, metric, state, frame }: { tl: LapTimeline; scene: LapScene; metric: RideMetric | null; state: LapFrame; frame: number }) {
+  const t = useTheme();
   const done = tl.laps
     .map((lap, i) => ({ lap, i }))
     .filter(({ lap, i }) => frame >= tl.frames[i + 1] && lap.effort === 'work');
@@ -173,14 +193,14 @@ function SplitChips({ tl, scene, metric, state, frame }: { tl: LapTimeline; scen
               gap: 12,
               padding: '10px 20px',
               borderRadius: 999,
-              backgroundColor: 'rgba(255,255,255,0.08)',
-              border: '2px solid rgba(255,255,255,0.08)',
+              backgroundColor: alpha(t.bg, 0.72),
+              border: `2px solid ${dim(t, 0.12)}`,
             }}
           >
-            <span style={{ fontFamily: display, fontWeight: 700, fontSize: 30, color: effortColor(lap, scene) }}>L{tl.numbers[i]}</span>
-            <span style={{ fontFamily: display, fontWeight: 700, fontSize: 40 }}>{formatClock(lap.end - lap.start)}</span>
+            <span style={{ ...display(t, 'bold', 30), color: effortColor(t, lap) }}>L{tl.numbers[i]}</span>
+            <span style={display(t, 'bold', 40)}>{formatClock(lap.end - lap.start)}</span>
             {extra !== null && metric && (
-              <span style={{ fontSize: 24, color: 'rgba(255,255,255,0.65)' }}>
+              <span style={{ fontSize: 24, color: dim(t, 0.65) }}>
                 {formatMetric(extra, metric)} {METRIC_UNIT[metric]}
               </span>
             )}
@@ -214,6 +234,8 @@ function LapPanel({
   series: Series;
   poolLength: number;
 }) {
+  const t = useTheme();
+  const hrColor = useHrColor();
   const lap = tl.laps[state.lap];
   const rest = lap.effort === 'rest';
   const { i } = pointAt(activity, state.t);
@@ -249,46 +271,47 @@ function LapPanel({
         top: 1230,
         width: WIDTH,
         height: HEIGHT - 1230,
-        backgroundImage: `linear-gradient(0deg, ${COLORS.bg} 0%, rgba(11,15,23,0.94) 60%, rgba(11,15,23,0) 100%)`,
+        backgroundImage: fade(t, '0deg', [60, 100]),
       }}
     >
       <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 110, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <div>
-          <div style={smallCaps}>{rest ? 'RESTING' : 'LAP TIME'}</div>
-          <div style={{ fontFamily: display, fontWeight: 700, fontSize: 112, lineHeight: '112px' }}>{formatClock(state.t - lap.start)}</div>
+          <div style={smallCaps(t)}>{rest ? 'RESTING' : 'LAP TIME'}</div>
+          <div style={display(t, 'bold', 112, 112)}>{formatClock(state.t - lap.start)}</div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={smallCaps}>{main.label}</div>
-          <div style={{ fontFamily: display, fontWeight: 700, fontSize: 112, lineHeight: '112px' }}>
+        <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+          <div style={smallCaps(t)}>{main.label}</div>
+          <div style={display(t, 'bold', 112, 112)}>
             {main.value}
-            <span style={{ fontSize: 40, fontWeight: 500, color: 'rgba(255,255,255,0.6)', marginLeft: 10 }}>{main.unit}</span>
+            <span style={{ ...display(t, 'medium', 40), color: dim(t, 0.6), marginLeft: 10 }}>{main.unit}</span>
           </div>
         </div>
       </div>
 
       <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 296, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <div>
-          <div style={smallCaps}>{second.label}</div>
-          <div style={{ fontFamily: display, fontWeight: 700, fontSize: 64, lineHeight: '72px' }}>
+          <div style={smallCaps(t)}>{second.label}</div>
+          <div style={display(t, 'bold', 64, 72)}>
             {second.value}
-            <span style={{ fontSize: 32, fontWeight: 500, color: 'rgba(255,255,255,0.6)', marginLeft: 8 }}>{second.unit}</span>
+            <span style={{ ...display(t, 'medium', 32), color: dim(t, 0.6), marginLeft: 8 }}>{second.unit}</span>
           </div>
         </div>
         {showHr && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <Heart hr={hr} frame={frame} size={40} />
-            <span style={{ fontFamily: display, fontWeight: 700, fontSize: 64, lineHeight: '72px' }}>{hr ?? '—'}</span>
+            <span style={{ ...display(t, 'bold', 64, 72), color: hr ? hrColor(hr) : undefined }}>{hr ?? '—'}</span>
           </div>
         )}
       </div>
 
-      {showStrip && <LapStrip tl={tl} scene={scene} state={state} frame={frame} />}
+      {showStrip && <LapStrip tl={tl} state={state} frame={frame} />}
     </div>
   );
 }
 
 /** One bar per lap, as wide as its screen time and as tall as its speed. */
-function LapStrip({ tl, scene, state, frame }: { tl: LapTimeline; scene: LapScene; state: LapFrame; frame: number }) {
+function LapStrip({ tl, state, frame }: { tl: LapTimeline; state: LapFrame; frame: number }) {
+  const t = useTheme();
   const width = WIDTH - SIDE * 2;
   const height = 76;
   const gap = tl.laps.length > 30 ? 3 : 6;
@@ -304,7 +327,7 @@ function LapStrip({ tl, scene, state, frame }: { tl: LapTimeline; scene: LapScen
         const done = state.phase !== 'intro' && (i < state.lap || frame >= tl.frames[i + 1]);
         const current = i === state.lap && state.phase === 'draw';
         return (
-          <div key={i} style={{ width: w, height: h, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden', position: 'relative' }}>
+          <div key={i} style={{ width: w, height: h, borderRadius: 4, backgroundColor: dim(t, 0.14), overflow: 'hidden', position: 'relative' }}>
             {(done || current) && (
               <div
                 style={{
@@ -313,7 +336,7 @@ function LapStrip({ tl, scene, state, frame }: { tl: LapTimeline; scene: LapScen
                   bottom: 0,
                   width: current ? w * state.u : w,
                   height: h,
-                  backgroundColor: effortColor(l, scene),
+                  backgroundColor: effortColor(t, l),
                 }}
               />
             )}
@@ -325,6 +348,8 @@ function LapStrip({ tl, scene, state, frame }: { tl: LapTimeline; scene: LapScen
 }
 
 function LapTotals({ activity, scene, tl, metric, showHr, frame }: { activity: Activity; scene: LapScene; tl: LapTimeline; metric: RideMetric | null; showHr: boolean; frame: number }) {
+  const t = useTheme();
+  const hrColor = useHrColor();
   const bg = interpolate(frame, [0, 10], [0, 1], { extrapolateRight: 'clamp' });
   const countUp = (delay: number) =>
     interpolate(frame, [delay, delay + 24], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
@@ -333,7 +358,7 @@ function LapTotals({ activity, scene, tl, metric, showHr, frame }: { activity: A
     return { opacity: v, transform: `translateY(${(1 - v) * 24}px)` };
   };
 
-  const color = SCENE_COLOR[scene];
+  const color = t.accent;
   const numbered = tl.laps.map((lap, i) => ({ lap, n: tl.numbers[i] })).filter((r): r is { lap: Lap; n: number } => r.n !== null);
   let rows = numbered.length > 14 ? numbered.filter((r) => r.lap.effort === 'work') : numbered;
   const hidden = rows.length > 14 ? rows.length - 13 : 0;
@@ -360,9 +385,9 @@ function LapTotals({ activity, scene, tl, metric, showHr, frame }: { activity: A
   };
 
   return (
-    <AbsoluteFill style={{ backgroundColor: `rgba(11,15,23,${bg})`, padding: `250px ${SIDE}px 0` }}>
-      <div style={{ ...appear(6), ...smallCaps, fontSize: 28 }}>{TITLE[scene]} · TOTAL TIME</div>
-      <div style={{ ...appear(6), fontFamily: display, fontWeight: 800, fontSize: 200, lineHeight: '210px' }}>
+    <AbsoluteFill style={{ backgroundColor: alpha(t.bg, bg), padding: `250px ${SIDE}px 0` }}>
+      <div style={{ ...appear(6), ...smallCaps(t), fontSize: 28 }}>{TITLE[scene]} · TOTAL TIME</div>
+      <div style={{ ...appear(6), ...display(t, 'heavy', 200, 210) }}>
         {formatClock(activity.duration * countUp(6), activity.duration >= 3600)}
       </div>
       <DeviceCredit activity={activity} />
@@ -371,7 +396,7 @@ function LapTotals({ activity, scene, tl, metric, showHr, frame }: { activity: A
         {activity.distance > 0 && <Stat label="DISTANCE" value={dist.value} unit={dist.unit} style={appear(12)} />}
         {scene === 'indoor' && avgWatts !== null && <Stat label="AVG POWER" value={String(Math.round(avgWatts * countUp(14)))} unit="W" color={color} style={appear(14)} />}
         {showHr && activity.avgHr !== null && (
-          <Stat label="AVG HR" value={String(Math.round(activity.avgHr * countUp(16)))} unit="bpm" color={COLORS.hr} style={appear(16)} />
+          <Stat label="AVG HR" value={String(Math.round(activity.avgHr * countUp(16)))} unit="bpm" color={hrColor(activity.avgHr)} style={appear(16)} />
         )}
       </div>
 
@@ -388,25 +413,25 @@ function LapTotals({ activity, scene, tl, metric, showHr, frame }: { activity: A
                 display: 'flex',
                 alignItems: 'center',
                 gap: 20,
-                borderBottom: '2px solid rgba(255,255,255,0.08)',
+                borderBottom: `2px solid ${dim(t, 0.1)}`,
                 opacity: (appear(delay).opacity as number) * (lap.effort === 'work' ? 1 : 0.55),
               }}
             >
-              <span style={{ fontFamily: display, fontWeight: 700, fontSize: font, width: font * 2.4, color: effortColor(lap, scene) }}>L{n}</span>
-              <span style={{ fontFamily: display, fontWeight: 700, fontSize: font, width: font * 3.2 }}>{formatClock(lap.end - lap.start)}</span>
-              <span style={{ flex: 1, fontSize: Math.max(18, font * 0.55), color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap' }}>{detail(lap)}</span>
+              <span style={{ ...display(t, 'bold', font), width: font * 2.4, color: effortColor(t, lap) }}>L{n}</span>
+              <span style={{ ...display(t, 'bold', font), width: font * 3.2 }}>{formatClock(lap.end - lap.start)}</span>
+              <span style={{ flex: 1, fontSize: Math.max(18, font * 0.55), color: dim(t, 0.72), whiteSpace: 'nowrap' }}>{detail(lap)}</span>
               {isBest && (
-                <span style={{ fontSize: Math.max(16, font * 0.42), fontWeight: 600, letterSpacing: '0.15em', color: '#0b0f17', backgroundColor: color, borderRadius: 999, padding: '2px 12px' }}>
+                <span style={{ fontSize: Math.max(16, font * 0.42), fontWeight: 600, letterSpacing: '0.15em', color: onColor(color), backgroundColor: color, borderRadius: 999, padding: '2px 12px' }}>
                   BEST
                 </span>
               )}
               {showHr && lap.avgHr !== null && (
-                <span style={{ fontSize: Math.max(18, font * 0.55), color: COLORS.hr, width: font * 2, textAlign: 'right' }}>{lap.avgHr}</span>
+                <span style={{ fontSize: Math.max(18, font * 0.55), fontWeight: 700, color: hrColor(lap.avgHr), width: font * 2, textAlign: 'right' }}>{lap.avgHr}</span>
               )}
             </div>
           );
         })}
-        {hidden > 0 && <div style={{ ...appear(50), height: rowH, display: 'flex', alignItems: 'center', fontSize: 26, color: 'rgba(255,255,255,0.5)' }}>+{hidden} more laps</div>}
+        {hidden > 0 && <div style={{ ...appear(50), height: rowH, display: 'flex', alignItems: 'center', fontSize: 26, color: dim(t, 0.5) }}>+{hidden} more laps</div>}
       </div>
       <SourceCredits activity={activity} bottom={300} />
     </AbsoluteFill>

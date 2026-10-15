@@ -7,10 +7,14 @@ async function getJson<T>(path: string): Promise<T> {
   return body as T;
 }
 
-export const fetchMe = () => getJson<StravaMe>('/api/strava/me');
+/** Development only: ?demo swaps the API for made-up activities (see demo.ts). */
+const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo') ? import('./demo') : null;
 
-export const fetchActivities = (page: number) => getJson<{ activities: StravaActivity[]; hasMore: boolean }>(`/api/strava/activities?page=${page}`);
+export const fetchMe = () => (demo ? demo.then((d) => d.demoMe()) : getJson<StravaMe>('/api/strava/me'));
 
-export const fetchStreams = (id: number) => getJson<StravaStreams>(`/api/strava/streams?id=${id}`);
+export const fetchActivities = (page: number) =>
+  demo ? demo.then((d) => d.demoActivities()) : getJson<{ activities: StravaActivity[]; hasMore: boolean }>(`/api/strava/activities?page=${page}`);
+
+export const fetchStreams = (id: number) => (demo ? demo.then((d) => d.demoStreams(id)) : getJson<StravaStreams>(`/api/strava/streams?id=${id}`));
 
 export const disconnect = () => fetch('/api/strava/logout', { method: 'POST', credentials: 'same-origin' });

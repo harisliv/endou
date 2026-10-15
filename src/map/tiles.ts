@@ -89,7 +89,25 @@ function toFeature(layer: string, f: VectorTileFeature, x: number, y: number, z:
   return { layer, props: f.properties as TileFeature['props'], type: f.type as 1 | 2 | 3, geometry };
 }
 
+/** Recent tiles, so switching themes or options redraws the map without downloading it again. */
+const cache = new Map<string, Promise<TileFeature[]>>();
+const CACHE_TILES = 300;
+
+function cachedTile(x: number, y: number, z: number): Promise<TileFeature[]> {
+  const key = `${z}/${x}/${y}`;
+  let hit = cache.get(key);
+  if (hit) {
+    cache.delete(key);
+  } else {
+    hit = fetchTile(x, y, z);
+    hit.catch(() => cache.delete(key));
+  }
+  cache.set(key, hit);
+  if (cache.size > CACHE_TILES) cache.delete(cache.keys().next().value!);
+  return hit;
+}
+
 export async function fetchTiles(tiles: { x: number; y: number; z: number }[]): Promise<TileFeature[]> {
-  const results = await Promise.all(tiles.map((t) => fetchTile(t.x, t.y, t.z)));
+  const results = await Promise.all(tiles.map((t) => cachedTile(t.x, t.y, t.z)));
   return results.flat();
 }

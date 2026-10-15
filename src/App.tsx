@@ -1,44 +1,78 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Player } from '@remotion/player';
+import { Player, type PlayerRef } from '@remotion/player';
 import { buildStoryMap, type AreaLevel, type StoryMap } from './map/buildMap';
 import { DURATION_FRAMES, FPS, HEIGHT, WIDTH } from './story/timeline';
 import { canShareFile, checkExportSupport, downloadFile, renderStory, shareFile, toMp4File } from './export/exportVideo';
 import { formatClock, formatDistance } from './story/format';
 import { legActivity, type Activity } from './model';
-import { StravaPanel } from './strava/StravaPanel';
+import { StravaPanel, type Picked } from './strava/StravaPanel';
 import { LapStory, type LapStoryProps } from './story/LapStory';
 import type { LapScene } from './story/lapTimeline';
 import { SplitsStory, SPLITS_LABEL_BOX, SPLITS_ROUTE_BOX, type SplitsStoryProps } from './story/SplitsStory';
 import { PiecesStory, type PiecesStoryProps } from './story/PiecesStory';
 import { PIECES_ROUTE_BOX } from './story/piecesLayout';
 import { splitUnit, type SplitBy } from './splits';
+import { mapColors, themeFor, THEMES, type Theme, type ThemeFamily } from './story/themes';
+import { loadThemeFonts } from './story/fonts';
+import { DEFAULT_MAX_HR, HR_ZONE_COLORS } from './hrZones';
 
 type Story = { kind: 'laps'; props: LapStoryProps } | { kind: 'splits'; props: SplitsStoryProps } | { kind: 'pieces'; props: PiecesStoryProps };
 
-/** How a run with a GPS track is drawn: km pieces flying together, or the route on a street map. */
-type RunStyle = 'pieces' | 'map';
-
-/** Legs a splits story can show: a run, ride or other sport with a GPS track. A swim's splits mean little on a map. */
-function splitLegs(activity: Activity): number[] {
+/** Legs a route story can show: any sport with a GPS track. */
+function routeLegs(activity: Activity): number[] {
   return activity.legs.flatMap((l, i) => {
-    if (l.kind === 'swim' || l.kind === 'transition') return [];
+    if (l.kind === 'transition') return [];
     const gps = activity.points.slice(l.firstPoint, l.lastPoint).some((p) => p.lat !== null);
     return gps ? [i] : [];
   });
 }
 
-/** The lap view a single-sport activity can switch to. */
-function lapSceneFor(activity: Activity): LapScene | null {
-  if (activity.legs.length !== 1) return null;
+/** The lap views a single-sport activity can switch to. */
+function lapScenesFor(activity: Activity): LapScene[] {
+  if (activity.legs.length !== 1) return [];
   const kind = activity.legs[0].kind;
-  return kind === 'run' ? 'track' : kind === 'swim' ? 'pool' : kind === 'bike' ? 'indoor' : null;
+  return kind === 'run' ? ['track', 'treadmill'] : kind === 'swim' ? ['pool'] : kind === 'bike' ? ['indoor'] : [];
 }
 
-const LAP_VIEW_LABEL: Record<LapScene, string> = {
-  track: 'Beautify it: run my laps on a track',
-  pool: 'Pool swim',
-  indoor: 'Indoor: power graph and laps',
+/** The lap view the source says the activity happened in, if any. */
+function hintedScene(activity: Activity): LapScene | null {
+  const h = activity.hints;
+  return h.pool ? 'pool' : h.indoor ? 'indoor' : h.treadmill ? 'treadmill' : null;
+}
+
+/** What the story shows: the GPS route, or one of the lap views. */
+type View = 'route' | LapScene;
+
+const VIEW_LABEL: Record<View, string> = { route: 'Route', track: 'Laps on a track', treadmill: 'Treadmill', pool: 'Pool', indoor: 'Indoor ride' };
+const SCENE_FAMILY: Record<LapScene, ThemeFamily> = { track: 'track', treadmill: 'treadmill', pool: 'pool', indoor: 'indoor' };
+const FAMILY_LABEL: Record<ThemeFamily, string> = {
+  run: 'Run',
+  bike: 'Ride',
+  swim: 'Swim',
+  track: 'Track',
+  treadmill: 'Treadmill',
+  indoor: 'Indoor ride',
+  pool: 'Pool',
 };
+
+const MAX_HR_KEY = 'endou.maxHr';
+function savedMaxHr(): number | null {
+  try {
+    const v = Number(localStorage.getItem(MAX_HR_KEY));
+    return v >= 100 && v <= 240 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+const THEME_KEY = 'endou.themes';
+function savedThemes(): Partial<Record<ThemeFamily, string>> {
+  try {
+    return JSON.parse(localStorage.getItem(THEME_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
 
 type ExportState =
   | { kind: 'idle' }
@@ -47,24 +81,38 @@ type ExportState =
   | { kind: 'done'; message: string }
   | { kind: 'error'; message: string };
 
+const phone = () => window.matchMedia('(max-width: 760px)').matches;
+
 export function App() {
   const [activity, setActivity] = useState<Activity | null>(null);
   const [fileName, setFileName] = useState('');
+  const [loading, setLoading] = useState(false);
   const [map, setMap] = useState<StoryMap | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [areaLevel, setAreaLevel] = useState<AreaLevel>('city');
   const [trimMeters, setTrimMeters] = useState(200);
   const [showHr, setShowHr] = useState(true);
+  /** The athlete's max heart rate for the zone colours; null until they set one. */
+  const [maxHrSetting, setMaxHrSetting] = useState(savedMaxHr);
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
   const [speed, setSpeed] = useState<1 | 2 | 3>(1);
-  const [lapView, setLapView] = useState(false);
+  const [view, setView] = useState<View>('route');
   const [poolLength, setPoolLength] = useState(25);
-  /** Leg shown as a splits story, or null when the activity has none. */
-  const [splitLeg, setSplitLeg] = useState<number | null>(null);
+  /** Leg shown as a route story, or null when the activity has none. */
+  const [routeLeg, setRouteLeg] = useState<number | null>(null);
   const [splitBy, setSplitBy] = useState<SplitBy>('distance');
-  const [runStyle, setRunStyle] = useState<RunStyle>('pieces');
+  const [themeIds, setThemeIds] = useState(savedThemes);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [player, setPlayer] = useState<PlayerRef | null>(null);
+  const [playing, setPlaying] = useState(true);
+  /** Controls fade out while the story plays untouched, so the whole frame shows. */
+  const [awake, setAwake] = useState(true);
+  const sleepRef = useRef<number | undefined>(undefined);
   const abortRef = useRef<AbortController | null>(null);
+  const pickRef = useRef<string | null>(null);
+  const listRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
 
   const showActivity = useCallback((a: Activity, name: string) => {
     setError(null);
@@ -72,37 +120,81 @@ export function App() {
     setExportState({ kind: 'idle' });
     setActivity(a);
     setFileName(name);
-    const legs = splitLegs(a);
-    setSplitLeg(legs[0] ?? null);
-    const scene = lapSceneFor(a);
-    // Without a GPS track the lap view is the only story.
-    setLapView(!legs.length || (scene === 'pool' ? !!a.hints.pool : scene === 'indoor' ? !!a.hints.indoor : false));
+    const legs = routeLegs(a);
+    // A race opens on its first leg out of the water: open-water GPS is the least flattering track.
+    setRouteLeg(legs.find((i) => a.legs[i].kind !== 'swim') ?? legs[0] ?? null);
+    // Indoor and pool sessions open in their venue; without a GPS track a lap view is the only story.
+    setView(hintedScene(a) ?? (legs.length ? 'route' : (lapScenesFor(a)[0] ?? 'route')));
     setPoolLength(25);
   }, []);
 
-  const lapScene = activity ? lapSceneFor(activity) : null;
-  const activeScene = lapView ? lapScene : null;
-  const legsWithSplits = useMemo(() => (activity ? splitLegs(activity) : []), [activity]);
-  const showSplits = !activeScene && splitLeg !== null;
-  // A multisport splits story covers one leg, as an activity of its own.
-  const mapActivity = useMemo(
-    () => (activity && showSplits ? (activity.legs.length > 1 ? legActivity(activity, splitLeg!) : activity) : null),
-    [activity, showSplits, splitLeg],
+  const onPick = useCallback(
+    (key: string, load: Promise<Picked>) => {
+      pickRef.current = key;
+      setLoading(true);
+      setError(null);
+      // On a phone the story sits below the list; bring it up as soon as the tap lands.
+      if (phone()) requestAnimationFrame(() => stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      load
+        .then((p) => {
+          if (pickRef.current === key) showActivity(p.activity, p.name);
+        })
+        .catch((e) => {
+          if (pickRef.current === key) setError(e instanceof Error ? e.message : String(e));
+        })
+        .finally(() => {
+          if (pickRef.current === key) setLoading(false);
+        });
+    },
+    [showActivity],
   );
-  // Only runs get the pieces story for now; other sports keep the street map.
-  const isRun = mapActivity?.legs[0].kind === 'run';
-  const usePieces = isRun && runStyle === 'pieces';
+
+  const lapScenes = activity ? lapScenesFor(activity) : [];
+  const activeScene = view !== 'route' && lapScenes.includes(view) ? view : null;
+  const legsWithRoutes = useMemo(() => (activity ? routeLegs(activity) : []), [activity]);
+  const showRoute = !activeScene && routeLeg !== null;
+  // A multisport route story covers one leg, as an activity of its own.
+  const routeActivity = useMemo(
+    () => (activity && showRoute ? (activity.legs.length > 1 ? legActivity(activity, routeLeg!) : activity) : null),
+    [activity, showRoute, routeLeg],
+  );
+
+  const family: ThemeFamily | null = activeScene
+    ? SCENE_FAMILY[activeScene]
+    : routeActivity
+      ? (({ bike: 'bike', swim: 'swim' }) as Record<string, ThemeFamily>)[routeActivity.legs[0].kind] ?? 'run'
+      : null;
+  const theme = family ? themeFor(family, themeIds[family]) : null;
+  const usePieces = theme?.layout !== 'map';
+  /** Basemap colours only matter for map themes; pieces themes share one map build. */
+  const mapPalette = !usePieces && theme ? JSON.stringify(mapColors(theme)) : '';
+
+  const setTheme = (t: Theme) => {
+    setThemeIds((ids) => {
+      const next = { ...ids, [t.family]: t.id };
+      try {
+        localStorage.setItem(THEME_KEY, JSON.stringify(next));
+      } catch {
+        // Private mode: the choice just isn't remembered.
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (theme) loadThemeFonts(theme).catch(() => {});
+  }, [theme]);
 
   useEffect(() => {
     // The lap views draw their own venue; no map needed.
-    if (!mapActivity) {
+    if (!routeActivity) {
       setStatus(null);
       return;
     }
     let cancelled = false;
     setMap(null);
     setStatus('Drawing map…');
-    buildStoryMap(mapActivity, {
+    buildStoryMap(routeActivity, {
       width: WIDTH,
       height: HEIGHT,
       routeBox: usePieces ? PIECES_ROUTE_BOX : SPLITS_ROUTE_BOX,
@@ -110,6 +202,7 @@ export function App() {
       areaLevel,
       trimMeters,
       basemap: !usePieces,
+      colors: mapPalette ? JSON.parse(mapPalette) : undefined,
     })
       .then((m) => {
         if (cancelled) return;
@@ -124,18 +217,30 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [mapActivity, areaLevel, trimMeters, usePieces]);
+  }, [routeActivity, areaLevel, trimMeters, usePieces, mapPalette]);
+
+  // Zones need the athlete's max heart rate; until they enter it, never assume one below what this activity reached.
+  const maxHr = maxHrSetting ?? Math.max(DEFAULT_MAX_HR, activity?.maxHr ?? 0);
+  const changeMaxHr = (v: number) => {
+    if (!(v >= 100 && v <= 240)) return;
+    setMaxHrSetting(v);
+    try {
+      localStorage.setItem(MAX_HR_KEY, String(v));
+    } catch {
+      // Private mode: the value just isn't remembered.
+    }
+  };
 
   const story: Story | null = useMemo(() => {
-    if (!activity) return null;
-    if (activeScene) return { kind: 'laps', props: { activity, scene: activeScene, poolLength, showHr } };
-    if (!mapActivity || !map) return null;
-    const props = { activity: mapActivity, map, splitBy, showHr };
+    if (!activity || !theme) return null;
+    if (activeScene) return { kind: 'laps', props: { activity, scene: activeScene, poolLength, showHr, theme, maxHr } };
+    if (!routeActivity || !map) return null;
+    const props = { activity: routeActivity, map, splitBy, showHr, theme, maxHr };
     return usePieces ? { kind: 'pieces', props } : { kind: 'splits', props };
-  }, [activity, mapActivity, activeScene, map, poolLength, showHr, splitBy, usePieces]);
+  }, [activity, routeActivity, activeScene, map, poolLength, showHr, splitBy, usePieces, theme, maxHr]);
 
   const onExport = async () => {
-    if (!story) return;
+    if (!story || !theme) return;
     const unsupported = await checkExportSupport();
     if (unsupported) {
       setExportState({ kind: 'error', message: unsupported });
@@ -145,6 +250,7 @@ export function App() {
     abortRef.current = ac;
     setExportState({ kind: 'rendering', progress: 0 });
     try {
+      await loadThemeFonts(theme);
       const onProgress = (p: number) => setExportState({ kind: 'rendering', progress: p });
       const blob =
         story.kind === 'splits'
@@ -175,10 +281,34 @@ export function App() {
     }
   };
 
+  useEffect(() => {
+    if (!player) return;
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    player.addEventListener('play', onPlay);
+    player.addEventListener('pause', onPause);
+    setPlaying(player.isPlaying());
+    return () => {
+      player.removeEventListener('play', onPlay);
+      player.removeEventListener('pause', onPause);
+    };
+  }, [player]);
+
+  const wake = useCallback(() => {
+    setAwake(true);
+    window.clearTimeout(sleepRef.current);
+    sleepRef.current = window.setTimeout(() => setAwake(false), 2800);
+  }, []);
+  useEffect(() => wake(), [story, wake]);
+
   // A rendered video goes stale as soon as the story settings change.
   useEffect(() => {
     setExportState((s) => (s.kind === 'ready' || s.kind === 'done' ? { kind: 'idle' } : s));
   }, [story]);
+
+  const hasStage = loading || !!activity || !!error;
+  const rendering = exportState.kind === 'rendering';
+  const asleep = !awake && !!story && playing && !optionsOpen && exportState.kind === 'idle' && !error;
 
   return (
     <div className="page">
@@ -188,160 +318,195 @@ export function App() {
       </header>
 
       <div className="layout">
-        <section className="controls">
-          <StravaPanel onActivity={showActivity} />
-
-          {error && <p className="error">{error}</p>}
-          {status && <p className="status">{status}</p>}
-
-          {activity && <Summary activity={activity} />}
-
-          {activity && (
-            <fieldset>
-              <legend>Options</legend>
-              {lapScene && (
-                <>
-                  {legsWithSplits.length > 0 && (
-                    <label className="check">
-                      <input type="checkbox" checked={lapView} onChange={(e) => setLapView(e.target.checked)} />
-                      {LAP_VIEW_LABEL[lapScene]}
-                    </label>
-                  )}
-                  {lapView && (
-                    <p className="status hint">
-                      {activity.laps.length > 1
-                        ? `${activity.laps.length} laps from your watch.`
-                        : 'No laps were recorded, so the whole activity is shown as one lap.'}
-                    </p>
-                  )}
-                  {lapView && lapScene === 'pool' && (
-                    <label>
-                      Pool length
-                      <select value={poolLength} onChange={(e) => setPoolLength(Number(e.target.value))}>
-                        {[25, 50, 22.86, 33.33].includes(poolLength) ? null : <option value={poolLength}>{Math.round(poolLength)} m</option>}
-                        <option value={25}>25 m</option>
-                        <option value={50}>50 m</option>
-                        <option value={22.86}>25 yd</option>
-                        <option value={33.33}>33⅓ m</option>
-                      </select>
-                    </label>
-                  )}
-                </>
-              )}
-              {!lapScene && legsWithSplits.length === 0 && (
-                <p className="status hint">This activity has no GPS track, so there is no story to make from it yet.</p>
-              )}
-              {showSplits && (
-                <>
-                  {legsWithSplits.length > 1 && (
-                    <label>
-                      Leg
-                      <select value={splitLeg ?? ''} onChange={(e) => setSplitLeg(Number(e.target.value))}>
-                        {legsWithSplits.map((li) => (
-                          <option key={li} value={li}>
-                            {activity.legs[li].label.charAt(0) + activity.legs[li].label.slice(1).toLowerCase()}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {isRun && (
-                    <label>
-                      Style
-                      <select value={runStyle} onChange={(e) => setRunStyle(e.target.value as RunStyle)}>
-                        <option value="pieces">Pieces: km by km, with paces</option>
-                        <option value="map">Map: route on the streets</option>
-                      </select>
-                    </label>
-                  )}
-                  {showSplits && mapActivity && mapActivity.laps.length > 1 && (
-                    <label>
-                      Split by
-                      <select value={splitBy} onChange={(e) => setSplitBy(e.target.value as SplitBy)}>
-                        <option value="distance">{splitUnit(mapActivity.legs[0]) === 5000 ? 'Every 5 km' : 'Every km'}</option>
-                        <option value="laps">Watch laps ({mapActivity.laps.length})</option>
-                      </select>
-                    </label>
-                  )}
-                  <label>
-                    Place name
-                    <select value={areaLevel} onChange={(e) => setAreaLevel(e.target.value as AreaLevel)}>
-                      <option value="city">City</option>
-                      <option value="neighbourhood">Neighbourhood</option>
-                      <option value="hidden">Hidden</option>
-                    </select>
-                  </label>
-                  <label>
-                    Hide start and end of route
-                    <select value={trimMeters} onChange={(e) => setTrimMeters(Number(e.target.value))}>
-                      <option value={0}>Off</option>
-                      <option value={200}>200 m</option>
-                      <option value={500}>500 m</option>
-                      <option value={1000}>1 km</option>
-                    </select>
-                  </label>
-                </>
-              )}
-              <label className="check">
-                <input type="checkbox" checked={showHr} onChange={(e) => setShowHr(e.target.checked)} />
-                Show heart rate
-              </label>
-            </fieldset>
-          )}
-
-          {story && (
-            <div className="export">
-              {exportState.kind === 'rendering' ? (
-                <>
-                  <progress value={exportState.progress} max={1} />
-                  <span>{Math.round(exportState.progress * 100)}%</span>
-                  <button type="button" onClick={() => abortRef.current?.abort()}>
-                    Cancel
-                  </button>
-                </>
-              ) : exportState.kind === 'ready' ? (
-                <>
-                  <button type="button" className="primary" onClick={() => onShare(exportState.file)}>
-                    Share to Instagram
-                  </button>
-                  <button type="button" onClick={() => downloadFile(exportState.file)}>
-                    Save MP4
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="primary" onClick={onExport}>
-                  Export MP4
-                </button>
-              )}
-              {exportState.kind === 'ready' && <p className="status">Video ready. Pick Instagram, then Story.</p>}
-              {exportState.kind === 'done' && <p className="status">{exportState.message}</p>}
-              {exportState.kind === 'error' && <p className="error">Export failed: {exportState.message}</p>}
-            </div>
-          )}
+        <section className="controls" ref={listRef}>
+          <StravaPanel onPick={onPick} />
         </section>
 
-        <section className="preview">
-          {story ? (
-            story.kind === 'splits' ? (
-              <Player component={SplitsStory} inputProps={story.props} {...playerProps} playbackRate={speed} />
-            ) : story.kind === 'pieces' ? (
-              <Player component={PiecesStory} inputProps={story.props} {...playerProps} playbackRate={speed} />
+        <section className={`preview ${hasStage ? '' : 'empty'}`} ref={stageRef}>
+          <div className={`stage ${asleep ? 'asleep' : ''}`} onPointerDown={wake} onPointerMove={wake}>
+            {story ? (
+              <StoryPlayer story={story} speed={speed} onRef={setPlayer} />
             ) : (
-              <Player component={LapStory} inputProps={story.props} {...playerProps} playbackRate={speed} />
-            )
-          ) : (
-            <div className="placeholder">Preview appears here</div>
-          )}
-          {story && (
-            <div className="speed" role="group" aria-label="Preview speed">
-              <span>⏩ Speed</span>
-              {([1, 2, 3] as const).map((s) => (
-                <button key={s} type="button" aria-pressed={speed === s} className={speed === s ? 'on' : ''} onClick={() => setSpeed(s)}>
-                  {s}×
+              <div className="placeholder">
+                {loading ? <span className="spinner" aria-label="Loading" /> : null}
+                <span>{loading ? 'Getting your activity…' : status ?? (activity ? 'No story for this activity yet.' : 'Pick an activity to see its story here.')}</span>
+              </div>
+            )}
+
+            {/* While the controls are hidden, the first tap only brings them back. */}
+            {asleep && <button type="button" className="wake" aria-label="Show controls" onClick={wake} />}
+
+            {(activity || loading) && (
+              <div className="overlay top">
+                <button
+                  type="button"
+                  className="pill icon back"
+                  aria-label="Back to activities"
+                  onClick={() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                >
+                  <Icon name="back" />
                 </button>
-              ))}
-            </div>
-          )}
+                {theme && family && <ThemePicker family={family} theme={theme} onChange={setTheme} disabled={rendering} />}
+                {activity && (
+                  <button
+                    type="button"
+                    className={`pill icon ${optionsOpen ? 'on' : ''}`}
+                    aria-expanded={optionsOpen}
+                    aria-label="Story options"
+                    onClick={() => setOptionsOpen((o) => !o)}
+                  >
+                    <Icon name="sliders" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {activity && optionsOpen && (
+              <div className="sheet" role="dialog" aria-label="Story options">
+                <div className="sheet-head">
+                  <Summary activity={activity} />
+                  <button type="button" className="pill" onClick={() => setOptionsOpen(false)}>
+                    Done
+                  </button>
+                </div>
+                {lapScenes.length + (legsWithRoutes.length ? 1 : 0) > 1 && (
+                  <label>
+                    View
+                    <select value={activeScene ?? 'route'} onChange={(e) => setView(e.target.value as View)}>
+                      {legsWithRoutes.length > 0 && <option value="route">{VIEW_LABEL.route}</option>}
+                      {lapScenes.map((s) => (
+                        <option key={s} value={s}>
+                          {VIEW_LABEL[s]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {activeScene === 'pool' && (
+                  <label>
+                    Pool length
+                    <select value={poolLength} onChange={(e) => setPoolLength(Number(e.target.value))}>
+                      {[25, 50, 22.86, 33.33].includes(poolLength) ? null : <option value={poolLength}>{Math.round(poolLength)} m</option>}
+                      <option value={25}>25 m</option>
+                      <option value={50}>50 m</option>
+                      <option value={22.86}>25 yd</option>
+                      <option value={33.33}>33⅓ m</option>
+                    </select>
+                  </label>
+                )}
+                {showRoute && legsWithRoutes.length > 1 && (
+                  <label>
+                    Leg
+                    <select value={routeLeg ?? ''} onChange={(e) => setRouteLeg(Number(e.target.value))}>
+                      {legsWithRoutes.map((li) => (
+                        <option key={li} value={li}>
+                          {activity.legs[li].label.charAt(0) + activity.legs[li].label.slice(1).toLowerCase()}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {showRoute && routeActivity && routeActivity.laps.length > 1 && (
+                  <label>
+                    Split by
+                    <select value={splitBy} onChange={(e) => setSplitBy(e.target.value as SplitBy)}>
+                      <option value="distance">{splitUnit(routeActivity.legs[0]) === 5000 ? 'Every 5 km' : 'Every km'}</option>
+                      <option value="laps">Watch laps ({routeActivity.laps.length})</option>
+                    </select>
+                  </label>
+                )}
+                {showRoute && (
+                  <>
+                    <label>
+                      Place name
+                      <select value={areaLevel} onChange={(e) => setAreaLevel(e.target.value as AreaLevel)}>
+                        <option value="city">City</option>
+                        <option value="neighbourhood">Neighbourhood</option>
+                        <option value="hidden">Hidden</option>
+                      </select>
+                    </label>
+                    <label>
+                      Hide start and end
+                      <select value={trimMeters} onChange={(e) => setTrimMeters(Number(e.target.value))}>
+                        <option value={0}>Off</option>
+                        <option value={200}>200 m</option>
+                        <option value={500}>500 m</option>
+                        <option value={1000}>1 km</option>
+                      </select>
+                    </label>
+                  </>
+                )}
+                <label className="check">
+                  <input type="checkbox" checked={showHr} onChange={(e) => setShowHr(e.target.checked)} />
+                  Show heart rate
+                </label>
+                {showHr && (
+                  <label>
+                    <span className="label-stack">
+                      Max heart rate
+                      <span className="zones" aria-hidden="true">
+                        {HR_ZONE_COLORS.map((c) => (
+                          <i key={c} style={{ background: c }} />
+                        ))}
+                      </span>
+                    </span>
+                    <input
+                      key={maxHr}
+                      className="num"
+                      type="number"
+                      inputMode="numeric"
+                      min={100}
+                      max={240}
+                      defaultValue={maxHr}
+                      aria-label="Max heart rate for zone colours"
+                      onBlur={(e) => changeMaxHr(Number(e.target.value))}
+                      onKeyDown={(e) => e.key === 'Enter' && changeMaxHr(Number(e.currentTarget.value))}
+                    />
+                  </label>
+                )}
+                {activeScene && (
+                  <p className="status hint">
+                    {activity.laps.length > 1 ? `${activity.laps.length} laps from your watch.` : 'No laps were recorded, so the whole activity is shown as one lap.'}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {(error || (story && status)) && <div className="toast error">{error ?? status}</div>}
+
+            {story && (
+              <div className="overlay bottom">
+                {exportState.kind === 'rendering' ? (
+                  <div className="bar">
+                    <progress value={exportState.progress} max={1} />
+                    <span className="pct">{Math.round(exportState.progress * 100)}%</span>
+                    <button type="button" className="pill" onClick={() => abortRef.current?.abort()}>
+                      Cancel
+                    </button>
+                  </div>
+                ) : exportState.kind === 'ready' ? (
+                  <div className="bar">
+                    <button type="button" className="pill primary grow" onClick={() => onShare(exportState.file)}>
+                      Share to Instagram
+                    </button>
+                    <button type="button" className="pill" onClick={() => downloadFile(exportState.file)}>
+                      Save
+                    </button>
+                  </div>
+                ) : (
+                  <div className="bar">
+                    <Transport player={player} playing={playing} speed={speed} onSpeed={setSpeed} />
+                    <button type="button" className="pill primary" onClick={onExport}>
+                      Export
+                    </button>
+                  </div>
+                )}
+                {exportState.kind === 'ready' && <p className="note">Video ready. Pick Instagram, then Story.</p>}
+                {exportState.kind === 'done' && <p className="note">{exportState.message}</p>}
+                {exportState.kind === 'error' && <p className="note error">Export failed: {exportState.message}</p>}
+              </div>
+            )}
+          </div>
         </section>
       </div>
 
@@ -359,34 +524,114 @@ const playerProps = {
   fps: FPS,
   compositionWidth: WIDTH,
   compositionHeight: HEIGHT,
-  style: { width: '100%', aspectRatio: `${WIDTH} / ${HEIGHT}`, borderRadius: 16, overflow: 'hidden' },
-  controls: true,
+  style: { width: '100%', height: '100%' },
+  controls: false,
+  clickToPlay: true,
   loop: true,
   autoPlay: true,
   acknowledgeRemotionLicense: true,
 } as const;
 
+function StoryPlayer({ story, speed, onRef }: { story: Story; speed: number; onRef: (p: PlayerRef | null) => void }) {
+  if (story.kind === 'splits') return <Player ref={onRef} component={SplitsStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
+  if (story.kind === 'pieces') return <Player ref={onRef} component={PiecesStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
+  return <Player ref={onRef} component={LapStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
+}
+
+/** Theme dropdown with previous/next arrows, so themes can be flicked through while the story plays. */
+function ThemePicker({ family, theme, onChange, disabled }: { family: ThemeFamily; theme: Theme; onChange: (t: Theme) => void; disabled: boolean }) {
+  const list = THEMES[family];
+  const i = list.findIndex((t) => t.id === theme.id);
+  const step = (d: number) => onChange(list[(i + d + list.length) % list.length]);
+  return (
+    <div className="theme-picker">
+      <button type="button" className="pill icon" aria-label="Previous theme" disabled={disabled} onClick={() => step(-1)}>
+        <Icon name="prev" />
+      </button>
+      <select
+        className="pill"
+        aria-label={`${FAMILY_LABEL[family]} theme`}
+        value={theme.id}
+        disabled={disabled}
+        onChange={(e) => onChange(list.find((t) => t.id === e.target.value)!)}
+      >
+        <optgroup label={`${FAMILY_LABEL[family]} themes`}>
+          {list.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </optgroup>
+      </select>
+      <button type="button" className="pill icon" aria-label="Next theme" disabled={disabled} onClick={() => step(1)}>
+        <Icon name="next" />
+      </button>
+    </div>
+  );
+}
+
+/** Play/pause, a scrubber and the preview speed, laid over the bottom of the video. */
+function Transport({ player, playing, speed, onSpeed }: { player: PlayerRef | null; playing: boolean; speed: 1 | 2 | 3; onSpeed: (s: 1 | 2 | 3) => void }) {
+  // Frame updates stay in here so the rest of the app doesn't re-render 30 times a second.
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    if (!player) return;
+    const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
+    player.addEventListener('frameupdate', onFrame);
+    return () => player.removeEventListener('frameupdate', onFrame);
+  }, [player]);
+  return (
+    <>
+      <button type="button" className="pill icon" aria-label={playing ? 'Pause' : 'Play'} onClick={() => player?.toggle()}>
+        <Icon name={playing ? 'pause' : 'play'} />
+      </button>
+      <input
+        className="scrub"
+        type="range"
+        min={0}
+        max={DURATION_FRAMES - 1}
+        value={frame}
+        aria-label="Position"
+        onChange={(e) => {
+          const f = Number(e.target.value);
+          setFrame(f);
+          player?.seekTo(f);
+        }}
+      />
+      <button type="button" className="pill speed" aria-label="Preview speed" onClick={() => onSpeed(speed === 3 ? 1 : ((speed + 1) as 2 | 3))}>
+        {speed}×
+      </button>
+    </>
+  );
+}
+
+const ICONS = {
+  back: 'M4 7h16M4 12h16M4 17h10',
+  prev: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  play: 'M7 4.5v15l13-7.5z',
+  pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+} as const;
+
+/** Inline icons: text glyphs like ▶ turn into emoji on iOS. */
+function Icon({ name }: { name: keyof typeof ICONS }) {
+  const filled = name === 'play' || name === 'pause';
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill={filled ? 'currentColor' : 'none'} stroke={filled ? 'none' : 'currentColor'} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
 
 function Summary({ activity }: { activity: Activity }) {
   const d = formatDistance(activity.distance);
   return (
     <div className="summary">
-      <div>
-        {new Date(activity.startTime).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {formatClock(activity.duration, true)} · {d.value}{' '}
-        {d.unit}
-        {!activity.hasGps && ' · no GPS'}
-        {activity.laps.length > 1 && ` · ${activity.laps.length} laps`}
-      </div>
-      <ul>
-        {activity.legs.map((l, i) => {
-          const ld = formatDistance(l.distance);
-          return (
-            <li key={i} className={l.kind}>
-              <b>{l.label}</b> {formatClock(l.end - l.start)} {l.kind !== 'transition' && `· ${ld.value} ${ld.unit}`}
-            </li>
-          );
-        })}
-      </ul>
+      {activity.legs.length > 1 ? activity.legs.filter((l) => l.kind !== 'transition').map((l) => l.label).join(' → ') : activity.legs[0]?.label}
+      <small>
+        {new Date(activity.startTime).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {formatClock(activity.duration, true)} · {d.value} {d.unit}
+      </small>
     </div>
   );
 }

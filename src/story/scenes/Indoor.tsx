@@ -4,7 +4,8 @@
 import { useMemo } from 'react';
 import { Easing, interpolate } from 'remotion';
 import type { Activity, Lap } from '../../model';
-import { display } from '../ui';
+import { dim } from '../themes';
+import { display, useTheme } from '../ui';
 import type { SceneBox } from './Track';
 
 export type RideMetric = 'watts' | 'speed' | 'hr';
@@ -95,6 +96,7 @@ export function IndoorScene({
   current: number;
   color: string;
 }) {
+  const th = useTheme();
   const t0 = laps[0].start;
   const t1 = laps[laps.length - 1].end;
   const values = useMemo(() => laps.map((l) => lapMetric(l, metric)), [laps, metric]);
@@ -132,7 +134,7 @@ export function IndoorScene({
         </defs>
 
         {ticks.map((v) => (
-          <line key={v} x1={box.x} x2={box.x + box.w} y1={y(v)} y2={y(v)} stroke="#ffffff" strokeOpacity={v === 0 ? 0.3 : 0.08} strokeWidth={2} />
+          <line key={v} x1={box.x} x2={box.x + box.w} y1={y(v)} y2={y(v)} stroke={th.ink} strokeOpacity={v === 0 ? 0.3 : 0.08} strokeWidth={2} />
         ))}
 
         {laps.map((l, i) => {
@@ -142,32 +144,32 @@ export function IndoorScene({
           const done = i < current || (i === current && frame >= lapFrames[i + 1]);
           const grow = i > current ? 0 : interpolate(frame, [lapFrames[i], lapFrames[i] + 12], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
           const top = v === null ? base : base - (base - y(v)) * grow;
-          const fill = l.effort === 'work' ? 'url(#ride-bar)' : '#ffffff';
+          const fill = l.effort === 'work' ? 'url(#ride-bar)' : th.ink;
           const opacity = l.effort === 'work' ? 1 : l.effort === 'easy' ? 0.1 : 0.05;
           return (
             <g key={i}>
-              {v !== null && i > current && <rect x={x0} y={y(v)} width={x1 - x0} height={base - y(v)} fill="none" stroke="#ffffff" strokeOpacity={0.12} strokeDasharray="6 6" strokeWidth={2} />}
+              {v !== null && i > current && <rect x={x0} y={y(v)} width={x1 - x0} height={base - y(v)} fill="none" stroke={th.ink} strokeOpacity={0.12} strokeDasharray="6 6" strokeWidth={2} />}
               {i <= current && v !== null && <rect x={x0} y={top} width={x1 - x0} height={base - top} fill={fill} opacity={opacity} rx={4} />}
-              {i === current && !done && <rect x={x0} y={box.y + padTop} width={x1 - x0} height={base - box.y - padTop} fill="#ffffff" opacity={0.04} />}
+              {i === current && !done && <rect x={x0} y={box.y + padTop} width={x1 - x0} height={base - box.y - padTop} fill={th.ink} opacity={0.04} />}
               {i <= current && v !== null && l.effort === 'work' && <line x1={x0} x2={x1} y1={top} y2={top} stroke={color} strokeWidth={4} />}
             </g>
           );
         })}
 
-        <path d={line} fill="none" stroke="#ffffff" strokeOpacity={0.1} strokeWidth={3} />
+        <path d={line} fill="none" stroke={th.ink} strokeOpacity={0.1} strokeWidth={3} />
         {area && <path d={area} fill="url(#ride-area)" />}
         {shownLine && <path d={shownLine} fill="none" stroke={color} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />}
-        <line x1={x(t)} x2={x(t)} y1={box.y + padTop - 10} y2={base} stroke="#ffffff" strokeOpacity={0.5} strokeWidth={2} />
+        <line x1={x(t)} x2={x(t)} y1={box.y + padTop - 10} y2={base} stroke={th.ink} strokeOpacity={0.5} strokeWidth={2} />
         {now !== null && (
           <>
             <circle cx={x(t)} cy={y(now)} r={22} fill={color} opacity={0.25} />
-            <circle cx={x(t)} cy={y(now)} r={11} fill={color} stroke="#ffffff" strokeWidth={4} />
+            <circle cx={x(t)} cy={y(now)} r={11} fill={color} stroke={th.ink} strokeWidth={4} />
           </>
         )}
       </svg>
 
       {ticks.slice(1).map((v) => (
-        <div key={v} style={{ position: 'absolute', left: box.x, top: y(v) - 34, fontSize: 22, fontWeight: 600, color: 'rgba(255,255,255,0.4)' }}>
+        <div key={v} style={{ position: 'absolute', left: box.x, top: y(v) - 34, fontSize: 22, fontWeight: 600, color: dim(th, 0.45) }}>
           {Math.round(v)} {unit}
         </div>
       ))}
@@ -185,10 +187,8 @@ export function IndoorScene({
               width: w,
               top: y(v) - 44,
               textAlign: 'center',
-              fontFamily: display,
-              fontWeight: 700,
-              fontSize: w > 90 ? 34 : 26,
-              color: 'white',
+              ...display(th, 'bold', w > 90 ? 34 : 26),
+              color: th.ink,
               opacity: show,
             }}
           >

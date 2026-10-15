@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
-import { COLORS, type Activity } from '../model';
+import type { Activity } from '../model';
+import { alpha, casing, dim, ramp, type Theme } from './themes';
 import type { StoryMap } from '../map/buildMap';
 import { computeSplits, elevationProfile, relativeSpeeds, type ElevationProfile, type Split, type SplitBy } from '../splits';
 import { layerOpacities, layerTransform, routeToScreen } from './camera';
@@ -8,13 +9,16 @@ import { formatClock, formatDistance, formatPace } from './format';
 import { dotXY, pathBetween } from './route';
 import { buildSplitSegments, ROW_DROP_FRAMES, splitFrame, type SplitFrame } from './splitsTimeline';
 import { activityTitle, DRAW_END, HEIGHT, OUTRO_END, pointAt, WIDTH } from './timeline';
-import { body, DeviceCredit, display, Heart, SIDE, smallCaps, SourceCredits, Stat } from './ui';
+import { DeviceCredit, display, fade, Heart, RouteStroke, SIDE, smallCaps, SourceCredits, Stat, storyRoot, svgDisplay, StoryProviders, useHrColor, useTheme } from './ui';
 
 export type SplitsStoryProps = {
   activity: Activity;
   map: StoryMap;
   splitBy: SplitBy;
   showHr: boolean;
+  theme: Theme;
+  /** Max heart rate the Garmin zone colours are drawn from. */
+  maxHr: number;
 };
 
 /** The route sits between the title and the elevation strip. */
@@ -33,22 +37,21 @@ const ROWS_TOP = 1200;
 const ROW_H = 80;
 /** Rows on screen at once; Instagram's reply bar covers anything lower. */
 const VISIBLE_ROWS = 4;
-/** Slow-to-fast ramp for split colors, readable on the dark map. */
-const RAMP = ['#4f7cff', '#9b5cff', '#ff4fa0', '#ff8a3d', '#ffd84d'];
 /** The map creeps in this much over the draw phase so the frame never sits still. */
 const PUSH_IN = 0.05;
 
-export function splitColor(rel: number | null): string {
-  if (rel === null) return COLORS.transition;
-  const x = Math.min(1, Math.max(0, rel)) * (RAMP.length - 1);
-  const i = Math.min(RAMP.length - 2, Math.floor(x));
-  return mix(RAMP[i], RAMP[i + 1], x - i);
-}
+export const SplitsStory: React.FC<SplitsStoryProps> = ({ theme, maxHr, ...props }) => (
+  <StoryProviders theme={theme} maxHr={maxHr}>
+    <Splits {...props} />
+  </StoryProviders>
+);
 
-export const SplitsStory: React.FC<SplitsStoryProps> = ({ activity, map, splitBy, showHr }) => {
+function Splits({ activity, map, splitBy, showHr }: Omit<SplitsStoryProps, 'theme' | 'maxHr'>) {
   const frame = useCurrentFrame();
+  const t = useTheme();
   const splits = useMemo(() => computeSplits(activity, splitBy), [activity, splitBy]);
-  const colors = useMemo(() => relativeSpeeds(splits).map(splitColor), [splits]);
+  // Split colours run along the theme's palette, slow to fast.
+  const colors = useMemo(() => relativeSpeeds(splits).map((rel) => (rel === null ? dim(t, 0.45) : ramp(t, rel))), [splits, t]);
   const elev = useMemo(() => elevationProfile(activity.points), [activity]);
   const segments = useMemo(() => buildSplitSegments(splits), [splits]);
   const state = splitFrame(frame, segments, splits, OUTRO_END);
@@ -71,10 +74,11 @@ export const SplitsStory: React.FC<SplitsStoryProps> = ({ activity, map, splitBy
   const dot = dotRoute ? [dotRoute[0] * view.s + view.tx, dotRoute[1] * view.s + view.ty] : null;
   const markers = useMemo(() => splitMarkers(activity, map, splits), [activity, map, splits]);
   const routeStroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const;
+  const badge = casing(t);
   const climbedTo = finished ? splits[splits.length - 1].lastPoint - 1 : started ? i : splits[0].firstPoint;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.bg, fontFamily: body, color: 'white', overflow: 'hidden' }}>
+    <AbsoluteFill style={storyRoot(t)}>
       <AbsoluteFill style={{ opacity: mapIn }}>
         {map.layers.map((layer, li) => {
           if (opacities[li] <= 0) return null;
@@ -103,16 +107,15 @@ export const SplitsStory: React.FC<SplitsStoryProps> = ({ activity, map, splitBy
 
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, opacity: mapIn }}>
         <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
-          <path d={basePath} {...routeStroke} stroke="#05070c" strokeOpacity={0.85} strokeWidth={14} />
-          <path d={basePath} {...routeStroke} stroke="#ffffff" strokeOpacity={0.2} strokeWidth={5} />
-          {splitPaths.map((d, k) => (d ? <path key={`o${k}`} d={d} {...routeStroke} stroke="#05070c" strokeWidth={18} /> : null))}
-          {splitPaths.map((d, k) => (d ? <path key={`c${k}`} d={d} {...routeStroke} stroke={colors[k]} strokeWidth={9} /> : null))}
+          <path d={basePath} {...routeStroke} stroke={badge} strokeOpacity={0.85} strokeWidth={14} />
+          <path d={basePath} {...routeStroke} stroke={t.ink} strokeOpacity={0.2} strokeWidth={5} />
+          {splitPaths.map((d, k) => (d ? <RouteStroke key={`c${k}`} d={d} color={colors[k]} width={9} scaleFree /> : null))}
         </g>
         {markers.map((m) =>
           started && (m.split < state.index || finished) ? (
             <g key={m.split}>
-              <circle cx={m.x * view.s + view.tx} cy={m.y * view.s + view.ty} r={m.label.length > 2 ? 15 : 13} fill="#ffffff" stroke="#05070c" strokeWidth={2} />
-              <text x={m.x * view.s + view.tx} y={m.y * view.s + view.ty + 6} textAnchor="middle" fontFamily={display} fontWeight={700} fontSize={17} fill="#0b0f17">
+              <circle cx={m.x * view.s + view.tx} cy={m.y * view.s + view.ty} r={m.label.length > 2 ? 15 : 13} fill={t.ink} stroke={badge} strokeWidth={2} />
+              <text x={m.x * view.s + view.tx} y={m.y * view.s + view.ty + 6} textAnchor="middle" {...svgDisplay(t, 'bold', 17)} fill={t.bg}>
                 {m.label}
               </text>
             </g>
@@ -121,7 +124,7 @@ export const SplitsStory: React.FC<SplitsStoryProps> = ({ activity, map, splitBy
         {dot && started && !finished && (
           <g>
             <circle cx={dot[0]} cy={dot[1]} r={36} fill={colors[state.index]} opacity={0.18} />
-            <circle cx={dot[0]} cy={dot[1]} r={12} fill={colors[state.index]} stroke="#ffffff" strokeWidth={4} />
+            <circle cx={dot[0]} cy={dot[1]} r={12} fill={colors[state.index]} stroke={t.ink} strokeWidth={4} />
           </g>
         )}
       </svg>
@@ -135,7 +138,7 @@ export const SplitsStory: React.FC<SplitsStoryProps> = ({ activity, map, splitBy
           top: 1000,
           width: WIDTH,
           height: HEIGHT - 1000,
-          backgroundImage: `linear-gradient(0deg, ${COLORS.bg} 0%, rgba(11,15,23,0.95) 70%, rgba(11,15,23,0) 100%)`,
+          backgroundImage: fade(t, '0deg', [70, 100]),
         }}
       />
       {elev.has && (
@@ -148,7 +151,7 @@ export const SplitsStory: React.FC<SplitsStoryProps> = ({ activity, map, splitBy
       )}
     </AbsoluteFill>
   );
-};
+}
 
 function TopPanel({
   activity,
@@ -167,6 +170,7 @@ function TopPanel({
   frame: number;
   segmentsStart: number;
 }) {
+  const t = useTheme();
   const title = activityTitle(activity);
   const date = new Date(activity.startTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const intro = state.phase === 'intro';
@@ -184,28 +188,25 @@ function TopPanel({
         top: 0,
         width: WIDTH,
         height: 540,
-        backgroundImage: `linear-gradient(180deg, ${COLORS.bg} 0%, rgba(11,15,23,0.92) 45%, rgba(11,15,23,0) 100%)`,
+        backgroundImage: fade(t, '180deg', [45, 100]),
       }}
     >
-      <div style={{ ...smallCaps, fontSize: 28, letterSpacing: '0.18em', position: 'absolute', left: SIDE, right: SIDE, top: 210, display: 'flex', justifyContent: 'space-between' }}>
+      <div style={{ ...smallCaps(t), fontSize: 28, letterSpacing: '0.18em', position: 'absolute', left: SIDE, right: SIDE, top: 210, display: 'flex', justifyContent: 'space-between' }}>
         <span>{[title, map.areaName].filter(Boolean).join(' · ')}</span>
         <span>{date}</span>
       </div>
       <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 262, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
         <span
           style={{
-            fontFamily: display,
-            fontWeight: 800,
-            fontSize: 112,
-            lineHeight: '120px',
-            color: intro ? '#ffffff' : colors[state.index],
+            ...display(t, 'heavy', 112, 120),
+            color: intro ? t.ink : colors[state.index],
             opacity: labelIn,
             transform: `translateY(${(1 - labelIn) * 18}px)`,
           }}
         >
           {label}
         </span>
-        <span style={{ fontFamily: display, fontWeight: 700, fontSize: 132, lineHeight: '120px' }}>
+        <span style={display(t, 'bold', 132, 120)}>
           {formatClock(state.t - splits[0].start, activity.duration >= 3600)}
         </span>
       </div>
@@ -215,13 +216,14 @@ function TopPanel({
 }
 
 function Climb({ meters }: { meters: number }) {
+  const t = useTheme();
   return (
-    <div style={{ ...smallCaps, position: 'absolute', right: SIDE, top: CLIMB_TOP, display: 'flex', alignItems: 'center', gap: 12 }}>
+    <div style={{ ...smallCaps(t), position: 'absolute', right: SIDE, top: CLIMB_TOP, display: 'flex', alignItems: 'center', gap: 12 }}>
       ELEVATION
-      <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: display, fontWeight: 700, fontSize: 40, letterSpacing: 0, color: '#ffffff' }}>
-        <Triangle up size={18} color="#ffffff" />
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, ...display(t, 'bold', 40), letterSpacing: 0, color: t.ink }}>
+        <Triangle up size={18} color={t.ink} />
         {Math.round(meters)}
-        <span style={{ fontSize: 26, fontWeight: 500, color: 'rgba(255,255,255,0.6)' }}>m</span>
+        <span style={{ ...display(t, 'medium', 26), color: dim(t, 0.6) }}>m</span>
       </span>
     </div>
   );
@@ -300,6 +302,8 @@ function Row({
   hr: number | null | undefined;
   frame: number;
 }) {
+  const t = useTheme();
+  const hrColor = useHrColor();
   return (
     <div
       style={{
@@ -311,28 +315,28 @@ function Row({
         display: 'flex',
         alignItems: 'center',
         opacity,
-        borderBottom: '2px solid rgba(255,255,255,0.08)',
+        borderBottom: `2px solid ${dim(t, 0.1)}`,
       }}
     >
       <span style={{ width: 12, height: 50, borderRadius: 6, backgroundColor: color, marginRight: 22 }} />
-      <span style={{ fontFamily: display, fontWeight: 700, fontSize: 44, width: 180, color }}>{split.label}</span>
-      <span style={{ fontFamily: display, fontWeight: 700, fontSize: 62, width: 250 }}>
+      <span style={{ ...display(t, 'bold', 44), width: 180, color }}>{split.label}</span>
+      <span style={{ ...display(t, 'bold', 62), width: 250, whiteSpace: 'nowrap' }}>
         {pace.value}
-        <span style={{ fontSize: 28, fontWeight: 500, color: 'rgba(255,255,255,0.6)', marginLeft: 8 }}>{pace.unit}</span>
+        <span style={{ ...display(t, 'medium', 28), color: dim(t, 0.6), marginLeft: 8 }}>{pace.unit}</span>
       </span>
       {gain !== null && loss !== null && (
         // Without the heart-rate column, elevation moves to the right edge so the row stays full width.
-        <span style={{ marginLeft: hr === undefined ? 'auto' : 0, display: 'flex', alignItems: 'center', gap: 8, fontFamily: display, fontWeight: 700, fontSize: 44 }}>
-          <Triangle up size={20} color="#ffffff" />
+        <span style={{ marginLeft: hr === undefined ? 'auto' : 0, display: 'flex', alignItems: 'center', gap: 8, ...display(t, 'bold', 44) }}>
+          <Triangle up size={20} color={t.ink} />
           {Math.round(gain)}
           <span style={{ width: 14 }} />
-          <Triangle up={false} size={20} color="rgba(255,255,255,0.55)" />
-          <span style={{ color: 'rgba(255,255,255,0.6)' }}>{Math.round(loss)}</span>
-          <span style={{ fontSize: 28, fontWeight: 500, color: 'rgba(255,255,255,0.6)' }}>m</span>
+          <Triangle up={false} size={20} color={dim(t, 0.55)} />
+          <span style={{ color: dim(t, 0.6) }}>{Math.round(loss)}</span>
+          <span style={{ ...display(t, 'medium', 28), color: dim(t, 0.6) }}>m</span>
         </span>
       )}
       {hr !== undefined && (
-        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, fontFamily: display, fontWeight: 700, fontSize: 44 }}>
+        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, ...display(t, 'bold', 44), color: hr ? hrColor(hr) : undefined }}>
           <Heart hr={hr} frame={frame} size={32} />
           {hr === null ? '—' : Math.round(hr)}
         </span>
@@ -358,6 +362,8 @@ function Totals({
   showHr: boolean;
   frame: number;
 }) {
+  const t = useTheme();
+  const hrColor = useHrColor();
   const bg = interpolate(frame, [0, 10], [0, 1], { extrapolateRight: 'clamp' });
   const countUp = (delay: number) =>
     interpolate(frame, [delay, delay + 24], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
@@ -385,9 +391,9 @@ function Totals({
   const head = paceLabels === 'flat' ? (splits.length <= UNIT_ABOVE_MAX ? 64 : 52) : 104;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: `rgba(11,15,23,${bg})`, padding: `250px ${SIDE}px 0` }}>
-      <div style={{ ...appear(6), ...smallCaps, fontSize: 28 }}>{activityTitle(activity)} · TOTAL TIME</div>
-      <div style={{ ...appear(6), fontFamily: display, fontWeight: 800, fontSize: 210, lineHeight: '210px' }}>
+    <AbsoluteFill style={{ backgroundColor: alpha(t.bg, bg), padding: `250px ${SIDE}px 0` }}>
+      <div style={{ ...appear(6), ...smallCaps(t), fontSize: 28 }}>{activityTitle(activity)} · TOTAL TIME</div>
+      <div style={{ ...appear(6), ...display(t, 'heavy', 210, 210) }}>
         {formatClock(duration * countUp(6), duration >= 3600)}
       </div>
       <DeviceCredit activity={activity} />
@@ -396,11 +402,11 @@ function Totals({
         <Stat label="DISTANCE" value={dist.value} unit={dist.unit} style={appear(12)} />
         {gain !== null && <Stat label="ELEVATION" value={String(Math.round(gain * countUp(14)))} unit="m" style={appear(14)} />}
         {showHr && activity.avgHr !== null && (
-          <Stat label="AVG HR" value={String(Math.round(activity.avgHr * countUp(16)))} unit="bpm" color={COLORS.hr} style={appear(16)} />
+          <Stat label="AVG HR" value={String(Math.round(activity.avgHr * countUp(16)))} unit="bpm" color={hrColor(activity.avgHr)} style={appear(16)} />
         )}
       </div>
 
-      <div style={{ ...appear(20), ...smallCaps, marginTop: 52, display: 'flex', justifyContent: 'space-between' }}>
+      <div style={{ ...appear(20), ...smallCaps(t), marginTop: 52, display: 'flex', justifyContent: 'space-between' }}>
         <span>SPLITS</span>
         <span>
           FASTEST <span style={{ color: colors[fastest] }}>{splits[fastest].label}</span> · {fastestPace.value} {fastestPace.unit}
@@ -430,7 +436,7 @@ function Totals({
                 />
               )}
               {(k + 1) % labelEvery === 0 && (
-                <text x={bx + barW / 2} y={head + chartH + 32} textAnchor="middle" fontFamily={display} fontWeight={500} fontSize={24} fill="rgba(255,255,255,0.55)">
+                <text x={bx + barW / 2} y={head + chartH + 32} textAnchor="middle" {...svgDisplay(t, 'medium', 24)} fill={dim(t, 0.55)}>
                   {s.rest ? 'R' : s.label.replace(/^(KM|LAP) /, '')}
                 </text>
               )}
@@ -440,10 +446,10 @@ function Totals({
       </svg>
 
       {/* End title crediting the map data, as the OpenStreetMap licence (ODbL) requires. */}
-      <div style={{ ...appear(40), position: 'absolute', left: SIDE, right: SIDE, bottom: 380, textAlign: 'center', fontSize: 26, lineHeight: '40px', color: 'rgba(255,255,255,0.55)' }}>
+      <div style={{ ...appear(40), position: 'absolute', left: SIDE, right: SIDE, bottom: 380, textAlign: 'center', fontSize: 26, lineHeight: '40px', color: dim(t, 0.6) }}>
         Map data from OpenStreetMap
         <br />
-        <span style={{ fontSize: 22, color: 'rgba(255,255,255,0.4)' }}>openstreetmap.org/copyright</span>
+        <span style={{ fontSize: 22, color: dim(t, 0.45) }}>openstreetmap.org/copyright</span>
       </div>
       <SourceCredits activity={activity} bottom={300} />
     </AbsoluteFill>
@@ -475,16 +481,15 @@ function PaceLabel({
   top: number;
   opacity: number;
 }) {
+  const t = useTheme();
   const cx = x + width / 2;
   if (mode === 'sideways') {
     // Digits stand about 0.7em tall; shift the baseline so they centre on the bar.
     return (
       <text
         transform={`translate(${cx + sidewaysSize * 0.35} ${top - 12}) rotate(-90)`}
-        fontFamily={display}
-        fontWeight={700}
-        fontSize={sidewaysSize}
-        fill="#ffffff"
+        {...svgDisplay(t, 'bold', sidewaysSize)}
+        fill={t.ink}
         opacity={opacity}
       >
         {pace.value}
@@ -493,10 +498,10 @@ function PaceLabel({
   }
   const size = showUnit ? 44 : 32;
   return (
-    <text x={cx} y={top - 14} textAnchor="middle" fontFamily={display} fontWeight={700} fontSize={size} fill="#ffffff" opacity={opacity}>
+    <text x={cx} y={top - 14} textAnchor="middle" {...svgDisplay(t, 'bold', size)} fill={t.ink} opacity={opacity}>
       {pace.value}
       {showUnit && (
-        <tspan dx={6} fontWeight={500} fontSize={24} fill="rgba(255,255,255,0.55)">
+        <tspan dx={6} {...svgDisplay(t, 'medium', 24)} fill={dim(t, 0.55)}>
           {pace.unit}
         </tspan>
       )}
@@ -529,10 +534,4 @@ function splitMarkers(activity: Activity, map: StoryMap, splits: Split[]): Marke
     if (!xy) return [];
     return [{ x: xy[0], y: xy[1], label: s.label.replace(/^(KM|LAP) /, ''), split: k }];
   });
-}
-
-function mix(a: string, b: string, u: number) {
-  const pa = [1, 3, 5].map((o) => parseInt(a.slice(o, o + 2), 16));
-  const pb = [1, 3, 5].map((o) => parseInt(b.slice(o, o + 2), 16));
-  return `#${pa.map((v, k) => Math.round(v + (pb[k] - v) * u).toString(16).padStart(2, '0')).join('')}`;
 }

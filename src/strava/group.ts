@@ -148,6 +148,7 @@ function hintsFor({ summary, streams }: Part): SceneHints {
   return {
     pool: kind === 'swim' && !gps,
     indoor: kind === 'bike' && (summary.trainer || summary.sportType === 'VirtualRide' || !gps),
+    treadmill: kind === 'run' && (summary.trainer || summary.sportType === 'VirtualRun' || !gps),
   };
 }
 

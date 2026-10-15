@@ -4,7 +4,7 @@
 import type { Activity, Lap } from '../model';
 import { DRAW_END, INTRO_END, OUTRO_END } from './timeline';
 
-export type LapScene = 'track' | 'pool' | 'indoor';
+export type LapScene = 'track' | 'treadmill' | 'pool' | 'indoor';
 
 /** Rest laps are short and static; they get less screen time. */
 const REST_WEIGHT = 0.5;

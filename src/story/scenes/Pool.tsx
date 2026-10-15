@@ -3,6 +3,8 @@
 
 import { useMemo } from 'react';
 import { DURATION_FRAMES, HEIGHT, WIDTH } from '../timeline';
+import { mix } from '../themes';
+import { useTheme } from '../ui';
 import { fitView, pathOf, project, rectPath, type View } from './perspective';
 import type { SceneBox } from './Track';
 
@@ -41,6 +43,7 @@ export function PoolScene({
   color: string;
   resting: boolean;
 }) {
+  const t = useTheme();
   const half = length / 2;
   const hw = WIDTH_M / 2;
   const base = length > 30 ? LONG_POOL_YAW : 0;
@@ -71,8 +74,8 @@ export function PoolScene({
     <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', left: 0, top: 0 }}>
       <defs>
         <radialGradient id="pool-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#173a55" stopOpacity={0.9} />
-          <stop offset="100%" stopColor="#0b0f17" stopOpacity={0} />
+          <stop offset="0%" stopColor={mix(t.bg, t.accent, 0.25)} stopOpacity={0.9} />
+          <stop offset="100%" stopColor={t.bg} stopOpacity={0} />
         </radialGradient>
         <linearGradient id="pool-water" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#0a5480" />

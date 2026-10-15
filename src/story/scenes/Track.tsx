@@ -3,6 +3,8 @@
 
 import { useMemo } from 'react';
 import { DURATION_FRAMES, HEIGHT, WIDTH } from '../timeline';
+import { mix } from '../themes';
+import { useTheme } from '../ui';
 import { fitView, pathOf, project, rectPath, type View } from './perspective';
 
 export type SceneBox = { x: number; y: number; w: number; h: number };
@@ -64,6 +66,7 @@ export function TrackScene({
   color: string;
   resting: boolean;
 }) {
+  const t = useTheme();
   const viewAt = useMemo(() => fitView(ring(OUTER + 4, 90), box, { pitch: 1.1, dist: 260 }, [-YAW, 0, YAW]), [box]);
   const view = viewAt(-YAW + (2 * YAW * frame) / DURATION_FRAMES);
 
@@ -88,8 +91,8 @@ export function TrackScene({
     <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', left: 0, top: 0 }}>
       <defs>
         <radialGradient id="trk-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#2a3550" stopOpacity={0.9} />
-          <stop offset="100%" stopColor="#0b0f17" stopOpacity={0} />
+          <stop offset="0%" stopColor={mix(t.bg, t.ink, 0.14)} stopOpacity={0.9} />
+          <stop offset="100%" stopColor={t.bg} stopOpacity={0} />
         </radialGradient>
         <linearGradient id="trk-tartan" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#7d3324" />
@@ -105,7 +108,7 @@ export function TrackScene({
       </defs>
 
       <ellipse cx={box.x + box.w / 2} cy={box.y + box.h / 2} rx={box.w * 0.62} ry={box.h * 0.62} fill="url(#trk-glow)" />
-      <path d={apron} fill="#1a2130" />
+      <path d={apron} fill={mix(t.bg, t.ink, 0.08)} />
       <path d={`${outer}${inner}`} fill="url(#trk-tartan)" fillRule="evenodd" />
       <path d={inner} fill="url(#trk-grass)" />
       <g clipPath="url(#trk-infield)">

@@ -1,5 +1,6 @@
 import { geoMercator } from 'd3-geo';
 import type { Activity } from '../model';
+import type { MapColors } from '../story/themes';
 import { fetchTiles, latToTileY, lonToTileX, pickZoom, tilesForBBox, type BBox, type LonLat, type TileFeature } from './tiles';
 
 export type AreaLevel = 'city' | 'neighbourhood' | 'hidden';
@@ -16,6 +17,7 @@ export type MapOptions = {
   trimMeters: number;
   /** False skips drawing the street map; only the route projection and place name are built. */
   basemap?: boolean;
+  colors?: MapColors;
 };
 
 export type WaterLabel = { text: string; x: number; y: number; fontSize: number };
@@ -48,7 +50,7 @@ export type StoryMap = {
   areaName: string | null;
 };
 
-const MAP_COLORS = {
+const DEFAULT_COLORS: MapColors = {
   land: '#0e131d',
   water: '#0f2740',
   park: '#11261d',
@@ -56,12 +58,12 @@ const MAP_COLORS = {
   roadMajor: '#313d52',
 };
 
-const ROADS: Record<string, { width: number; color: string; minZoom: number }> = {
-  motorway: { width: 7, color: MAP_COLORS.roadMajor, minZoom: 0 },
-  trunk: { width: 6, color: MAP_COLORS.roadMajor, minZoom: 0 },
-  primary: { width: 4.5, color: MAP_COLORS.road, minZoom: 0 },
-  secondary: { width: 3.2, color: MAP_COLORS.road, minZoom: 11 },
-  tertiary: { width: 2.2, color: MAP_COLORS.road, minZoom: 13 },
+const ROADS: Record<string, { width: number; major: boolean; minZoom: number }> = {
+  motorway: { width: 7, major: true, minZoom: 0 },
+  trunk: { width: 6, major: true, minZoom: 0 },
+  primary: { width: 4.5, major: false, minZoom: 0 },
+  secondary: { width: 3.2, major: false, minZoom: 11 },
+  tertiary: { width: 2.2, major: false, minZoom: 13 },
 };
 const GREEN_LANDCOVER = new Set(['wood', 'grass']);
 // Tried in order: a nearby gulf beats a nearby strait, which beats a lake.
@@ -125,7 +127,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
         .translate([(tx - rect.x) * zoom, (ty - rect.y) * zoom]);
       const width = Math.round(rect.w * zoom);
       const height = Math.round(rect.h * zoom);
-      const { image, waterPath, features } = await drawBasemap(projection, width, height);
+      const { image, waterPath, features } = await drawBasemap(projection, width, height, opts.colors ?? DEFAULT_COLORS);
       // Whole-route layer: keep the label between the panels. Zoomed layers: anywhere.
       const labelBox: [[number, number], [number, number]] = zoom === 1 ? opts.labelBox : [[0, 0], [width, height]];
       const waterLabel = placeWaterLabel(
@@ -155,7 +157,7 @@ function viewRect(cam: Camera, focus: [number, number], opts: MapOptions): Rect 
   return { x: cam.cx - focus[0] / cam.s, y: cam.cy - focus[1] / cam.s, w: opts.width / cam.s, h: opts.height / cam.s };
 }
 
-async function drawBasemap(projection: ReturnType<typeof geoMercator>, width: number, height: number) {
+async function drawBasemap(projection: ReturnType<typeof geoMercator>, width: number, height: number, colors: MapColors) {
   const project = (c: LonLat) => projection(c) as [number, number];
   const [west, north] = projection.invert!([0, 0])!;
   const [east, south] = projection.invert!([width, height])!;
@@ -182,11 +184,11 @@ async function drawBasemap(projection: ReturnType<typeof geoMercator>, width: nu
 
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
-    `<rect width="100%" height="100%" fill="${MAP_COLORS.land}"/>`,
-    `<path fill="${MAP_COLORS.park}" fill-rule="nonzero" d="${parks.join('')}"/>`,
-    `<path fill="${MAP_COLORS.water}" fill-rule="nonzero" d="${water.join('')}"/>`,
+    `<rect width="100%" height="100%" fill="${colors.land}"/>`,
+    `<path fill="${colors.park}" fill-rule="nonzero" d="${parks.join('')}"/>`,
+    `<path fill="${colors.water}" fill-rule="nonzero" d="${water.join('')}"/>`,
     ...roads.map(
-      (r) => `<path fill="none" stroke="${r.style.color}" stroke-width="${r.style.width}" stroke-linecap="round" stroke-linejoin="round" d="${r.d}"/>`,
+      (r) => `<path fill="none" stroke="${r.style.major ? colors.roadMajor : colors.road}" stroke-width="${r.style.width}" stroke-linecap="round" stroke-linejoin="round" d="${r.d}"/>`,
     ),
     `</svg>`,
   ].join('');
