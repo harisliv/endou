@@ -10,6 +10,8 @@ export const INTRO_END = Math.round(1.0 * FPS);
 export const DRAW_END = Math.round(24.0 * FPS);
 /** Short hold on the finished route, then the totals card. */
 export const OUTRO_END = Math.round(25.0 * FPS);
+/** The closing card, fully in: what the image format shows. */
+export const END_FRAME = DURATION_FRAMES - 1;
 
 /** Fractional point index for a time, for smooth dot movement between samples. */
 export function pointAt(activity: Activity, t: number) {

@@ -125,6 +125,15 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .pct { color: #fff; font-variant-numeric: tabular-nums; font-size: 14px; min-width: 40px; text-align: right; }
 .scrub { flex: 1; min-width: 0; accent-color: var(--swim); height: 28px; margin: 0; }
 .pill.speed { min-width: 48px; padding: 0 10px; }
+.format-toggle {
+  align-self: center; display: flex; padding: 3px; border-radius: 999px; background: rgba(12, 15, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.format-toggle button {
+  height: 30px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: rgba(255, 255, 255, 0.75);
+  font-size: 13px; font-weight: 600;
+}
+.format-toggle button.on { background: rgba(255, 255, 255, 0.92); color: #0b0f17; }
 .note { margin: 0; font-size: 13px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 .note.error { color: #fecdd3; }
 .toast {

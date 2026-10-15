@@ -1,4 +1,4 @@
-import { canRenderMediaOnWeb, renderMediaOnWeb } from '@remotion/web-renderer';
+import { canRenderMediaOnWeb, renderMediaOnWeb, renderStillOnWeb } from '@remotion/web-renderer';
 import { DURATION_FRAMES, FPS, HEIGHT, WIDTH } from '../story/timeline';
 
 export async function checkExportSupport(): Promise<string | null> {
@@ -11,6 +11,13 @@ export async function checkExportSupport(): Promise<string | null> {
   }
 }
 
+function composition<P extends Record<string, unknown>>(component: React.ComponentType<P>, props: P) {
+  return { id: 'story', component, durationInFrames: DURATION_FRAMES, fps: FPS, width: WIDTH, height: HEIGHT, defaultProps: props };
+}
+
+// Remotion is free for individuals and companies of up to 3 people.
+const licenseKey = 'free-license';
+
 export async function renderStory<P extends Record<string, unknown>>(
   component: React.ComponentType<P>,
   props: P,
@@ -18,39 +25,45 @@ export async function renderStory<P extends Record<string, unknown>>(
   signal?: AbortSignal,
 ): Promise<Blob> {
   const { getBlob } = await renderMediaOnWeb({
-    composition: {
-      id: 'story',
-      component,
-      durationInFrames: DURATION_FRAMES,
-      fps: FPS,
-      width: WIDTH,
-      height: HEIGHT,
-      defaultProps: props,
-    },
+    composition: composition(component, props),
     inputProps: props,
     container: 'mp4',
     videoCodec: 'h264',
     videoBitrate: 'high',
     muted: true,
-    // Remotion is free for individuals and companies of up to 3 people.
-    licenseKey: 'free-license',
+    licenseKey,
     onProgress: (p) => onProgress(p.progress),
     signal: signal ?? null,
   });
   return getBlob();
 }
 
+/** One frame as a PNG. Needs only a canvas, so unlike video it works without WebCodecs. */
+export async function renderStoryStill<P extends Record<string, unknown>>(
+  component: React.ComponentType<P>,
+  props: P,
+  frame: number,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const still = await renderStillOnWeb({ composition: composition(component, props), inputProps: props, frame, licenseKey, signal: signal ?? null });
+  return still.blob({ format: 'png' });
+}
+
 export function toMp4File(blob: Blob, filename: string): File {
   return new File([blob], filename, { type: 'video/mp4' });
 }
 
-/** True on phones whose share sheet accepts video files (iOS Safari, Android Chrome). */
+export function toPngFile(blob: Blob, filename: string): File {
+  return new File([blob], filename, { type: 'image/png' });
+}
+
+/** True on phones whose share sheet accepts this file (iOS Safari, Android Chrome). */
 export function canShareFile(file: File): boolean {
   return !!navigator.canShare?.({ files: [file] });
 }
 
 /**
- * Opens the share sheet with the MP4; the user picks Instagram → Story from there.
+ * Opens the share sheet with the file; the user picks Instagram → Story from there.
  * Must run directly inside a tap handler: browsers drop the user gesture after a few
  * seconds, so never await anything slow (like rendering) before calling this.
  */

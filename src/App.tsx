@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Player, type PlayerRef } from '@remotion/player';
+import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
 import { buildStoryMap, type AreaLevel, type StoryMap } from './map/buildMap';
-import { DURATION_FRAMES, FPS, HEIGHT, WIDTH } from './story/timeline';
-import { canShareFile, checkExportSupport, downloadFile, renderStory, shareFile, toMp4File } from './export/exportVideo';
+import { DURATION_FRAMES, END_FRAME, FPS, HEIGHT, WIDTH } from './story/timeline';
+import { canShareFile, checkExportSupport, downloadFile, renderStory, renderStoryStill, shareFile, toMp4File, toPngFile } from './export/exportVideo';
 import { formatClock, formatDistance } from './story/format';
 import { legActivity, type Activity } from './model';
 import { StravaPanel, type Picked } from './strava/StravaPanel';
@@ -18,6 +18,9 @@ import { ThemeGallery } from './ThemeGallery';
 import { DEFAULT_MAX_HR, HR_ZONE_COLORS } from './hrZones';
 
 type Story = { kind: 'laps'; props: LapStoryProps } | { kind: 'splits'; props: SplitsStoryProps } | { kind: 'pieces'; props: PiecesStoryProps };
+
+/** What Export makes: the 30-second video, or a still of its closing card. */
+type Format = 'video' | 'image';
 
 /** Legs a route story can show: any sport with a GPS track. */
 function routeLegs(activity: Activity): number[] {
@@ -98,6 +101,7 @@ export function App() {
   const [maxHrSetting, setMaxHrSetting] = useState(savedMaxHr);
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
   const [speed, setSpeed] = useState<1 | 2 | 3>(1);
+  const [format, setFormat] = useState<Format>('video');
   const [view, setView] = useState<View>('route');
   const [poolLength, setPoolLength] = useState(25);
   /** Leg shown as a route story, or null when the activity has none. */
@@ -242,7 +246,8 @@ export function App() {
 
   const onExport = async () => {
     if (!story || !theme) return;
-    const unsupported = await checkExportSupport();
+    // A still is drawn on a canvas, so only video needs WebCodecs.
+    const unsupported = format === 'video' ? await checkExportSupport() : null;
     if (unsupported) {
       setExportState({ kind: 'error', message: unsupported });
       return;
@@ -252,20 +257,14 @@ export function App() {
     setExportState({ kind: 'rendering', progress: 0 });
     try {
       await loadThemeFonts(theme);
-      const onProgress = (p: number) => setExportState({ kind: 'rendering', progress: p });
-      const blob =
-        story.kind === 'splits'
-          ? await renderStory(SplitsStory, story.props, onProgress, ac.signal)
-          : story.kind === 'pieces'
-            ? await renderStory(PiecesStory, story.props, onProgress, ac.signal)
-            : await renderStory(LapStory, story.props, onProgress, ac.signal);
-      const file = toMp4File(blob, `${fileName || 'story'}.mp4`);
+      const file = format === 'image' ? await exportImage(story, ac.signal) : await exportVideo(story, ac.signal);
       // Sharing needs a fresh tap, so phones get a Share button instead of sharing here.
       if (canShareFile(file)) {
         setExportState({ kind: 'ready', file });
       } else {
         downloadFile(file);
-        setExportState({ kind: 'done', message: `Saved ${(file.size / 1e6).toFixed(1)} MB MP4.` });
+        const size = format === 'image' ? `${Math.round(file.size / 1e3)} KB PNG` : `${(file.size / 1e6).toFixed(1)} MB MP4`;
+        setExportState({ kind: 'done', message: `Saved ${size}.` });
       }
     } catch (e) {
       if (ac.signal.aborted) setExportState({ kind: 'idle' });
@@ -273,12 +272,33 @@ export function App() {
     }
   };
 
+  const exportVideo = async (story: Story, signal: AbortSignal) => {
+    const onProgress = (p: number) => setExportState({ kind: 'rendering', progress: p });
+    const blob =
+      story.kind === 'splits'
+        ? await renderStory(SplitsStory, story.props, onProgress, signal)
+        : story.kind === 'pieces'
+          ? await renderStory(PiecesStory, story.props, onProgress, signal)
+          : await renderStory(LapStory, story.props, onProgress, signal);
+    return toMp4File(blob, `${fileName || 'story'}.mp4`);
+  };
+
+  const exportImage = async (story: Story, signal: AbortSignal) => {
+    const blob =
+      story.kind === 'splits'
+        ? await renderStoryStill(SplitsStory, story.props, END_FRAME, signal)
+        : story.kind === 'pieces'
+          ? await renderStoryStill(PiecesStory, story.props, END_FRAME, signal)
+          : await renderStoryStill(LapStory, story.props, END_FRAME, signal);
+    return toPngFile(blob, `${fileName || 'story'}.png`);
+  };
+
   const onShare = async (file: File) => {
     const how = await shareFile(file);
     if (how === 'shared') setExportState({ kind: 'done', message: 'Shared.' });
     else if (how === 'failed') {
       downloadFile(file);
-      setExportState({ kind: 'done', message: `Sharing isn't available here, so the MP4 was saved instead.` });
+      setExportState({ kind: 'done', message: `Sharing isn't available here, so the ${file.type === 'image/png' ? 'PNG' : 'MP4'} was saved instead.` });
     }
   };
 
@@ -305,11 +325,11 @@ export function App() {
   // A rendered video goes stale as soon as the story settings change.
   useEffect(() => {
     setExportState((s) => (s.kind === 'ready' || s.kind === 'done' ? { kind: 'idle' } : s));
-  }, [story]);
+  }, [story, format]);
 
   const hasStage = loading || !!activity || !!error;
   const rendering = exportState.kind === 'rendering';
-  const asleep = !awake && !!story && playing && !optionsOpen && exportState.kind === 'idle' && !error;
+  const asleep = !awake && !!story && format === 'video' && playing && !optionsOpen && exportState.kind === 'idle' && !error;
 
   return (
     <div className="page">
@@ -326,7 +346,7 @@ export function App() {
         <section className={`preview ${hasStage ? '' : 'empty'}`} ref={stageRef}>
           <div className={`stage ${asleep ? 'asleep' : ''}`} onPointerDown={wake} onPointerMove={wake}>
             {story ? (
-              <StoryPlayer story={story} speed={speed} onRef={setPlayer} />
+              <StoryPlayer story={story} format={format} speed={speed} onRef={setPlayer} />
             ) : (
               <div className="placeholder">
                 {loading ? <span className="spinner" aria-label="Loading" /> : null}
@@ -495,14 +515,19 @@ export function App() {
                     </button>
                   </div>
                 ) : (
-                  <div className="bar">
-                    <Transport player={player} playing={playing} speed={speed} onSpeed={setSpeed} />
-                    <button type="button" className="pill primary" onClick={onExport}>
-                      Export
-                    </button>
-                  </div>
+                  <>
+                    <FormatToggle format={format} onChange={setFormat} />
+                    <div className="bar">
+                      {format === 'video' && <Transport player={player} playing={playing} speed={speed} onSpeed={setSpeed} />}
+                      <button type="button" className={`pill primary ${format === 'image' ? 'grow' : ''}`} onClick={onExport}>
+                        {format === 'image' ? 'Export image' : 'Export'}
+                      </button>
+                    </div>
+                  </>
                 )}
-                {exportState.kind === 'ready' && <p className="note">Video ready. Pick Instagram, then Story.</p>}
+                {exportState.kind === 'ready' && (
+                  <p className="note">{exportState.file.type === 'image/png' ? 'Image' : 'Video'} ready. Pick Instagram, then Story.</p>
+                )}
                 {exportState.kind === 'done' && <p className="note">{exportState.message}</p>}
                 {exportState.kind === 'error' && <p className="note error">Export failed: {exportState.message}</p>}
               </div>
@@ -533,10 +558,38 @@ const playerProps = {
   acknowledgeRemotionLicense: true,
 } as const;
 
-function StoryPlayer({ story, speed, onRef }: { story: Story; speed: number; onRef: (p: PlayerRef | null) => void }) {
+/** The playing story, or for the image format just its closing card. */
+function StoryPlayer({ story, format, speed, onRef }: { story: Story; format: Format; speed: number; onRef: (p: PlayerRef | null) => void }) {
+  if (format === 'image') {
+    if (story.kind === 'splits') return <Thumbnail component={SplitsStory} inputProps={story.props} {...stillProps} />;
+    if (story.kind === 'pieces') return <Thumbnail component={PiecesStory} inputProps={story.props} {...stillProps} />;
+    return <Thumbnail component={LapStory} inputProps={story.props} {...stillProps} />;
+  }
   if (story.kind === 'splits') return <Player ref={onRef} component={SplitsStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
   if (story.kind === 'pieces') return <Player ref={onRef} component={PiecesStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
   return <Player ref={onRef} component={LapStory} inputProps={story.props} {...playerProps} playbackRate={speed} />;
+}
+
+const stillProps = {
+  frameToDisplay: END_FRAME,
+  durationInFrames: DURATION_FRAMES,
+  fps: FPS,
+  compositionWidth: WIDTH,
+  compositionHeight: HEIGHT,
+  style: { width: '100%', height: '100%' },
+} as const;
+
+/** Video or image: what the preview shows and what Export makes. */
+function FormatToggle({ format, onChange }: { format: Format; onChange: (f: Format) => void }) {
+  return (
+    <div className="format-toggle" role="radiogroup" aria-label="Export as">
+      {(['video', 'image'] as const).map((f) => (
+        <button key={f} type="button" role="radio" aria-checked={format === f} className={format === f ? 'on' : ''} onClick={() => onChange(f)}>
+          {f === 'video' ? 'Video' : 'Image'}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** The theme name opens the full-screen gallery; the arrows flick through themes while the story plays. */
