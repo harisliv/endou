@@ -60,7 +60,9 @@ export function buildActivity(parts: Part[]): Activity {
   let distOffset = 0;
   let transitions = 0;
 
-  for (const { summary, streams } of sorted) {
+  for (const part of sorted) {
+    const { summary } = part;
+    const streams = withLapStreams(part);
     if (streams.time.length === 0) throw new Error(`"${summary.name}" has no recorded data.`);
     const offset = (startMs(summary) - t0) / 1000;
     const prev = legs[legs.length - 1];
@@ -139,6 +141,34 @@ export function buildActivity(parts: Part[]): Activity {
     isMultisport: legs.length > 1,
     hasGps: points.some((p) => p.lat !== null),
   };
+}
+
+/**
+ * Strava returns every stream empty when the athlete hides the whole map, e.g. a track session
+ * inside a privacy zone (we ask for activity:read, so hidden points never reach us). The laps
+ * still arrive, so rebuild coarse streams from them: one sample at each lap's start and end.
+ */
+function withLapStreams({ summary, streams }: Part): StravaStreams {
+  if (streams.time.length > 0 || streams.laps.length === 0) return streams;
+  const laps = [...streams.laps].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const out: StravaStreams = { time: [], latlng: null, distance: [], heartrate: null, velocity: [], watts: null, altitude: null, laps: streams.laps };
+  if (laps.some((l) => l.avgHr !== null)) out.heartrate = [];
+  if (laps.some((l) => l.avgWatts !== null)) out.watts = [];
+  let dist = 0;
+  let last = 0;
+  for (const lap of laps) {
+    const start = Math.max(last, (Date.parse(lap.start) - startMs(summary)) / 1000);
+    last = start + lap.elapsed;
+    for (const [t, d] of [[start, dist], [last, dist + lap.distance]]) {
+      out.time.push(t);
+      out.distance!.push(d);
+      out.velocity!.push(lap.avgSpeed);
+      out.heartrate?.push(Math.round(lap.avgHr ?? 0));
+      out.watts?.push(lap.avgWatts);
+    }
+    dist += lap.distance;
+  }
+  return out;
 }
 
 /** Strava has no pool flag, but a swim without GPS is a pool swim. */
