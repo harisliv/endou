@@ -355,6 +355,7 @@ function Row({
         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, ...display(t, 'bold', 44), color: hr ? hrColor(hr) : undefined }}>
           <Heart hr={hr} frame={frame} size={32} />
           {hr === null ? '—' : Math.round(hr)}
+          <span style={{ ...display(t, 'medium', 28), color: dim(t, 0.6) }}>bpm</span>
         </span>
       )}
     </div>
@@ -399,8 +400,8 @@ function Totals({
   const paceLabels: PaceLabelMode = splits.length <= FLAT_MAX ? 'flat' : 'sideways';
   // Sideways numbers shrink with the bars, so a marathon's 42 still sit side by side.
   const sidewaysSize = Math.min(28, Math.max(14, (barW + gap) * 1.05));
-  // Room above the tallest bar for its pace number.
-  const head = paceLabels === 'flat' ? (splits.length <= UNIT_ABOVE_MAX ? 64 : 52) : 104;
+  // Room above the tallest bar for its pace number and unit.
+  const head = paceLabels === 'flat' ? (splits.length <= UNIT_INLINE_MAX ? 64 : 76) : 128;
 
   return (
     <AbsoluteFill style={{ backgroundColor: alpha(t.bg, bg), padding: `250px ${SIDE}px 0` }}>
@@ -439,7 +440,7 @@ function Totals({
                 <PaceLabel
                   mode={paceLabels}
                   pace={pace}
-                  showUnit={splits.length <= UNIT_ABOVE_MAX}
+                  unitInline={splits.length <= UNIT_INLINE_MAX}
                   sidewaysSize={sidewaysSize}
                   x={bx}
                   width={barW}
@@ -471,13 +472,13 @@ function Totals({
 /** Flat numbers while they fit, then turned sideways. */
 type PaceLabelMode = 'flat' | 'sideways';
 const FLAT_MAX = 12;
-/** Up to this many splits the unit sits above each number. */
-const UNIT_ABOVE_MAX = 6;
+/** Up to this many splits the unit follows each flat number; past it the bars are too narrow and it sits above. */
+const UNIT_INLINE_MAX = 6;
 
 function PaceLabel({
   mode,
   pace,
-  showUnit,
+  unitInline,
   sidewaysSize,
   x,
   width,
@@ -486,7 +487,7 @@ function PaceLabel({
 }: {
   mode: PaceLabelMode;
   pace: { value: string; unit: string };
-  showUnit: boolean;
+  unitInline: boolean;
   sidewaysSize: number;
   x: number;
   width: number;
@@ -505,18 +506,30 @@ function PaceLabel({
         opacity={opacity}
       >
         {pace.value}
+        <tspan dx={sidewaysSize * 0.15} {...svgDisplay(t, 'medium', sidewaysSize * 0.6)} fill={dim(t, 0.55)}>
+          {pace.unit}
+        </tspan>
       </text>
     );
   }
-  const size = showUnit ? 44 : 32;
-  return (
-    <text x={cx} y={top - 14} textAnchor="middle" {...svgDisplay(t, 'bold', size)} fill={t.ink} opacity={opacity}>
-      {pace.value}
-      {showUnit && (
-        <tspan dx={6} {...svgDisplay(t, 'medium', 24)} fill={dim(t, 0.55)}>
+  if (!unitInline) {
+    return (
+      <g opacity={opacity}>
+        <text x={cx} y={top - 46} textAnchor="middle" {...svgDisplay(t, 'medium', 18)} fill={dim(t, 0.55)}>
           {pace.unit}
-        </tspan>
-      )}
+        </text>
+        <text x={cx} y={top - 14} textAnchor="middle" {...svgDisplay(t, 'bold', 32)} fill={t.ink}>
+          {pace.value}
+        </text>
+      </g>
+    );
+  }
+  return (
+    <text x={cx} y={top - 14} textAnchor="middle" {...svgDisplay(t, 'bold', 44)} fill={t.ink} opacity={opacity}>
+      {pace.value}
+      <tspan dx={6} {...svgDisplay(t, 'medium', 24)} fill={dim(t, 0.55)}>
+        {pace.unit}
+      </tspan>
     </text>
   );
 }

@@ -190,9 +190,11 @@ export function IndoorScene({
               ...display(th, 'bold', w > 90 ? 34 : 26),
               color: th.ink,
               opacity: show,
+              whiteSpace: 'nowrap',
             }}
           >
             {Math.round(v)}
+            <span style={{ ...display(th, 'medium', w > 90 ? 18 : 14), color: dim(th, 0.6), marginLeft: 4 }}>{unit}</span>
           </div>
         );
       })}

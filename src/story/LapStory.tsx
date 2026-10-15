@@ -324,7 +324,10 @@ function LapPanel({
         {showHr && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <Heart hr={hr} frame={frame} size={40} />
-            <span style={{ ...display(t, 'bold', 64, 72), color: hr ? hrColor(hr) : undefined }}>{hr ?? '—'}</span>
+            <span style={{ ...display(t, 'bold', 64, 72), color: hr ? hrColor(hr) : undefined }}>
+              {hr ?? '—'}
+              <span style={{ ...display(t, 'medium', 32), color: dim(t, 0.6), marginLeft: 8 }}>bpm</span>
+            </span>
           </div>
         )}
       </div>

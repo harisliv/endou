@@ -146,7 +146,7 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
   );
 }
 
-/** A thin line from the piece out to its column, ending in the km badge and the split's pace. */
+/** A thin line from the piece out to its column, ending in the km badge and the split's pace with its unit. */
 function CalloutMark({
   piece,
   split,
@@ -197,6 +197,9 @@ function CalloutMark({
           fill={t.ink}
         >
           {pace.value}
+          <tspan dx={size * 0.12} {...svgDisplay(t, 'medium', size * 0.5)} fill={dim(t, 0.6)}>
+            {pace.unit}
+          </tspan>
         </text>
       </g>
     </g>
