@@ -9,6 +9,12 @@
   --bike: #fbbf24;
   --run: #a78bfa;
   --hr: #f43f5e;
+  --soft: rgba(226, 232, 241, 0.68);
+  /* Frosted glass over the story, shared by the browse layer and the stage controls. */
+  --glass: rgba(14, 18, 27, 0.6);
+  --glass-strong: rgba(12, 15, 23, 0.82);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --blur: blur(24px) saturate(160%);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -50,7 +56,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .video { position: relative; width: min(100cqw, 100cqh * 9 / 16); aspect-ratio: 1080 / 1920; transition: opacity 0.3s; }
 /* Behind the activity list the story keeps playing, dimmed and out of reach. */
 .stage.browse { pointer-events: none; }
-.stage.browse .video { opacity: 0.6; }
+.stage.browse .video { opacity: 0.85; }
 .placeholder {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
   padding: 24px; text-align: center; color: var(--muted);
@@ -162,83 +168,124 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .summary { display: flex; flex-direction: column; font-weight: 700; letter-spacing: 0.02em; }
 .summary small { font-weight: 400; color: var(--muted); font-size: 12px; letter-spacing: 0; }
 
-/* Browse layer: top bar, the activity list and the story playing behind, all over the dimmed stage. */
-.browse { position: absolute; inset: 0; display: flex; flex-direction: column; background: rgba(8, 11, 18, 0.4); }
-.browse[hidden] { display: none; }
+/* Browse layer: top bar, the activity list and the story playing behind. Everything on it is frosted glass over the story. */
+.browse-layer { position: absolute; inset: 0; display: flex; flex-direction: column; background: linear-gradient(180deg, rgba(5, 7, 11, 0.45), rgba(5, 7, 11, 0.6)); }
+.browse-layer[hidden] { display: none; }
 .topbar {
-  flex: none; height: 60px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between;
-  background: rgba(11, 15, 23, 0.45); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: 76px; padding: 0 16px 16px; display: flex; align-items: center; gap: 10px;
+  justify-content: space-between; pointer-events: none; background: linear-gradient(180deg, rgba(5, 7, 11, 0.8) 40%, rgba(5, 7, 11, 0));
 }
+.topbar > * { pointer-events: auto; }
 .wordmark { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
 .avatar {
   flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: #2a3446; border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; font-size: 14px; font-weight: 700;
+  background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.2); color: #fff; font-size: 14px; font-weight: 700;
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
 }
 .avatar svg { width: 20px; height: 20px; }
 .avatar.on { border: 2px solid var(--swim); }
-.avatar.big { width: 52px; height: 52px; font-size: 18px; border: 0; }
+.avatar.big { width: 52px; height: 52px; font-size: 18px; border: 0; background: #2a3446; }
 .sample-chip {
-  margin: 0 10px 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
-  text-transform: uppercase; background: rgba(12, 15, 22, 0.7); border: 1px solid rgba(255, 255, 255, 0.16);
+  margin: 0 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
 }
-.browse-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 12px 12px 16px; display: flex; flex-direction: column; }
+.browse-body {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: 64px 12px 16px; display: flex; flex-direction: column;
+}
+.browse-body::-webkit-scrollbar { display: none; }
 .now-showing {
-  flex: none; margin: 0 12px 16px; height: 64px; padding: 0 10px 0 16px; display: flex; align-items: center; gap: 12px; text-align: left;
-  border-radius: 18px; background: rgba(19, 26, 38, 0.85); border: 1px solid rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  flex: none; margin: 0 12px calc(12px + env(safe-area-inset-bottom)); height: 64px; padding: 0 10px 0 16px; display: flex; align-items: center; gap: 12px;
+  text-align: left; border-radius: 20px; background: var(--glass-strong); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 .now-showing > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .now-showing b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.now-showing small { font-size: 12px; color: var(--muted); }
+.now-showing small { font-size: 12px; color: var(--soft); }
 
-/* Strava picker. */
-.strava { display: flex; flex-direction: column; gap: 10px; }
+/* Strava picker: a native inset-grouped list, one glass section per day. */
+.strava { display: flex; flex-direction: column; gap: 6px; }
 .strava h1 { margin: 0; font-size: 20px; line-height: 1.2; }
 .strava.connect {
-  margin-top: auto; gap: 14px; padding: 22px 20px 18px; border-radius: 22px;
-  background: rgba(12, 16, 24, 0.86); border: 1px solid rgba(255, 255, 255, 0.1); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  margin-top: auto; gap: 14px; padding: 22px 20px 18px; border-radius: 24px;
+  background: var(--glass-strong); border: 1px solid var(--glass-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
 }
 .strava.connect h1 { font-size: 25px; line-height: 1.15; letter-spacing: -0.01em; }
 .strava-connect { align-self: flex-start; line-height: 0; }
 .strava-connect img { display: block; height: 48px; width: auto; }
-.consent { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.consent { margin: 0; font-size: 12px; line-height: 1.5; color: var(--soft); }
 .consent a { color: var(--text); }
-.strava-mode { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 0 4px; font-size: 13px; }
-.strava-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.switch { position: relative; flex: none; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }
-.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.switch span { width: 40px; height: 24px; border-radius: 999px; background: #2a3446; position: relative; transition: background 0.15s; }
-.switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
-.switch input:checked + span { background: var(--swim); }
-.switch input:checked + span::after { transform: translateX(16px); }
-.switch input:focus-visible + span { outline: 2px solid var(--swim); outline-offset: 2px; }
-.strava-list {
-  list-style: none; margin: 0; padding: 4px 10px; display: flex; flex-direction: column; border-radius: 18px;
-  background: rgba(19, 26, 38, 0.5); border: 1px solid rgba(255, 255, 255, 0.07); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.strava .list-head h1 { font-size: 34px; line-height: 1.15; font-weight: 800; letter-spacing: -0.025em; text-shadow: 0 1px 16px rgba(0, 0, 0, 0.45); }
+.text-button {
+  flex: none; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #fff;
+  background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
 }
-.strava-list:empty { display: none; }
-.strava-list li { display: flex; align-items: center; gap: 4px; padding: 0 6px; margin: 0 -6px; border-top: 1px solid rgba(255, 255, 255, 0.07); border-radius: 12px; }
-.strava-list li:first-child { border-top-color: transparent; }
-.strava-list li.selected { background: rgba(56, 189, 248, 0.16); border-top-color: transparent; }
-.strava-list li.selected + li { border-top-color: transparent; }
-.strava-list label, .strava-row { flex: 1; display: flex; justify-content: flex-start; align-items: flex-start; gap: 10px; cursor: pointer; min-width: 0; padding: 11px 0; }
-.strava-row { background: none; border: 0; border-radius: 0; text-align: left; color: inherit; font: inherit; }
-.strava-list li.blocked { opacity: 0.5; }
-.strava-list li.blocked label { cursor: not-allowed; }
-.strava-list input { margin-top: 4px; accent-color: var(--swim); }
-.strava-icon { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
-.strava-icon span { width: 28px; height: 28px; border-radius: 7px; background: #fc5200; color: #fff; display: flex; align-items: center; justify-content: center; }
-.strava-icon svg { width: 16px; height: 16px; }
-.strava-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.strava-name small { color: #a3aec0; font-size: 12px; }
-.chip { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; margin-top: 2px; white-space: nowrap; color: #04121c; background: var(--run); }
-.chip.swim { background: var(--swim); }
-.chip.bike { background: var(--bike); }
-.strava-actions { position: sticky; bottom: 0; display: flex; gap: 8px; padding-top: 4px; }
-.strava-actions .primary { flex: 1; height: 50px; border-radius: 14px; }
-.strava-actions .primary:disabled { opacity: 1; background: #2a3446; color: var(--muted); }
-.strava-actions button:not(.primary) { height: 50px; border-radius: 14px; padding: 0 16px; background: rgba(19, 26, 38, 0.9); }
-.powered { margin: 0; padding: 0 6px; font-size: 11px; color: var(--muted); text-align: right; }
+.text-button[aria-pressed='true'] { background: rgba(255, 255, 255, 0.92); color: #0b0f17; }
+.list-hint { margin: 0 4px; font-size: 13px; line-height: 1.4; color: var(--soft); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.group { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.group h2 { margin: 0; padding: 0 6px; font-size: 13px; font-weight: 600; color: var(--soft); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.rows {
+  list-style: none; margin: 0; padding: 0; border-radius: 18px; overflow: hidden;
+  background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+.rows li { position: relative; display: flex; align-items: center; transition: background 0.12s; }
+/* Separators start under the text, as in native lists. */
+.rows li + li::before { content: ''; position: absolute; top: 0; left: 62px; right: 0; height: 1px; background: rgba(255, 255, 255, 0.08); }
+.selecting .rows li + li::before { left: 98px; }
+.rows li:active { background: rgba(255, 255, 255, 0.08); }
+@media (hover: hover) { .rows li:hover { background: rgba(255, 255, 255, 0.05); } }
+.row {
+  flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 10px 0 10px 14px;
+  margin: 0; background: none; border: 0; border-radius: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.row:focus-visible { outline: 2px solid var(--swim); outline-offset: -2px; border-radius: 12px; }
+.row input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.rows li.blocked .row { opacity: 0.45; cursor: not-allowed; }
+.sport {
+  --k: var(--muted); flex: none; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  color: var(--k); background: color-mix(in srgb, var(--k) 22%, transparent);
+}
+.sport.run { --k: var(--run); }
+.sport.bike { --k: var(--bike); }
+.sport.swim { --k: var(--swim); }
+.sport svg { width: 20px; height: 20px; }
+.row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.row-text b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-text small { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.playing .row-text b { color: var(--swim); }
+.tick {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.35); color: transparent; transition: background 0.15s, border-color 0.15s;
+}
+.tick svg { width: 14px; height: 14px; }
+.ticked .tick { background: var(--swim); border-color: var(--swim); color: #04121c; }
+.row input:focus-visible ~ .tick { outline: 2px solid var(--swim); outline-offset: 2px; }
+.playing-bars { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+.playing-bars i { width: 3px; height: 100%; border-radius: 1px; background: var(--swim); transform-origin: bottom; animation: eq 0.9s ease-in-out infinite alternate; }
+.playing-bars i:nth-child(2) { animation-delay: -0.3s; }
+.playing-bars i:nth-child(3) { animation-delay: -0.6s; }
+@keyframes eq { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .playing-bars i { animation: none; transform: scaleY(0.7); } }
+.strava-icon { flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; }
+.strava-icon span { width: 24px; height: 24px; border-radius: 6px; background: #fc5200; color: #fff; display: flex; align-items: center; justify-content: center; }
+.strava-icon svg { width: 14px; height: 14px; }
+.load-more {
+  height: 48px; margin-top: 14px; border-radius: 16px; font-weight: 600; color: var(--swim);
+  background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+.list-status { padding: 8px 6px 0; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.strava .status.list-status { color: var(--soft); }
+.powered { margin: 14px 0 0; font-size: 11px; color: var(--soft); text-align: center; }
+.join-bar {
+  position: sticky; bottom: 0; display: flex; gap: 8px; margin-top: 12px; padding: 8px; border-radius: 22px;
+  background: var(--glass-strong); border: 1px solid var(--glass-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.join-bar .primary { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border-radius: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.join-bar .primary:disabled { opacity: 1; background: rgba(255, 255, 255, 0.1); color: var(--soft); }
+.join-bar button:not(.primary) { height: 48px; padding: 0 16px; border-radius: 15px; background: rgba(255, 255, 255, 0.1); border: 0; }
 
 /* Account panel: opens from the avatar, over the dimmed list; the top bar stays live so the avatar closes it. */
 .account-scrim { position: absolute; inset: 60px 0 0; width: 100%; height: auto; padding: 0; border: 0; border-radius: 0; background: rgba(4, 6, 10, 0.6); cursor: default; }

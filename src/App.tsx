@@ -609,7 +609,7 @@ export function App() {
           )}
         </section>
 
-        <div className="browse" hidden={mode !== 'browse'}>
+        <div className="browse-layer" hidden={mode !== 'browse'}>
           <header className="topbar">
             <span className="wordmark">endou</span>
             {sample && <span className="sample-chip">Sample story</span>}

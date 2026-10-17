@@ -157,65 +157,75 @@ export function StravaPanel({
   }
 
   return (
-    <div className="strava">
-      <div className="strava-mode">
-        <div className="strava-title">
-          <h1>Your activities</h1>
-          <span className="status">{multisport ? 'Tick back-to-back activities, at most 30 min and 2 km apart.' : 'Tap one to make its story.'}</span>
-        </div>
-        <label className="switch">
-          <input type="checkbox" role="switch" checked={multisport} onChange={toggleMultisport} />
-          <span aria-hidden="true" />
-          Multisport
-        </label>
-      </div>
+    <div className={`strava ${multisport ? 'selecting' : ''}`}>
+      <header className="list-head">
+        <h1>Activities</h1>
+        <button type="button" className="text-button" aria-pressed={multisport} onClick={toggleMultisport}>
+          {multisport ? 'Cancel' : 'Multisport'}
+        </button>
+      </header>
+      {multisport && <p className="list-hint">Pick back-to-back activities, at most 30 min and 2 km apart, to join them into one race story.</p>}
 
-      <ul className="strava-list">
-        {activities.map((a) => {
-          const reason = multisport ? blocked.get(a.id) : undefined;
-          const kind = legKindOf(a.sportType);
-          const d = formatDistance(a.distance);
-          const ticked = selected.includes(a.id);
-          const info = (
-            <>
-              <span className={`chip ${kind}`}>{sportLabel(a.sportType)}</span>
-              <span className="strava-name">
-                {a.name}
-                <small>
-                  {new Date(a.start).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} ·{' '}
-                  {formatClock(a.elapsed)} · {d.value} {d.unit}
-                  {reason && ` · ${reason}`}
-                </small>
-              </span>
-            </>
-          );
-          return (
-            <li key={a.id} className={`${(multisport ? ticked : current === String(a.id)) ? 'selected' : ''} ${reason ? 'blocked' : ''}`}>
-              {multisport ? (
-                <label>
-                  <input type="checkbox" checked={ticked} disabled={!!reason} onChange={() => toggle(a.id)} />
-                  {info}
-                </label>
-              ) : (
-                <button type="button" className="strava-row" aria-current={current === String(a.id) || undefined} onClick={() => open([a])}>
-                  {info}
-                </button>
-              )}
-              <StravaLink id={a.id} />
-            </li>
-          );
-        })}
-      </ul>
+      {byDay(activities).map(({ label, items }) => (
+        <section key={label} className="group">
+          <h2>{label}</h2>
+          <ul className="rows">
+            {items.map((a) => {
+              const reason = multisport ? blocked.get(a.id) : undefined;
+              const d = formatDistance(a.distance);
+              const ticked = selected.includes(a.id);
+              const playing = !multisport && current === String(a.id);
+              const info = (
+                <>
+                  <SportIcon kind={legKindOf(a.sportType)} label={sportLabel(a.sportType)} />
+                  <span className="row-text">
+                    <b>{a.name}</b>
+                    <small>
+                      {new Date(a.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {d.value} {d.unit} · {formatClock(a.elapsed)}
+                      {reason && ` · ${reason}`}
+                    </small>
+                  </span>
+                  {playing && <Playing />}
+                </>
+              );
+              return (
+                <li key={a.id} className={`${ticked && multisport ? 'ticked' : ''} ${playing ? 'playing' : ''} ${reason ? 'blocked' : ''}`}>
+                  {multisport ? (
+                    <label className="row">
+                      <input type="checkbox" checked={ticked} disabled={!!reason} onChange={() => toggle(a.id)} />
+                      <span className="tick" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M6 12.5l4 4 8-9" />
+                        </svg>
+                      </span>
+                      {info}
+                    </label>
+                  ) : (
+                    <button type="button" className="row" aria-current={playing || undefined} onClick={() => open([a])}>
+                      {info}
+                    </button>
+                  )}
+                  <StravaLink id={a.id} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
       {hasMore && (
-        <button type="button" disabled={!!busy} onClick={() => loadPage(page + 1)}>
+        <button type="button" className="load-more" disabled={!!busy} onClick={() => loadPage(page + 1)}>
           Load more
         </button>
       )}
 
+      {busy && <p className="status list-status">{busy}</p>}
+      {error && <p className="error list-status">{error}</p>}
+      <p className="powered">Powered by Strava</p>
+
       {multisport && (
-        <div className="strava-actions">
+        <div className="join-bar">
           <button type="button" className="primary" disabled={chosen.length < 2} onClick={() => open(chosen)}>
-            {chosen.length > 1 ? `Make story: ${chosen.map((a) => sportLabel(a.sportType)).join(' → ')}` : 'Tick at least two'}
+            {chosen.length > 1 ? `Make story: ${chosen.map((a) => sportLabel(a.sportType)).join(' → ')}` : 'Pick at least two'}
           </button>
           {selected.length > 0 && (
             <button type="button" onClick={() => setSelected([])}>
@@ -224,10 +234,61 @@ export function StravaPanel({
           )}
         </div>
       )}
-      {busy && <p className="status">{busy}</p>}
-      {error && <p className="error">{error}</p>}
-      <p className="powered">Powered by Strava</p>
     </div>
+  );
+}
+
+/** Strava lists newest first; consecutive activities from one day share a section. */
+function byDay(activities: StravaActivity[]) {
+  const now = new Date();
+  const out: { label: string; items: StravaActivity[] }[] = [];
+  for (const a of activities) {
+    const label = dayLabel(new Date(a.start), now);
+    const last = out[out.length - 1];
+    if (last?.label === label) last.items.push(a);
+    else out.push({ label, items: [a] });
+  }
+  return out;
+}
+
+function dayLabel(d: Date, now: Date): string {
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((midnight(now) - midnight(d)) / 86_400_000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
+}
+
+const SPORT_GLYPHS: Record<string, string> = {
+  run: 'M13.5 8L11 13.5l-3.5 1.5-2 4M11 13.5l3 2.5-.5 5M7 10.5l3-2.5h3.5l2.5 3 3 .5',
+  bike: 'M5.5 17.5a3.5 3.5 0 1 0 0-.01M18.5 17.5a3.5 3.5 0 1 0 0-.01M5.5 17.5L9 10h6.5l3 7.5M9 10l3.5 7.5L15.5 10M7.5 7h3',
+  swim: 'M2 18c2.5 0 2.5-1.5 5-1.5s2.5 1.5 5 1.5 2.5-1.5 5-1.5 2.5 1.5 5 1.5M4 13l5.5-3.5 3 2.5 3-1.5',
+  other: 'M3 12h4l3-7 4 14 3-7h4',
+};
+const SPORT_HEADS: Record<string, [number, number]> = { run: [15.5, 4.5], swim: [18, 9] };
+
+/** The sport as a tinted glyph, the way native fitness apps mark a workout. */
+function SportIcon({ kind, label }: { kind: string; label: string }) {
+  const glyph = SPORT_GLYPHS[kind] ?? SPORT_GLYPHS.other;
+  const head = SPORT_HEADS[kind];
+  return (
+    <span className={`sport ${kind}`} role="img" aria-label={label} title={label}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <path d={glyph} />
+        {head && <circle cx={head[0]} cy={head[1]} r={2} fill="currentColor" stroke="none" />}
+      </svg>
+    </span>
+  );
+}
+
+/** Marks the activity whose story plays behind the list. */
+function Playing() {
+  return (
+    <span className="playing-bars" role="img" aria-label="Playing">
+      <i />
+      <i />
+      <i />
+    </span>
   );
 }
 
