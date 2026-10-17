@@ -1,5 +1,6 @@
-// Development only: made-up Strava activities served in place of the API with ?demo,
-// so the picker and every story can be tried without a Strava account.
+// Made-up Strava activities. In development ?demo serves them in place of the API, so the picker
+// and every story can be tried without a Strava account; everywhere, App plays one of them as the
+// sample story behind the start screen until the athlete picks an activity.
 
 import type { StravaActivity, StravaLap, StravaMe, StravaStreams } from './types';
 

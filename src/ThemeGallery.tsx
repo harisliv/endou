@@ -1,4 +1,4 @@
-// Full-screen theme gallery: every theme of a family as a small card showing its fonts and colours.
+// Theme gallery, filling the phone screen: every theme of a family as a small card showing its fonts and colours.
 // App UI, not a story component, so the render-safe styling rule doesn't apply here.
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -75,7 +75,8 @@ export function ThemeGallery({
         ))}
       </div>
     </div>,
-    document.body,
+    // Inside the phone screen, so on desktop it stays in the frame.
+    document.getElementById('screen') ?? document.body,
   );
 }
 

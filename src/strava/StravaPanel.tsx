@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Activity } from '../model';
 import { formatClock, formatDistance } from '../story/format';
-import { disconnect, fetchActivities, fetchMe, fetchStreams } from './api';
+import { fetchActivities, fetchMe, fetchStreams } from './api';
 import { buildActivity, byStart, chainProblem, legKindOf, sportLabel } from './group';
 import type { StravaActivity, StravaMe } from './types';
 
@@ -11,14 +11,36 @@ const CALLBACK_MESSAGES: Record<string, string> = {
   error: 'Could not connect to Strava. Try again.',
 };
 
-export type Picked = { activity: Activity; name: string };
+/** A story's activity, with what the stage shows about it and the Strava ids it came from. */
+export type Picked = { activity: Activity; name: string; title: string; ids: number[] };
+
+/** The signed-in athlete, fetched once for the whole app (the list and the account panel). */
+export function useStravaMe() {
+  const [me, setMe] = useState<StravaMe | null>(null);
+  useEffect(() => {
+    fetchMe()
+      .then(setMe)
+      .catch(() => setMe({ configured: false }));
+  }, []);
+  return [me, setMe] as const;
+}
 
 /**
  * Recent Strava activities. A tap opens one as a story straight away; with Multisport on,
  * back-to-back activities are ticked and joined into one race instead.
  */
-export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Picked>) => void }) {
-  const [me, setMe] = useState<StravaMe | null>(null);
+export function StravaPanel({
+  me,
+  onMe,
+  notice,
+  onPick,
+}: {
+  me: StravaMe | null;
+  onMe: (me: StravaMe) => void;
+  /** Shown on the connect screen, e.g. the confirmation after Disconnect. */
+  notice: string | null;
+  onPick: (key: string, load: Promise<Picked>) => void;
+}) {
   const [activities, setActivities] = useState<StravaActivity[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -28,7 +50,6 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
   const [current, setCurrent] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -38,9 +59,6 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
       params.delete('strava');
       history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
     }
-    fetchMe()
-      .then(setMe)
-      .catch(() => setMe({ configured: false }));
   }, []);
 
   const loadPage = async (next: number) => {
@@ -53,7 +71,7 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
       setPage(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      if (e instanceof Error && /connect again/i.test(e.message)) setMe({ configured: true, connected: false });
+      if (e instanceof Error && /connect again/i.test(e.message)) onMe({ configured: true, connected: false });
     } finally {
       setBusy(null);
     }
@@ -62,6 +80,12 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
   const connected = me?.configured && me.connected;
   useEffect(() => {
     if (connected) loadPage(1);
+    else {
+      // Signed out (Disconnect in the account panel): drop everything from the old session.
+      setActivities([]);
+      setSelected([]);
+      setCurrent(null);
+    }
   }, [connected]);
 
   const chosen = useMemo(() => activities.filter((a) => selected.includes(a.id)).sort(byStart), [activities, selected]);
@@ -87,10 +111,11 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
     const load = (async () => {
       const streams = await Promise.all(list.map((a) => fetchStreams(a.id)));
       const activity = buildActivity(list.map((summary, i) => ({ summary, streams: streams[i] })));
-      return { activity, name: `strava-${list[0].start.slice(0, 10)}` };
+      const title = list.length > 1 ? list.map((a) => sportLabel(a.sportType)).join(' → ') : list[0].name;
+      return { activity, name: `strava-${list[0].start.slice(0, 10)}`, title, ids: list.map((a) => a.id) };
     })();
     load.catch((e) => {
-      if (e instanceof Error && /connect again/i.test(e.message)) setMe({ configured: true, connected: false });
+      if (e instanceof Error && /connect again/i.test(e.message)) onMe({ configured: true, connected: false });
     });
     onPick(key, load);
   };
@@ -98,16 +123,6 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
   const toggleMultisport = () => {
     setMultisport((m) => !m);
     setSelected([]);
-  };
-
-  const onDisconnect = async () => {
-    await disconnect();
-    setMe({ configured: true, connected: false });
-    setActivities([]);
-    setSelected([]);
-    setCurrent(null);
-    // Strava API Policy 2.5: confirm the deletion to the athlete in writing.
-    setNotice('Disconnected. Your Strava access is revoked and endou keeps no Strava data about you.');
   };
 
   if (!me) return null;
@@ -119,18 +134,19 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
 
   if (!me.connected) {
     return (
-      <div className="strava">
+      <div className="strava connect">
+        <h1>Your runs, rides and swims as a 30-second story.</h1>
+        <span className="status">Connect Strava, tap an activity, share it to Instagram. Join a swim, ride and run into one race story.</span>
         {/* Official button artwork from Strava's brand guidelines; it must link to their OAuth page. */}
         <a className="strava-connect" href="/api/strava/login">
           <img src="/brand/btn_strava_connect_with_orange.svg" alt="Connect with Strava" width={237} height={48} />
         </a>
-        <span className="status">Pick recent activities and join a swim, ride and run into one story.</span>
         {/* Strava API Policy 2.1: what we collect, how, and how to withdraw or delete, before connecting. */}
         <p className="consent">
           Connecting lets endou read your activity list and, for the activities you pick, the time, distance, GPS track, speed, heart rate,
           power and laps, plus your name and the recording device. It is fetched from Strava only when you make a story, used only to build your
           video on your device, and never stored by us. Privacy zones and "Only You" activities are never fetched. You can withdraw any time with
-          Disconnect here or under <a href="https://www.strava.com/settings/apps" target="_blank" rel="noreferrer">My Apps on Strava</a>; to ask
+          Disconnect in the account menu (top right) or under <a href="https://www.strava.com/settings/apps" target="_blank" rel="noreferrer">My Apps on Strava</a>; to ask
           for deletion or a copy of your data, email <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.com</a> and we confirm in
           writing. See the <a href="/privacy.html">privacy policy</a>.
         </p>
@@ -142,25 +158,11 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
 
   return (
     <div className="strava">
-      <div className="strava-head">
-        <span>
-          Strava · <b>{me.name}</b>
-        </span>
-        <button type="button" onClick={onDisconnect}>
-          Disconnect
-        </button>
-      </div>
-      {/* Strava API Policy 2.4: a clear way back to the athlete's Strava account. */}
-      <p className="strava-links">
-        <a href="https://www.strava.com/dashboard" target="_blank" rel="noreferrer">
-          Open Strava
-        </a>
-        <a href="https://www.strava.com/settings/apps" target="_blank" rel="noreferrer">
-          Manage access on Strava
-        </a>
-      </p>
       <div className="strava-mode">
-        <span className="status">{multisport ? 'Tick back-to-back activities, at most 30 min and 2 km apart.' : 'Tap an activity to make its story.'}</span>
+        <div className="strava-title">
+          <h1>Your activities</h1>
+          <span className="status">{multisport ? 'Tick back-to-back activities, at most 30 min and 2 km apart.' : 'Tap one to make its story.'}</span>
+        </div>
         <label className="switch">
           <input type="checkbox" role="switch" checked={multisport} onChange={toggleMultisport} />
           <span aria-hidden="true" />
@@ -199,9 +201,7 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
                   {info}
                 </button>
               )}
-              <a href={`https://www.strava.com/activities/${a.id}`} target="_blank" rel="noreferrer">
-                View on Strava
-              </a>
+              <StravaLink id={a.id} />
             </li>
           );
         })}
@@ -228,5 +228,21 @@ export function StravaPanel({ onPick }: { onPick: (key: string, load: Promise<Pi
       {error && <p className="error">{error}</p>}
       <p className="powered">Powered by Strava</p>
     </div>
+  );
+}
+
+/**
+ * Link back to an activity on Strava (API Policy 2.4), as an icon in the list.
+ * The orange square stands in for Strava's official logo mark: swap the SVG here for their asset.
+ */
+export function StravaLink({ id }: { id: number }) {
+  return (
+    <a className="strava-icon" href={`https://www.strava.com/activities/${id}`} target="_blank" rel="noreferrer" aria-label="View on Strava" title="View on Strava">
+      <span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8 16L16 8M9 8h7v7" />
+        </svg>
+      </span>
+    </a>
   );
 }

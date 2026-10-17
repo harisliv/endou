@@ -5,7 +5,9 @@ import { endFrame, FPS, HEIGHT, pacing, STORY_LENGTHS, WIDTH, type StoryLength }
 import { canShareFile, checkExportSupport, downloadFile, renderStory, renderStoryStill, shareFile, toMp4File, toPngFile } from './export/exportVideo';
 import { formatClock, formatDistance } from './story/format';
 import { legActivity, type Activity } from './model';
-import { StravaPanel, type Picked } from './strava/StravaPanel';
+import { buildActivity } from './strava/group';
+import { StravaPanel, useStravaMe, type Picked } from './strava/StravaPanel';
+import { AccountPanel, initials } from './AccountPanel';
 import { LapStory, type LapStoryProps } from './story/LapStory';
 import type { LapScene } from './story/lapTimeline';
 import { SplitsStory, SPLITS_LABEL_BOX, SPLITS_ROUTE_BOX, type SplitsStoryProps } from './story/SplitsStory';
@@ -104,7 +106,18 @@ type ExportState =
   | { kind: 'done'; message: string }
   | { kind: 'error'; message: string };
 
-const phone = () => window.matchMedia('(max-width: 760px)').matches;
+/** Browse: the activity list over the dimmed story. Story: the story itself, with its controls. */
+type Mode = 'browse' | 'story';
+
+/** Until the athlete picks an activity, a made-up run plays behind the list (no Strava calls). */
+const SAMPLE_KEY = 'sample';
+async function loadSample(): Promise<Picked> {
+  const demo = await import('./strava/demo');
+  const { activities } = await demo.demoActivities();
+  const summary = activities.find((a) => a.name === 'Morning Run') ?? activities[0];
+  const streams = await demo.demoStreams(summary.id);
+  return { activity: buildActivity([{ summary, streams }]), name: 'endou-sample', title: 'Sample story', ids: [] };
+}
 
 export function App() {
   const [activity, setActivity] = useState<Activity | null>(null);
@@ -135,15 +148,25 @@ export function App() {
   const sleepRef = useRef<number | undefined>(undefined);
   const abortRef = useRef<AbortController | null>(null);
   const pickRef = useRef<string | null>(null);
-  const listRef = useRef<HTMLElement>(null);
-  const stageRef = useRef<HTMLElement>(null);
+  const [mode, setMode] = useState<Mode>('browse');
+  const [accountOpen, setAccountOpen] = useState(false);
+  const closeAccount = useCallback(() => setAccountOpen(false), []);
+  const [me, setMe] = useStravaMe();
+  const connected = !!(me?.configured && me.connected);
+  /** Shown on the connect screen after Disconnect. */
+  const [notice, setNotice] = useState<string | null>(null);
+  /** The story's title and Strava ids; ids are empty for the sample. */
+  const [picked, setPicked] = useState<{ key: string; title: string; ids: number[] } | null>(null);
+  const sample = picked?.key === SAMPLE_KEY;
 
-  const showActivity = useCallback((a: Activity, name: string) => {
+  const showActivity = useCallback((key: string, p: Picked) => {
+    const a = p.activity;
     setError(null);
     setMap(null);
     setExportState({ kind: 'idle' });
     setActivity(a);
-    setFileName(name);
+    setFileName(p.name);
+    setPicked({ key, title: p.title, ids: p.ids });
     const legs = routeLegs(a);
     // A race opens on its first leg out of the water: open-water GPS is the least flattering track.
     setRouteLeg(legs.find((i) => a.legs[i].kind !== 'swim') ?? legs[0] ?? null);
@@ -157,11 +180,11 @@ export function App() {
       pickRef.current = key;
       setLoading(true);
       setError(null);
-      // On a phone the story sits below the list; bring it up as soon as the tap lands.
-      if (phone()) requestAnimationFrame(() => stageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      // A tapped activity opens its story straight away; the sample only plays behind the list.
+      if (key !== SAMPLE_KEY) setMode('story');
       load
         .then((p) => {
-          if (pickRef.current === key) showActivity(p.activity, p.name);
+          if (pickRef.current === key) showActivity(key, p);
         })
         .catch((e) => {
           if (pickRef.current === key) setError(e instanceof Error ? e.message : String(e));
@@ -172,6 +195,18 @@ export function App() {
     },
     [showActivity],
   );
+
+  // Signed out (or just disconnected): the athlete's story goes, the sample plays behind the start screen.
+  // Until an activity is picked, the sample plays behind the list too.
+  useEffect(() => {
+    if (!me) return;
+    if (!connected) {
+      setMode('browse');
+      setActivity(null);
+      setPicked(null);
+    }
+    if (!connected || !pickRef.current) onPick(SAMPLE_KEY, loadSample());
+  }, [me, connected, onPick]);
 
   const lapScenes = activity ? lapScenesFor(activity) : [];
   const activeScene = view !== 'route' && lapScenes.includes(view) ? view : null;
@@ -357,45 +392,44 @@ export function App() {
     setExportState((s) => (s.kind === 'ready' || s.kind === 'done' ? { kind: 'idle' } : s));
   }, [story, format]);
 
-  const hasStage = loading || !!activity || !!error;
   const rendering = exportState.kind === 'rendering';
-  const asleep = !awake && !!story && format === 'video' && playing && !optionsOpen && exportState.kind === 'idle' && !error;
+  const asleep = mode === 'story' && !awake && !!story && format === 'video' && playing && !optionsOpen && exportState.kind === 'idle' && !error;
 
   return (
-    <div className="page">
-      <header>
-        <h1>endou</h1>
-        <p>Turn your Strava activities into a 30-second Instagram story.</p>
-      </header>
-
-      <div className="layout">
-        <section className="controls" ref={listRef}>
-          <StravaPanel onPick={onPick} />
-        </section>
-
-        <section className={`preview ${hasStage ? '' : 'empty'}`} ref={stageRef}>
-          <div className={`stage ${asleep ? 'asleep' : ''}`} onPointerDown={wake} onPointerMove={wake}>
+    // One phone screen holds the whole app; on bigger screens it sits in a phone frame (styles.css).
+    <div className="device">
+      <div className="screen" id="screen">
+        {/* The story always plays: dimmed behind the activity list, or full with its controls in story mode. */}
+        <section className={`stage ${mode} ${asleep ? 'asleep' : ''}`} aria-hidden={mode === 'browse' || undefined} onPointerDown={wake} onPointerMove={wake}>
+          <div className="video">
             {story ? (
               <StoryPlayer story={story} format={format} onRef={setPlayer} />
             ) : (
-              <div className="placeholder">
-                {loading ? <span className="spinner" aria-label="Loading" /> : null}
-                <span>{loading ? 'Getting your activity…' : status ?? (activity ? 'No story for this activity yet.' : 'Pick an activity to see its story here.')}</span>
-              </div>
+              mode === 'story' && (
+                <div className="placeholder">
+                  {loading ? <span className="spinner" aria-label="Loading" /> : null}
+                  <span>{loading ? 'Getting your activity…' : status ?? 'No story for this activity yet.'}</span>
+                </div>
+              )
             )}
+          </div>
 
-            {/* While the controls are hidden, the first tap only brings them back. */}
-            {asleep && <button type="button" className="wake" aria-label="Show controls" onClick={wake} />}
+          {mode === 'story' && (
+            <>
+              {/* While the controls are hidden, the first tap only brings them back. */}
+              {asleep && <button type="button" className="wake" aria-label="Show controls" onClick={wake} />}
 
-            {(activity || loading) && (
               <div className="overlay top">
                 <button
                   type="button"
                   className="pill icon back"
                   aria-label="Back to activities"
-                  onClick={() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    setMode('browse');
+                  }}
                 >
-                  <Icon name="back" />
+                  <Icon name="prev" />
                 </button>
                 {theme && family && <ThemePicker family={family} theme={theme} onChange={setTheme} disabled={rendering} />}
                 {activity && (
@@ -410,167 +444,211 @@ export function App() {
                   </button>
                 )}
               </div>
-            )}
 
-            {activity && optionsOpen && (
-              <div className="sheet" role="dialog" aria-label="Story options">
-                <div className="sheet-head">
-                  <Summary activity={activity} />
-                  <button type="button" className="pill" onClick={() => setOptionsOpen(false)}>
-                    Done
-                  </button>
-                </div>
-                {lapScenes.length + (legsWithRoutes.length ? 1 : 0) > 1 && (
-                  <label>
-                    View
-                    <select value={activeScene ?? 'route'} onChange={(e) => setView(e.target.value as View)}>
-                      {legsWithRoutes.length > 0 && <option value="route">{VIEW_LABEL.route}</option>}
-                      {lapScenes.map((s) => (
-                        <option key={s} value={s}>
-                          {VIEW_LABEL[s]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {activeScene === 'pool' && (
-                  <label>
-                    Pool length
-                    <select value={poolLength} onChange={(e) => setPoolLength(Number(e.target.value))}>
-                      {[25, 50, 22.86, 33.33].includes(poolLength) ? null : <option value={poolLength}>{Math.round(poolLength)} m</option>}
-                      <option value={25}>25 m</option>
-                      <option value={50}>50 m</option>
-                      <option value={22.86}>25 yd</option>
-                      <option value={33.33}>33⅓ m</option>
-                    </select>
-                  </label>
-                )}
-                {showRoute && legsWithRoutes.length > 1 && (
-                  <label>
-                    Leg
-                    <select value={routeLeg ?? ''} onChange={(e) => setRouteLeg(Number(e.target.value))}>
-                      {legsWithRoutes.map((li) => (
-                        <option key={li} value={li}>
-                          {activity.legs[li].label.charAt(0) + activity.legs[li].label.slice(1).toLowerCase()}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {showRoute && routeActivity && routeActivity.laps.length > 1 && (
-                  <label>
-                    Split by
-                    <select value={splitBy} onChange={(e) => setSplitBy(e.target.value as SplitBy)}>
-                      <option value="distance">{splitUnit(routeActivity.legs[0]) === 5000 ? 'Every 5 km' : 'Every km'}</option>
-                      <option value="laps">Watch laps ({routeActivity.laps.length})</option>
-                    </select>
-                  </label>
-                )}
-                {showRoute && (
-                  <>
-                    <label>
-                      Place name
-                      <select value={areaLevel} onChange={(e) => setAreaLevel(e.target.value as AreaLevel)}>
-                        <option value="city">City</option>
-                        <option value="neighbourhood">Neighbourhood</option>
-                        <option value="hidden">Hidden</option>
-                      </select>
-                    </label>
-                    <label>
-                      Hide start and end
-                      <select value={trimMeters} onChange={(e) => setTrimMeters(Number(e.target.value))}>
-                        <option value={0}>Off</option>
-                        <option value={200}>200 m</option>
-                        <option value={500}>500 m</option>
-                        <option value={1000}>1 km</option>
-                      </select>
-                    </label>
-                  </>
-                )}
-                <label className="check">
-                  <input type="checkbox" checked={showHr} onChange={(e) => setShowHr(e.target.checked)} />
-                  Show heart rate
-                </label>
-                {showHr && (
-                  <label>
-                    <span className="label-stack">
-                      Max heart rate
-                      <span className="zones" aria-hidden="true">
-                        {HR_ZONE_COLORS.map((c) => (
-                          <i key={c} style={{ background: c }} />
+              {activity && optionsOpen && (
+                <div className="sheet" role="dialog" aria-label="Story options">
+                  <div className="sheet-head">
+                    <Summary activity={activity} />
+                    {/* Strava's brand guidelines want the link back spelled out; the list only has room for the icon. */}
+                    {picked && picked.ids.length > 0 && (
+                      <span className="view-on-strava">
+                        {picked.ids.map((id, i) => (
+                          <a key={id} href={`https://www.strava.com/activities/${id}`} target="_blank" rel="noreferrer">
+                            View on Strava{picked.ids.length > 1 ? ` (${activity.legs.filter((l) => l.kind !== 'transition')[i]?.label.toLowerCase() ?? i + 1})` : ''}
+                          </a>
                         ))}
                       </span>
-                    </span>
-                    <input
-                      key={maxHr}
-                      className="num"
-                      type="number"
-                      inputMode="numeric"
-                      min={100}
-                      max={240}
-                      defaultValue={maxHr}
-                      aria-label="Max heart rate for zone colours"
-                      onBlur={(e) => changeMaxHr(Number(e.target.value))}
-                      onKeyDown={(e) => e.key === 'Enter' && changeMaxHr(Number(e.currentTarget.value))}
-                    />
+                    )}
+                    <button type="button" className="pill" onClick={() => setOptionsOpen(false)}>
+                      Done
+                    </button>
+                  </div>
+                  {lapScenes.length + (legsWithRoutes.length ? 1 : 0) > 1 && (
+                    <label>
+                      View
+                      <select value={activeScene ?? 'route'} onChange={(e) => setView(e.target.value as View)}>
+                        {legsWithRoutes.length > 0 && <option value="route">{VIEW_LABEL.route}</option>}
+                        {lapScenes.map((s) => (
+                          <option key={s} value={s}>
+                            {VIEW_LABEL[s]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {activeScene === 'pool' && (
+                    <label>
+                      Pool length
+                      <select value={poolLength} onChange={(e) => setPoolLength(Number(e.target.value))}>
+                        {[25, 50, 22.86, 33.33].includes(poolLength) ? null : <option value={poolLength}>{Math.round(poolLength)} m</option>}
+                        <option value={25}>25 m</option>
+                        <option value={50}>50 m</option>
+                        <option value={22.86}>25 yd</option>
+                        <option value={33.33}>33⅓ m</option>
+                      </select>
+                    </label>
+                  )}
+                  {showRoute && legsWithRoutes.length > 1 && (
+                    <label>
+                      Leg
+                      <select value={routeLeg ?? ''} onChange={(e) => setRouteLeg(Number(e.target.value))}>
+                        {legsWithRoutes.map((li) => (
+                          <option key={li} value={li}>
+                            {activity.legs[li].label.charAt(0) + activity.legs[li].label.slice(1).toLowerCase()}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {showRoute && routeActivity && routeActivity.laps.length > 1 && (
+                    <label>
+                      Split by
+                      <select value={splitBy} onChange={(e) => setSplitBy(e.target.value as SplitBy)}>
+                        <option value="distance">{splitUnit(routeActivity.legs[0]) === 5000 ? 'Every 5 km' : 'Every km'}</option>
+                        <option value="laps">Watch laps ({routeActivity.laps.length})</option>
+                      </select>
+                    </label>
+                  )}
+                  {showRoute && (
+                    <>
+                      <label>
+                        Place name
+                        <select value={areaLevel} onChange={(e) => setAreaLevel(e.target.value as AreaLevel)}>
+                          <option value="city">City</option>
+                          <option value="neighbourhood">Neighbourhood</option>
+                          <option value="hidden">Hidden</option>
+                        </select>
+                      </label>
+                      <label>
+                        Hide start and end
+                        <select value={trimMeters} onChange={(e) => setTrimMeters(Number(e.target.value))}>
+                          <option value={0}>Off</option>
+                          <option value={200}>200 m</option>
+                          <option value={500}>500 m</option>
+                          <option value={1000}>1 km</option>
+                        </select>
+                      </label>
+                    </>
+                  )}
+                  <label className="check">
+                    <input type="checkbox" checked={showHr} onChange={(e) => setShowHr(e.target.checked)} />
+                    Show heart rate
                   </label>
-                )}
-                {activeScene && (
-                  <p className="status hint">
-                    {activity.laps.length > 1 ? `${activity.laps.length} laps from your watch.` : 'No laps were recorded, so the whole activity is shown as one lap.'}
-                  </p>
-                )}
-              </div>
-            )}
+                  {showHr && (
+                    <label>
+                      <span className="label-stack">
+                        Max heart rate
+                        <span className="zones" aria-hidden="true">
+                          {HR_ZONE_COLORS.map((c) => (
+                            <i key={c} style={{ background: c }} />
+                          ))}
+                        </span>
+                      </span>
+                      <input
+                        key={maxHr}
+                        className="num"
+                        type="number"
+                        inputMode="numeric"
+                        min={100}
+                        max={240}
+                        defaultValue={maxHr}
+                        aria-label="Max heart rate for zone colours"
+                        onBlur={(e) => changeMaxHr(Number(e.target.value))}
+                        onKeyDown={(e) => e.key === 'Enter' && changeMaxHr(Number(e.currentTarget.value))}
+                      />
+                    </label>
+                  )}
+                  {activeScene && (
+                    <p className="status hint">
+                      {activity.laps.length > 1 ? `${activity.laps.length} laps from your watch.` : 'No laps were recorded, so the whole activity is shown as one lap.'}
+                    </p>
+                  )}
+                </div>
+              )}
 
-            {(error || (story && status)) && <div className="toast error">{error ?? status}</div>}
+              {(error || (story && status)) && <div className="toast error">{error ?? status}</div>}
 
-            {story && (
-              <div className="overlay bottom">
-                {exportState.kind === 'rendering' ? (
-                  <div className="bar">
-                    <progress value={exportState.progress} max={1} />
-                    <span className="pct">{Math.round(exportState.progress * 100)}%</span>
-                    <button type="button" className="pill" onClick={() => abortRef.current?.abort()}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : exportState.kind === 'ready' ? (
-                  <div className="bar">
-                    <button type="button" className="pill primary grow" onClick={() => onShare(exportState.file)}>
-                      Share to Instagram
-                    </button>
-                    <button type="button" className="pill" onClick={() => downloadFile(exportState.file)}>
-                      Save
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <FormatToggle format={format} onChange={setFormat} />
+              {story && (
+                <div className="overlay bottom">
+                  {exportState.kind === 'rendering' ? (
                     <div className="bar">
-                      {format === 'video' && <Transport player={player} playing={playing} length={length} onLength={changeLength} />}
-                      <button type="button" className={`pill primary ${format === 'image' ? 'grow' : ''}`} onClick={onExport}>
-                        {format === 'image' ? 'Export image' : 'Export'}
+                      <progress value={exportState.progress} max={1} />
+                      <span className="pct">{Math.round(exportState.progress * 100)}%</span>
+                      <button type="button" className="pill" onClick={() => abortRef.current?.abort()}>
+                        Cancel
                       </button>
                     </div>
-                  </>
-                )}
-                {exportState.kind === 'ready' && (
-                  <p className="note">{exportState.file.type === 'image/png' ? 'Image' : 'Video'} ready. Pick Instagram, then Story.</p>
-                )}
-                {exportState.kind === 'done' && <p className="note">{exportState.message}</p>}
-                {exportState.kind === 'error' && <p className="note error">Export failed: {exportState.message}</p>}
-              </div>
-            )}
-          </div>
+                  ) : exportState.kind === 'ready' ? (
+                    <div className="bar">
+                      <button type="button" className="pill primary grow" onClick={() => onShare(exportState.file)}>
+                        Share to Instagram
+                      </button>
+                      <button type="button" className="pill" onClick={() => downloadFile(exportState.file)}>
+                        Save
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <FormatToggle format={format} onChange={setFormat} />
+                      <div className="bar">
+                        {format === 'video' && <Transport player={player} playing={playing} length={length} onLength={changeLength} />}
+                        <button type="button" className={`pill primary ${format === 'image' ? 'grow' : ''}`} onClick={onExport}>
+                          {format === 'image' ? 'Export image' : 'Export'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  {exportState.kind === 'ready' && (
+                    <p className="note">{exportState.file.type === 'image/png' ? 'Image' : 'Video'} ready. Pick Instagram, then Story.</p>
+                  )}
+                  {exportState.kind === 'done' && <p className="note">{exportState.message}</p>}
+                  {exportState.kind === 'error' && <p className="note error">Export failed: {exportState.message}</p>}
+                </div>
+              )}
+            </>
+          )}
         </section>
-      </div>
 
-      <footer className="site-footer">
-        <a href="/privacy.html">Privacy</a>
-        <a href="/terms.html">Terms</a>
-        <a href="mailto:harislivieratos@gmail.com">Contact &amp; support</a>
-      </footer>
+        <div className="browse" hidden={mode !== 'browse'}>
+          <header className="topbar">
+            <span className="wordmark">endou</span>
+            {sample && <span className="sample-chip">Sample story</span>}
+            <button
+              type="button"
+              className={`avatar ${accountOpen ? 'on' : ''}`}
+              aria-label="Account"
+              aria-expanded={accountOpen}
+              onClick={() => setAccountOpen((o) => !o)}
+            >
+              {me?.configured && me.connected ? initials(me.name) : <Icon name="user" />}
+            </button>
+          </header>
+          <div className="browse-body">
+            <StravaPanel me={me} onMe={setMe} notice={notice} onPick={onPick} />
+          </div>
+          {picked && !sample && (
+            <button type="button" className="now-showing" onClick={() => setMode('story')}>
+              <span>
+                <b>{picked.title}</b>
+                <small>{loading ? 'Getting your activity…' : 'Story playing behind · tap to edit'}</small>
+              </span>
+              <span className="pill primary">Open</span>
+            </button>
+          )}
+        </div>
+
+        {accountOpen && (
+          <AccountPanel
+            me={me}
+            onClose={closeAccount}
+            onDisconnected={(n) => {
+              setNotice(n);
+              setAccountOpen(false);
+              setMe({ configured: true, connected: false });
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -699,7 +777,7 @@ function Transport({ player, playing, length, onLength }: { player: PlayerRef | 
 }
 
 const ICONS = {
-  back: 'M4 7h16M4 12h16M4 17h10',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 4.5-6 8-6s6.5 2 8 6',
   prev: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   play: 'M7 4.5v15l13-7.5z',
