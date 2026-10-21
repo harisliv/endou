@@ -293,6 +293,8 @@ Notes: `--once` has been seen to linger for minutes after "functions ready" (con
 
 **WorkOS AI installer.** `npx workos@latest install` detects the framework and generates sign-in/out routes, session middleware, protected routes and env config, and configures redirect URIs and CORS. Without credentials it provisions a temporary WorkOS environment, no account needed. Run it after the Start scaffold exists, then review its diff against §3 (the Connect Strava routes are ours, not the installer's). WorkOS also publishes a Claude Code plugin (`workos/skills`).
 
+**Strava redirects only to its one Authorization Callback Domain** (currently `endou.vercel.app`; `localhost` and `127.0.0.1` are always allowed). Vercel preview URLs (`endou-git-….vercel.app`) don't match, so test Connect Strava on localhost or production, never on a preview. Strava keys for local dev come from the owner's `.env.local` / the Vercel project's env vars, and are needed only from phase 5.
+
 **Starting point.** WorkOS's `template-convex-tanstack-react-start-authkit` repo is the reference for wiring AuthKit middleware, the Convex auth config and authenticated server calls; it's the fallback if the installer output fights Vite+.
 
 **Order in phase 0:**
