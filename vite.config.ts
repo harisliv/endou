@@ -22,6 +22,11 @@ export default defineConfig({
     options: { typeAware: true, typeCheck: true },
     overrides: [
       {
+        // Remotion's Easing helpers are plain functions, not methods that need `this`.
+        files: ['packages/story/**'],
+        rules: { 'typescript/unbound-method': 'off' },
+      },
+      {
         // Domain logic stays plain TypeScript so a native app can share it.
         // DOM globals are kept out by packages/core/tsconfig.json (lib ES2023 only).
         files: ['packages/core/**'],
