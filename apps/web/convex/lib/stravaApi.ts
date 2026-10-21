@@ -1,0 +1,164 @@
+// Strava's API, trimmed to the shapes in @endou/core/strava/types so the browser only gets what the picker
+// and story need. Nothing here is stored: activity lists and streams go straight back to the athlete's browser.
+
+import type { StravaActivity, StravaLap, StravaStreams } from '@endou/core/strava/types';
+
+const API = 'https://www.strava.com/api/v3';
+export const PER_PAGE = 30;
+
+/**
+ * activity:read, not read_all: Strava then leaves out privacy-zone points and "Only You"
+ * activities, so a video someone shares can never reveal a hidden start or finish.
+ */
+export const SCOPE = 'read,activity:read';
+
+export type TokenResponse = {
+  access_token: string;
+  refresh_token: string;
+  expires_at: number;
+  athlete?: { id: number; firstname?: string; lastname?: string; profile_medium?: string };
+};
+
+export class StravaError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+function config() {
+  const clientId = process.env.STRAVA_CLIENT_ID;
+  const clientSecret = process.env.STRAVA_CLIENT_SECRET;
+  if (!clientId || !clientSecret) throw new Error('Strava is not configured (STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET).');
+  return { clientId, clientSecret };
+}
+
+export function authorizeUrl(state: string, redirectUri: string): string {
+  const url = new URL('https://www.strava.com/oauth/authorize');
+  url.search = new URLSearchParams({
+    client_id: config().clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    approval_prompt: 'auto',
+    scope: SCOPE,
+    state,
+  }).toString();
+  return url.toString();
+}
+
+export async function tokenRequest(params: Record<string, string>): Promise<TokenResponse | null> {
+  const { clientId, clientSecret } = config();
+  const res = await fetch('https://www.strava.com/oauth/token', {
+    method: 'POST',
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...params }),
+  });
+  return res.ok ? ((await res.json()) as TokenResponse) : null;
+}
+
+/** Revoking the refresh token also revokes its access tokens, and works after the access token expired. */
+export async function revoke(refreshToken: string): Promise<void> {
+  const { clientId, clientSecret } = config();
+  await fetch('https://www.strava.com/oauth/revoke', {
+    method: 'POST',
+    headers: { authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}` },
+    body: new URLSearchParams({ token: refreshToken, token_type_hint: 'refresh_token' }),
+  }).catch(() => {});
+}
+
+async function get(path: string, token: string): Promise<unknown> {
+  const res = await fetch(`${API}${path}`, { headers: { authorization: `Bearer ${token}` } });
+  if (res.ok) return res.json();
+  if (res.status === 401) throw new StravaError('Strava access was revoked. Connect again.', 401);
+  if (res.status === 404) throw new StravaError('Strava activity not found.', 404);
+  if (res.status === 429) throw new StravaError('Strava rate limit reached. Try again in 15 minutes.', 429);
+  throw new StravaError(`Strava returned ${res.status}.`, 502);
+}
+
+type RawActivity = {
+  id: number;
+  name: string;
+  sport_type?: string;
+  type?: string;
+  start_date: string;
+  elapsed_time: number;
+  distance: number;
+  start_latlng?: number[];
+  end_latlng?: number[];
+  average_heartrate?: number;
+  manual?: boolean;
+  trainer?: boolean;
+  device_name?: string;
+};
+
+type RawLap = {
+  start_date: string;
+  elapsed_time: number;
+  distance: number;
+  average_speed?: number;
+  average_heartrate?: number;
+  average_watts?: number;
+  device_watts?: boolean;
+  average_cadence?: number;
+};
+
+const latLng = (v: number[] | undefined): [number, number] | null =>
+  Array.isArray(v) && v.length === 2 ? [v[0], v[1]] : null;
+
+export async function listActivities(
+  token: string,
+  page: number,
+): Promise<{ activities: StravaActivity[]; hasMore: boolean }> {
+  const raw = (await get(`/athlete/activities?page=${page}&per_page=${PER_PAGE}`, token)) as RawActivity[];
+  const activities = raw
+    // Manual entries have no recorded streams, so they cannot be drawn.
+    .filter((a) => !a.manual)
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      sportType: a.sport_type ?? a.type ?? 'Workout',
+      start: a.start_date,
+      elapsed: a.elapsed_time,
+      distance: a.distance,
+      startLatLng: latLng(a.start_latlng),
+      endLatLng: latLng(a.end_latlng),
+      avgHr: a.average_heartrate ?? null,
+      trainer: a.trainer ?? false,
+      device: a.device_name ?? null,
+    }));
+  return { activities, hasMore: raw.length === PER_PAGE };
+}
+
+export async function activityStreams(token: string, id: number): Promise<StravaStreams> {
+  const [s, rawLaps] = (await Promise.all([
+    get(
+      `/activities/${id}/streams?keys=time,latlng,distance,heartrate,velocity_smooth,watts,altitude&key_by_type=true`,
+      token,
+    ),
+    get(`/activities/${id}/laps`, token),
+  ])) as [Partial<Record<string, { data: unknown[] }>>, RawLap[]];
+  const laps: StravaLap[] = rawLaps.map((l) => ({
+    start: l.start_date,
+    elapsed: l.elapsed_time,
+    distance: l.distance,
+    avgSpeed: l.average_speed ?? (l.elapsed_time > 0 ? l.distance / l.elapsed_time : 0),
+    avgHr: l.average_heartrate ?? null,
+    // Without a power meter Strava fills in an estimate, which would make up the indoor graph.
+    avgWatts: l.device_watts && l.average_watts ? l.average_watts : null,
+    avgCadence: l.average_cadence ?? null,
+  }));
+  return {
+    time: (s.time?.data as number[] | undefined) ?? [],
+    latlng: (s.latlng?.data as [number, number][] | undefined) ?? null,
+    distance: (s.distance?.data as number[] | undefined) ?? null,
+    heartrate: (s.heartrate?.data as number[] | undefined) ?? null,
+    velocity: (s.velocity_smooth?.data as number[] | undefined) ?? null,
+    watts: (s.watts?.data as (number | null)[] | undefined) ?? null,
+    altitude: (s.altitude?.data as number[] | undefined) ?? null,
+    laps,
+  };
+}
+
+export const athleteName = (t: TokenResponse) =>
+  [t.athlete?.firstname, t.athlete?.lastname].filter(Boolean).join(' ') || 'Strava athlete';

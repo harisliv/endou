@@ -5,3 +5,11 @@ dist
 .vercel
 .env*
 !.env.example
+dist-ssr
+.output
+.nitro
+.tanstack
+.convex
+*.local
+.DS_Store
+.claude/worktrees/

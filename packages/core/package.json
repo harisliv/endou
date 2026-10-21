@@ -1,0 +1,17 @@
+{
+  "name": "@endou/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plain TypeScript domain logic: no DOM, no React. Shared with a future native app.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

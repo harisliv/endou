@@ -1,0 +1,169 @@
+// One phone screen holds the whole app. The story stage always plays underneath: dimmed behind the top bar
+// and the activity list in browse mode, full with its controls in story mode.
+
+import type { StravaActivity } from '@endou/core/strava/types';
+import {
+  addTransitionType,
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  ViewTransition,
+  type ReactNode,
+} from 'react';
+import { Toaster } from '@/components/ui/sonner';
+import { AccountPanel, initials, type AccountActions } from './AccountPanel';
+import { ActivityList } from './ActivityList';
+import { loadSample, pickActivities, SAMPLE_KEY, type ActivityFeed, type Picked } from './feed';
+import { Icon } from './icons';
+import type { Preferences } from './prefs';
+import { Stage } from './Stage';
+import { useStory } from './useStory';
+import { useWorkout } from './useWorkout';
+
+type Mode = 'browse' | 'story';
+
+export type Session = {
+  account: { name: string; email: string } | null;
+  strava: { name: string } | null;
+  /** Where activities come from once Strava is connected; null shows `gate` instead of the list. */
+  feed: ActivityFeed | null;
+  /** The start screen or the Connect Strava step, shown over the sample story. */
+  gate: ReactNode;
+  actions: AccountActions;
+};
+
+export function App({
+  session,
+  prefs,
+  setPrefs,
+}: {
+  session: Session;
+  prefs: Preferences;
+  setPrefs: (p: Preferences) => void;
+}) {
+  const [mode, setMode] = useState<Mode>('browse');
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const pickRef = useRef<string | null>(null);
+  const workout = useWorkout(picked);
+  const s = useStory(picked, workout.roles, prefs, setPrefs);
+
+  const go = useCallback((next: Mode) => {
+    startTransition(() => {
+      addTransitionType(next === 'story' ? 'to-story' : 'to-browse');
+      setMode(next);
+    });
+  }, []);
+
+  const pick = useCallback(
+    (key: string, load: Promise<Picked>) => {
+      pickRef.current = key;
+      setLoading(true);
+      setError(null);
+      // A tapped activity opens its story straight away; the sample only plays behind the list.
+      if (key !== SAMPLE_KEY) go('story');
+      load
+        .then((p) => pickRef.current === key && setPicked(p))
+        .catch((e) => pickRef.current === key && setError(e instanceof Error ? e.message : String(e)))
+        .finally(() => pickRef.current === key && setLoading(false));
+    },
+    [go],
+  );
+
+  // Without a feed (signed out, or Strava not connected) the sample plays behind the gate, and the
+  // athlete's story goes. Until an activity is picked, the sample plays behind the list too.
+  const feed = session.feed;
+  useEffect(() => {
+    if (!feed) {
+      setMode('browse');
+      pickRef.current = null;
+    }
+    if (!pickRef.current) pick(SAMPLE_KEY, loadSample());
+  }, [feed, pick]);
+
+  const open = (list: StravaActivity[]) => {
+    if (!feed) return;
+    pick(list.map((a) => a.id).join('+'), pickActivities(feed, list));
+  };
+
+  const sample = picked?.key === SAMPLE_KEY;
+  const avatarName = session.strava?.name ?? session.account?.name ?? session.account?.email;
+
+  return (
+    <div className="device">
+      <div className="screen" id="screen">
+        <Stage
+          mode={mode}
+          picked={picked}
+          loading={loading}
+          error={error}
+          s={s}
+          workout={workout}
+          onBack={() => go('browse')}
+        />
+
+        {/* Hidden rather than unmounted in story mode, so the list keeps its activities. */}
+        <ViewTransition default="browse">
+          <div
+            hidden={mode !== 'browse'}
+            className="absolute inset-0 flex flex-col bg-gradient-to-b from-[rgba(5,7,11,0.45)] to-[rgba(5,7,11,0.6)]"
+          >
+            <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[76px] items-center justify-between gap-2.5 bg-gradient-to-b from-[rgba(5,7,11,0.8)] from-40% to-transparent px-4 pb-4 pt-[env(safe-area-inset-top)] *:pointer-events-auto">
+              <span className="text-[22px] font-extrabold tracking-[-0.02em]">endou</span>
+              {sample && (
+                <span className="glass ml-auto rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[0.06em] uppercase">
+                  Sample story
+                </span>
+              )}
+              <button
+                type="button"
+                className={`glass flex size-10 flex-none items-center justify-center rounded-full text-sm font-bold text-white ${accountOpen ? 'border-2 border-swim' : ''}`}
+                aria-label="Account"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen((o) => !o)}
+              >
+                {avatarName ? initials(avatarName) : <Icon name="user" className="size-5" />}
+              </button>
+            </header>
+            <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-16 pb-4">
+              {/* The list stays mounted while signed in, so going back to it never refetches. */}
+              {feed ? (
+                <ActivityList feed={feed} current={picked && !sample ? picked.key : null} onOpen={open} />
+              ) : (
+                session.gate
+              )}
+            </div>
+            {picked && !sample && (
+              <button
+                type="button"
+                className="glass-strong mx-3 mb-[calc(12px+env(safe-area-inset-bottom))] flex h-16 flex-none items-center gap-3 rounded-[20px] pr-2.5 pl-4 text-left shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
+                onClick={() => go('story')}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <b className="truncate">{picked.title}</b>
+                  <small className="text-xs text-soft">
+                    {loading ? 'Getting your activity…' : 'Story playing behind · tap to edit'}
+                  </small>
+                </span>
+                <span className="pill border-transparent bg-swim text-primary-foreground">Open</span>
+              </button>
+            )}
+          </div>
+        </ViewTransition>
+
+        <AccountPanel
+          open={accountOpen}
+          onOpenChange={setAccountOpen}
+          account={session.account}
+          strava={session.strava}
+          actions={session.actions}
+        />
+        <Toaster position="top-center" />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,33 @@
+// Inline icons for the controls over the video: text glyphs like ▶ turn into emoji on iOS.
+
+const ICONS = {
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-4 4.5-6 8-6s6.5 2 8 6',
+  prev: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
+  play: 'M7 4.5v15l13-7.5z',
+  pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  out: 'M8 16L16 8M9 8h7v7',
+  check: 'M6 12.5l4 4 8-9',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className = 'size-[18px]' }: { name: IconName; className?: string }) {
+  const filled = name === 'play' || name === 'pause';
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={className}
+      fill={filled ? 'currentColor' : 'none'}
+      stroke={filled ? 'none' : 'currentColor'}
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
