@@ -2,6 +2,30 @@
 
 Written 2026-10-21. The code in this repo gets replaced in place (same repo, same Vercel project, same domain). The stories, scenes and themes, i.e. everything the user sees inside the 1080×1920 frame, are ported unchanged; the app around them is rebuilt.
 
+This file is self-contained: a new session should be able to execute it with only this file, `CLAUDE.md` and the current code.
+
+## 0. Starting a new session on this plan
+
+1. **Network first.** The cloud environment must allow these hosts (environment menu → Edit → Network access → Allowed domains, keep "Allow package managers" ticked; steps at https://code.claude.com/docs/en/cloud-environments#network-access). Without `version.convex.dev`, Convex agent mode fails with "Failed to fetch latest backend version" (seen 2026-10-21).
+   ```
+   version.convex.dev
+   *.convex.cloud
+   *.convex.site
+   api.workos.com
+   *.authkit.app
+   ```
+2. **Kickoff prompt** to paste into the new session:
+   > Execute `docs/plans/2026-10-rebuild.md` (on branch `claude/mobile-frame-desktop-8caa3b-ywd9ex` until it's merged to `main`), starting at phase 0. Work on a new branch off `main` and copy the plan into it. Follow §12 for setup (Convex agent mode, no logins). Stop and ask me only when a step in §12 needs my browser. Commit after each phase with its exit criteria checked.
+3. Read `CLAUDE.md` and `docs/research/2026-10-strava-limits-and-stack.md` before touching anything Strava-related; their rules still apply.
+
+## Why this stack (decided 2026-10-21, don't re-litigate)
+
+- **TanStack Start over Next.js 16.4:** the hot path (Remotion preview + WebCodecs export) is client-only, so RSC buys nothing; Start is Vite-native, which is what Vite+ needs; `server/strava.ts` was already Web `Request/Response`. Next also shipped two critical RCE fixes on 2026-10-14 (16.4.1).
+- **Vite+:** gives the repo its first test runner, linter and formatter from one config.
+- **Web only for now.** Capacitor was considered and parked: whether WKWebView / Android WebView can encode H.264 with WebCodecs is unverified. React Native / Expo was rejected for the stories: Remotion doesn't run in React Native (its docs say support isn't planned), and the Skia export libraries are beta. The rules in §7 keep a native app possible later.
+- **Remotion stays.** No mature alternative exists that runs both on the web and in React Native.
+- **WorkOS account + Connect Strava** instead of "Sign in with Strava": see §3.
+
 ---
 
 ## 1. Decisions
@@ -20,6 +44,8 @@ Written 2026-10-21. The code in this repo gets replaced in place (same repo, sam
 | Hosting | Vercel (Start via Nitro) + Convex cloud | | `endou.vercel.app` keeps serving the old app until cutover (§9). |
 
 Not now: Capacitor / any native shell. Native stays possible because of the rules in §7.
+
+Latest on npm as of 2026-10-21 (re-check with `npm view <pkg> version` before pinning): `convex` 1.47.0, `@tanstack/react-start` 1.169.3, `@workos/authkit-tanstack-react-start` 0.12.0, `workos` (CLI) 0.23.0. Node in the cloud container: 22.22.0 (meets React Router / Start minimums).
 
 ---
 
@@ -207,11 +233,11 @@ Update before cutover, not after:
 
 ## 9. Phases
 
-Each phase ends with `vp check` (typecheck + lint + fmt) and `vp test` green, and a Vercel preview deploy.
+Each phase ends with `vp check` (typecheck + lint + fmt) and `vp test` green, and, once the owner's §11 clicks are done, a Vercel preview deploy.
 
 | # | Phase | Exit criteria |
 |---|---|---|
-| 0 | **Scaffold**: `vp create` → Start, shadcn (Base UI), Animate UI, Convex, workspace packages; start from WorkOS's Convex + Start template for the auth wiring | Empty app deploys to a Vercel preview with Convex dev; WorkOS sign-in returns a non-null `getUserIdentity()` |
+| 0 | **Scaffold**: `vp create` → Start, shadcn (Base UI), Animate UI, Convex, workspace packages; start from WorkOS's Convex + Start template for the auth wiring | `vp dev`, `vp build`, `vp check`, `vp test` all pass on the empty app against the local agent backend; WorkOS sign-in returns a non-null `getUserIdentity()` (§12 step 5) |
 | 1 | **Port `packages/core`** + Vitest tests for `classifyLaps`, splits, `group` (multisport joining, T1/T2), `pacing()` for every length | ≥ 1 test per module; the repo gets its first test suite |
 | 2 | **Port `packages/story`**: Player preview, MP4 + PNG export, fonts, demo data | Every theme × view renders in `?demo`; an exported MP4 matches today's production frame by frame (side-by-side stills at intro, journey and totals) on 3 demo activities |
 | 3 | **App shell UI** (§6) on demo data | Feature parity with today's browse/story/options/account at 390 px and in the desktop frame; Safari iOS + Firefox checked |
@@ -219,7 +245,7 @@ Each phase ends with `vp check` (typecheck + lint + fmt) and `vp test` green, an
 | 5 | **Connect Strava + Convex Strava backend** (§3, §4) + webhook | Real activities load; refresh works after token expiry; every row of the linking-rules table tested with two accounts; deauthorize on strava.com deletes the connection |
 | 6 | **Legal + cutover**: §8 updates, prod env vars, Strava callback domain check, webhook re-subscribe, merge to `main` | `endou.vercel.app` runs the new app; old API routes gone; CLAUDE.md rewritten for the new layout |
 
-Phases 1–3 need no accounts or keys; 0, 4 and 5 need the Convex and WorkOS setup from §11.
+Phases 1–3 need no accounts or keys. Phase 0 and 4–5 run on Convex agent mode locally (§12); only preview/prod deploys need the owner's one-time logins.
 
 ---
 
@@ -238,6 +264,39 @@ Phases 1–3 need no accounts or keys; 0, 4 and 5 need the Convex and WorkOS set
 
 ## 11. Needed from the owner
 
-- Convex account/team (or permission for me to run `npx convex dev` against yours) and a prod deployment.
-- WorkOS account, API key + client ID, with Apple, Google and email sign-in enabled and the redirect URIs for localhost, previews and production.
-- Vercel project env vars at cutover: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_WEBHOOK_VERIFY_TOKEN`, `CONVEX_DEPLOY_KEY`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`, `TOKEN_ENCRYPTION_KEY`.
+Three browser clicks, nothing else, and none of them before phase 4:
+1. `npx convex login` once on your machine (or approve the device-login link the agent prints). Needed only to move from the local agent backend to a cloud dev/preview deployment.
+2. **Add Convex from the Vercel Marketplace** to the `endou` project (Production + Preview ticked, Custom Prefix empty). This creates the Convex project and injects `CONVEX_DEPLOY_KEY`.
+3. In the WorkOS dashboard that Convex created for you: turn on Apple and Google sign-in for production (dev environments work with WorkOS's test credentials).
+
+Env vars that end up set (the agent sets the Convex ones with `npx convex env set`; Vercel gets the rest):
+- Convex: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_WEBHOOK_VERIFY_TOKEN`, `TOKEN_ENCRYPTION_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` (auto-provisioned).
+- Vercel: `CONVEX_DEPLOY_KEY` (marketplace), `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_COOKIE_PASSWORD`, `WORKOS_REDIRECT_URI` (copied once for prod; Convex docs say these aren't injected automatically).
+
+---
+
+## 12. Fast setup: AI-ready paths, no dashboards
+
+Verified 2026-10-21 from Convex and WorkOS docs.
+
+**Convex agent mode (no login, no deploy key).** In a non-interactive shell, `npx convex dev` never prompts for login; it runs a local anonymous backend on the agent's machine and keeps its data in `.convex/`. Set the flag explicitly so it doesn't depend on TTY detection:
+```bash
+CONVEX_AGENT_MODE=anonymous npx convex dev --once     # push functions + codegen, then exit
+CONVEX_AGENT_MODE=anonymous npx convex dev            # watch mode while building
+```
+Notes: `--once` has been seen to linger for minutes after "functions ready" (convex-js #195), so run it with a timeout. `npx convex whoami` doesn't exist; use `npx convex login status`. Agent mode is beta. A local backend can't receive Strava's webhook (needs a public URL); test the webhook on a cloud dev deployment in phase 5.
+
+**Convex auto-provisions WorkOS.** AuthKit is Convex's default auth. With the owner logged in, `npm create convex@latest` (pick AuthKit) or `npx convex dev` on an existing app creates a free WorkOS team and an AuthKit environment per dev deployment, and writes `WORKOS_CLIENT_ID` / `WORKOS_API_KEY` to `.env.local`. Control it per deployment type with the `authKit` block in `convex.json` (needs `convex` ≥ 1.31.6). Any team member can provision dev/preview environments; production needs a team or project admin.
+
+**WorkOS AI installer.** `npx workos@latest install` detects the framework and generates sign-in/out routes, session middleware, protected routes and env config, and configures redirect URIs and CORS. Without credentials it provisions a temporary WorkOS environment, no account needed. Run it after the Start scaffold exists, then review its diff against §3 (the Connect Strava routes are ours, not the installer's). WorkOS also publishes a Claude Code plugin (`workos/skills`).
+
+**Starting point.** WorkOS's `template-convex-tanstack-react-start-authkit` repo is the reference for wiring AuthKit middleware, the Convex auth config and authenticated server calls; it's the fallback if the installer output fights Vite+.
+
+**Order in phase 0:**
+1. `vp create` → TanStack Start in `apps/web`; workspace with `packages/core`, `packages/story`.
+2. `npx shadcn@latest init` (Base UI is the default) + Animate UI components via the shadcn registry.
+3. `npm i convex` in `apps/web`, add `convex/schema.ts` from §4, run agent mode.
+4. `npx workos@latest install`, then `convex/auth.config.ts` for WorkOS JWTs.
+5. Smoke test: a signed-in page calling a Convex query that returns `ctx.auth.getUserIdentity()`.
+
+Sources: [Convex agent mode](https://docs.convex.dev/cli/agent-mode) · [Using Claude Code with Convex](https://docs.convex.dev/ai/using-claude-code) · [Convex auto-provisioned AuthKit](https://docs.convex.dev/auth/authkit/auto-provision) · [Convex & WorkOS AuthKit](https://docs.convex.dev/auth/authkit/) · [Adding AuthKit to an existing app](https://docs.convex.dev/auth/authkit/add-to-app) · [convex.json](https://docs.convex.dev/config/convex.json) · [Convex + TanStack Start](https://docs.convex.dev/client/tanstack/tanstack-start/) · [WorkOS CLI](https://github.com/workos/cli) · [WorkOS CLI changelog](https://workos.com/changelog/workos-cli) · [WorkOS template](https://github.com/workos/template-convex-tanstack-react-start-authkit) · [Convex on Vercel Marketplace](https://vercel.com/changelog/convex-joins-the-vercel-marketplace) · [Using Convex with Vercel](https://docs.convex.dev/production/hosting/vercel) · [TanStack Start 1.0](https://tanstack.com/blog/tanstack-start-1-0) · [Vite+ 1.0](https://voidzero.dev/posts/announcing-vite-plus-1-0) · [React 19.3](https://github.com/react/react/releases/tag/v19.3.0) · [shadcn Base UI default](https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default) · [Animate UI](https://animate-ui.com/) · [Remotion and React Native](https://www.remotion.dev/docs/react-native)
