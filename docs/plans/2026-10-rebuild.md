@@ -15,7 +15,7 @@ This file is self-contained: a new session should be able to execute it with onl
    *.authkit.app
    ```
 2. **Kickoff prompt** to paste into the new session:
-   > Execute `docs/plans/2026-10-rebuild.md` (on branch `claude/mobile-frame-desktop-8caa3b-ywd9ex` until it's merged to `main`), starting at phase 0. Work on a new branch off `main` and copy the plan into it. Follow §12 for setup (Convex agent mode, no logins). Stop and ask me only when a step in §12 needs my browser. Commit after each phase with its exit criteria checked.
+   > Execute `docs/plans/2026-10-rebuild.md`, starting at phase 0. Work on a new branch off `main`. Follow §12 for setup (Convex agent mode, no logins). Stop and ask me only when a step in §12 needs my browser. Commit after each phase with its exit criteria checked.
 3. Read `CLAUDE.md` and `docs/research/2026-10-strava-limits-and-stack.md` before touching anything Strava-related; their rules still apply.
 
 ## Why this stack (decided 2026-10-21, don't re-litigate)
