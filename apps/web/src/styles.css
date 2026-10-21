@@ -109,6 +109,8 @@
   /*
    * One phone screen holds the whole app: it fills a phone, and on bigger screens sits in a phone frame.
    * The transform makes the screen the containing block for fixed overlays (sheets, dialogs), so they stay inside it.
+   * overflow: clip, not hidden: a hidden box can still be scrolled by script, and focusing an overlay that lands
+   * off-screen would slide the whole app out of view.
    */
   .screen {
     position: relative;
@@ -116,6 +118,7 @@
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
+    overflow: clip;
     background: #05070b;
     transform: translateZ(0);
   }
