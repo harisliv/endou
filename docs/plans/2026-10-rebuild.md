@@ -11,7 +11,7 @@ Written 2026-10-21. The code in this repo gets replaced in place (same repo, sam
 | Toolchain | **Vite+** (`vp`) | 1.0.x (stable 2026-09-28) | One config for dev, build (Rolldown), test (Vitest), lint (Oxlint), format (Oxfmt), tasks. VoidZero is now owned by Cloudflare; MIT licence unchanged. |
 | Framework | **TanStack Start** | `@tanstack/react-start` ≥ 1.169.1, `@tanstack/start-server-core` ≥ 1.169.39 | 1.0 stable 2026-10-13. The second pin carries the server-function XSS fix from the RC line. |
 | React | **19.3** | 19.3.x | `<ViewTransition>` and `addTransitionType` are stable. |
-| UI kit | **shadcn/ui + Base UI** | shadcn CLI v4 | Pass `--base base-ui` explicitly: sources disagree on whether Base UI or Radix is the default. |
+| UI kit | **shadcn/ui + Base UI** | shadcn CLI v4 | Base UI is the default primitive library since July 2026 ([changelog](https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default)). |
 | Motion | **Animate UI** (Base UI variants) + React `<ViewTransition>` | latest | Animate UI animates components with Motion; ViewTransition animates screen changes. They don't overlap (see §6). |
 | Styling | Tailwind v4 | 4.x | App shell only. Never inside story components (§6). |
 | Backend + DB | **Convex** | latest | Strava proxy, tokens, preferences, webhook, later billing. |
