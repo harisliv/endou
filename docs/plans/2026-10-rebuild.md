@@ -32,6 +32,8 @@ This file is self-contained: a new session should be able to execute it with onl
 
 | Layer | Pick | Version to pin | Notes |
 |---|---|---|---|
+| Package manager | **pnpm** | 12.14.0, pinned in root `package.json` `"packageManager": "pnpm@12.14.0"` | Workspace via `pnpm-workspace.yaml` (`apps/*`, `packages/*`). Vite+ falls back to pnpm anyway and downloads the version named in `packageManager`; always install through `vp install` so the two agree. Replaces today's npm + `package-lock.json`. |
+| TypeScript | **TypeScript 7** (native Go compiler) | 7.0.2 | Stable since July 2026, 8–12× faster type checks; `tsc` in the `typescript` package is the Go compiler now. It has **no stable programmatic API** until 7.1, so any tool that imports `typescript` as a library (custom transformers, old ESLint type-aware rules, some `.d.ts` bundlers) may need TS 6 alongside. Our stack avoids those (Oxlint, no library builds); if one breaks, install `typescript@6` under an alias for that tool only. Today's repo is on 5.9. |
 | Toolchain | **Vite+** (`vp`) | 1.0.x (stable 2026-09-28) | One config for dev, build (Rolldown), test (Vitest), lint (Oxlint), format (Oxfmt), tasks. VoidZero is now owned by Cloudflare; MIT licence unchanged. |
 | Framework | **TanStack Start** | `@tanstack/react-start` ≥ 1.169.1, `@tanstack/start-server-core` ≥ 1.169.39 | 1.0 stable 2026-10-13. The second pin carries the server-function XSS fix from the RC line. |
 | React | **19.3** | 19.3.x | `<ViewTransition>` and `addTransitionType` are stable. |
@@ -45,7 +47,7 @@ This file is self-contained: a new session should be able to execute it with onl
 
 Not now: Capacitor / any native shell. Native stays possible because of the rules in §7.
 
-Latest on npm as of 2026-10-21 (re-check with `npm view <pkg> version` before pinning): `convex` 1.47.0, `@tanstack/react-start` 1.169.3, `@workos/authkit-tanstack-react-start` 0.12.0, `workos` (CLI) 0.23.0. Node in the cloud container: 22.22.0 (meets React Router / Start minimums).
+Latest on npm as of 2026-10-21 (re-check with `npm view <pkg> version` before pinning): `pnpm` 12.14.0, `typescript` 7.0.2, `convex` 1.47.0, `@tanstack/react-start` 1.169.3, `@workos/authkit-tanstack-react-start` 0.12.0, `workos` (CLI) 0.23.0. Node in the cloud container: 22.22.0 (meets React Router / Start minimums).
 
 ---
 
@@ -255,6 +257,7 @@ Phases 1–3 need no accounts or keys. Phase 0 and 4–5 run on Convex agent mod
 |---|---|
 | Two steps (sign in, then Connect Strava) lose people at sign-up | Sample story keeps playing behind both steps; Apple/Google are one tap; measure the drop between the steps once live |
 | Start 1.0 (8 days old) and Vite+ 1.0 (3 weeks) churn; Start had config rough edges under Vite+ in beta | Pin exact versions; phase 0 proves dev, build and deploy before porting; one Vitest copy (Vite+ #1391 double-instance 404) |
+| A tool needs the TypeScript compiler API, which TS 7.0 doesn't ship (Convex codegen, TanStack Router codegen, Vite+ type-aware lint are the ones to watch) | Check in phase 0 that `vp check`, `npx convex dev` and route generation all run on 7.0.2; if one fails, give only that tool `typescript@6` via a pnpm alias |
 | AuthKit + Convex SDK bugs (#18, #45) | Start from the official template, pin, test on preview |
 | Animate UI animating a parent's opacity kills the glass blur | Review each component against the §6 rule |
 | Strava quota shared by all users | Convex global rate limiter; no refetch on back navigation |
@@ -293,7 +296,7 @@ Notes: `--once` has been seen to linger for minutes after "functions ready" (con
 **Starting point.** WorkOS's `template-convex-tanstack-react-start-authkit` repo is the reference for wiring AuthKit middleware, the Convex auth config and authenticated server calls; it's the fallback if the installer output fights Vite+.
 
 **Order in phase 0:**
-1. `vp create` → TanStack Start in `apps/web`; workspace with `packages/core`, `packages/story`.
+1. Root `package.json` with `"packageManager": "pnpm@12.14.0"` and `pnpm-workspace.yaml`; `vp create` → TanStack Start in `apps/web`; `packages/core`, `packages/story`; `typescript@7.0.2` at the root; delete `package-lock.json`.
 2. `npx shadcn@latest init` (Base UI is the default) + Animate UI components via the shadcn registry.
 3. `npm i convex` in `apps/web`, add `convex/schema.ts` from §4, run agent mode.
 4. `npx workos@latest install`, then `convex/auth.config.ts` for WorkOS JWTs.
