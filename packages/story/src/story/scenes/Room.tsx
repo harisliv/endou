@@ -44,9 +44,9 @@ export function rideMotion(tl: LapTimeline, series: Series) {
     const st = lapFrameState(f, tl);
     const lap = tl.laps[st.lap];
     let e: number;
-    if (lap.effort === 'rest') e = 0.04;
+    if (lap.role === 'rest') e = 0.04;
     else if (sorted.length) e = Math.min(1, Math.max(0.1, ((seriesAt(series, st.t) ?? lo) - lo) / (hi - lo || 1)));
-    else e = lap.effort === 'work' ? 0.75 : 0.35;
+    else e = lap.role === 'main' ? 0.75 : 0.35;
     if (st.phase === 'intro') e = 0.3;
     effort[f] = e;
     turns[f + 1] = turns[f] + (0.5 + 1.7 * e) / FPS;

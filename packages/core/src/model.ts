@@ -47,9 +47,12 @@ export type Lap = {
   /** Only from a real power meter, never an estimate. */
   avgWatts: number | null;
   avgCadence: number | null;
-  /** Rest covers no ground; easy is the clearly slower group (warm-up, recoveries). */
-  effort: 'work' | 'easy' | 'rest';
+  /** Suggested from pace (`laps.ts`) until the athlete confirms or corrects it. */
+  role: LapRole;
 };
+
+/** A lap's step in the workout. Rest is any recovery between main laps, standing or jogged. */
+export type LapRole = 'warmup' | 'main' | 'rest' | 'cooldown';
 
 /** What the source says about where a single-sport activity happened; used to pre-tick the lap views. */
 export type SceneHints = {

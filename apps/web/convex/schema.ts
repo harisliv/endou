@@ -1,8 +1,11 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
-// Nothing about activities is ever stored: no lists, streams, laps or track points.
+export const lapRole = v.union(v.literal('warmup'), v.literal('main'), v.literal('rest'), v.literal('cooldown'));
+
+// Nothing from Strava's activities is ever stored: no lists, streams, laps or track points.
 // Strava data lives only in the user's browser (7-day cache limit, shown only to that user).
+// The one exception is what the athlete enters about an activity: its lap roles, by activity id.
 export default defineSchema({
   users: defineTable({
     workosUserId: v.string(),
@@ -43,4 +46,12 @@ export default defineSchema({
     storyLength: v.number(),
     maxHr: v.optional(v.number()),
   }).index('by_user', ['userId']),
+
+  // Lap roles the athlete confirmed for one story; deleted with the Strava connection or the activity.
+  workouts: defineTable({
+    userId: v.id('users'),
+    /** Strava activity ids joined with "+", as the app keys a story. */
+    activities: v.string(),
+    roles: v.array(lapRole),
+  }).index('by_user', ['userId', 'activities']),
 });

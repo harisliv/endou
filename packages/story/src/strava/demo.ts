@@ -188,6 +188,24 @@ function demos(): Demo[] {
     BASE - DAY,
     build(BASE - DAY, track, { gps: loop([37.9685, 23.7412], 400, 0), step: 3, seed: 5 }),
   );
+  // Standing, walked and jogged recoveries between reps at three paces.
+  const ladder: Segment[] = [{ seconds: 926, speed: 3.24, hr: 138, lap: true }];
+  for (const rep2000 of [4.31, 4.31, 4.17])
+    ladder.push(
+      { seconds: 2000 / rep2000, speed: rep2000, hr: 168, lap: true },
+      { seconds: 60, speed: 0.8, hr: 150, lap: true },
+      { seconds: 228, speed: 4.39, hr: 172, lap: true },
+      { seconds: 90, speed: 1.17, hr: 148, lap: true },
+      { seconds: 86, speed: 4.65, hr: 176, lap: true },
+      { seconds: 120, speed: 2.67, hr: 145, lap: true },
+    );
+  ladder.push({ seconds: 330, speed: 3.03, hr: 135, lap: true });
+  add(
+    'Track 3×[2000·1000·400]',
+    'Run',
+    BASE - 2.5 * DAY,
+    build(BASE - 2.5 * DAY, ladder, { gps: loop([37.9685, 23.7412], 400, 0), step: 3, seed: 9 }),
+  );
   add(
     'Gravel Loop',
     'Ride',

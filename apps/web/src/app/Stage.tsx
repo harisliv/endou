@@ -17,6 +17,8 @@ import { Icon } from './icons';
 import { OptionsSheet } from './OptionsSheet';
 import { ThemeGallery } from './ThemeGallery';
 import type { StoryState } from './useStory';
+import type { Workout } from './useWorkout';
+import { WorkoutSheet } from './WorkoutSheet';
 
 type ExportState =
   | { kind: 'idle' }
@@ -40,6 +42,7 @@ export function Stage({
   loading,
   error,
   s,
+  workout,
   onBack,
 }: {
   mode: 'browse' | 'story';
@@ -47,6 +50,7 @@ export function Stage({
   loading: boolean;
   error: string | null;
   s: StoryState;
+  workout: Workout;
   onBack: () => void;
 }) {
   const { story, theme, family } = s;
@@ -54,6 +58,7 @@ export function Stage({
   const [player, setPlayer] = useState<PlayerRef | null>(null);
   const [playing, setPlaying] = useState(true);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [workoutOpen, setWorkoutOpen] = useState(false);
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
   const abortRef = useRef<AbortController | null>(null);
 
@@ -85,10 +90,21 @@ export function Stage({
     setExportState((e) => (e.kind === 'ready' || e.kind === 'done' ? { kind: 'idle' } : e));
   }, [story, format]);
 
-  // Leaving the story closes the sheet.
+  // Leaving the story closes the sheets.
   useEffect(() => {
-    if (mode === 'browse') setOptionsOpen(false);
+    if (mode !== 'browse') return;
+    setOptionsOpen(false);
+    setWorkoutOpen(false);
   }, [mode]);
+
+  // A story with laps opens on its workout, once per visit, until the athlete has confirmed the laps.
+  const autoOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (mode !== 'story' || !picked || picked.ids.length === 0 || picked.activity.laps.length < 2) return;
+    if (workout.roles !== null || autoOpened.current === picked.key) return;
+    autoOpened.current = picked.key;
+    setWorkoutOpen(true);
+  }, [mode, picked, workout.roles]);
 
   const onExport = async () => {
     if (!story || !theme) return;
@@ -282,7 +298,26 @@ export function Stage({
               </div>
             )}
 
-            {picked && <OptionsSheet open={optionsOpen} onOpenChange={setOptionsOpen} picked={picked} s={s} />}
+            {picked && (
+              <OptionsSheet
+                open={optionsOpen}
+                onOpenChange={setOptionsOpen}
+                picked={picked}
+                s={s}
+                onEditWorkout={() => {
+                  setOptionsOpen(false);
+                  setWorkoutOpen(true);
+                }}
+              />
+            )}
+            {picked && s.activity && (
+              <WorkoutSheet
+                open={workoutOpen}
+                onOpenChange={setWorkoutOpen}
+                activity={s.activity}
+                onSave={workout.save}
+              />
+            )}
           </div>
         </ViewTransition>
       )}

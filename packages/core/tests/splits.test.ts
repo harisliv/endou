@@ -26,7 +26,7 @@ describe('distance splits', () => {
 });
 
 describe('lap splits', () => {
-  const lap = (start: number, end: number, distance: number, effort: Lap['effort']): Lap => ({
+  const lap = (start: number, end: number, distance: number, role: Lap['role']): Lap => ({
     start,
     end,
     distance,
@@ -34,12 +34,12 @@ describe('lap splits', () => {
     avgHr: 150,
     avgWatts: null,
     avgCadence: null,
-    effort,
+    role,
   });
 
   test('use the watch laps, numbering only the moving ones', () => {
     const a = run(2000, 2.5);
-    a.laps = [lap(0, 400, 1000, 'work'), lap(400, 460, 0, 'rest'), lap(460, 800, 850, 'work')];
+    a.laps = [lap(0, 400, 1000, 'main'), lap(400, 460, 0, 'rest'), lap(460, 800, 850, 'main')];
     const splits = computeSplits(a, 'laps');
     expect(splits.map((s) => s.label)).toEqual(['LAP 1', 'REST', 'LAP 2']);
     expect(splits[1].rest).toBe(true);
@@ -48,7 +48,7 @@ describe('lap splits', () => {
 
   test('fall back to distance with fewer than two laps', () => {
     const a = run(2000, 2.5);
-    a.laps = [lap(0, 800, 2000, 'work')];
+    a.laps = [lap(0, 800, 2000, 'main')];
     expect(computeSplits(a, 'laps')[0].label).toBe('KM 1');
   });
 });

@@ -3,7 +3,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
-import { legActivity } from '@endou/core/model';
+import { withRoles } from '@endou/core/laps';
+import { legActivity, type LapRole } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
@@ -34,17 +35,24 @@ const DEFAULT_OPTIONS: StoryOptions = {
   poolLength: 25,
 };
 
-export function useStory(picked: Picked | null, prefs: Preferences, setPrefs: (p: Preferences) => void) {
-  const activity = picked?.activity ?? null;
+export function useStory(
+  picked: Picked | null,
+  roles: readonly LapRole[] | null | undefined,
+  prefs: Preferences,
+  setPrefs: (p: Preferences) => void,
+) {
+  const base = picked?.activity ?? null;
+  // The athlete's confirmed lap roles replace the suggested ones.
+  const activity = useMemo(() => base && withRoles(base, roles ?? null), [base, roles]);
   const [options, setOptions] = useState<StoryOptions>(DEFAULT_OPTIONS);
   const [map, setMap] = useState<{ key: string; map: StoryMap } | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
 
   // A new activity opens on its own view and leg; the athlete's other options stay.
   useEffect(() => {
-    if (!activity) return;
-    setOptions((o) => ({ ...o, ...openingStory(activity), splitBy: 'distance', poolLength: 25 }));
-  }, [activity]);
+    if (!base) return;
+    setOptions((o) => ({ ...o, ...openingStory(base), splitBy: 'distance', poolLength: 25 }));
+  }, [base]);
 
   const lapScenes = useMemo(() => (activity ? lapScenesFor(activity) : []), [activity]);
   const legsWithRoutes = useMemo(() => (activity ? routeLegs(activity) : []), [activity]);

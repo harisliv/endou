@@ -4,6 +4,7 @@ import type { Doc } from './_generated/dataModel';
 import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
 import { revoke } from './lib/stravaApi';
 import { unseal } from './lib/seal';
+import { forgetWorkouts } from './workouts';
 
 /** The caller's users row, or null when signed out or not created yet. */
 export async function currentUser(ctx: QueryCtx): Promise<Doc<'users'> | null> {
@@ -66,6 +67,7 @@ export const purge = internalMutation({
       .withIndex('by_user', (q) => q.eq('userId', userId))
       .unique();
     if (prefs) await ctx.db.delete(prefs._id);
+    await forgetWorkouts(ctx, userId);
     for (const s of await ctx.db
       .query('oauthStates')
       .withIndex('by_user', (q) => q.eq('userId', userId))
@@ -76,7 +78,7 @@ export const purge = internalMutation({
   },
 });
 
-/** Delete account: revoke Strava, delete the connection, preferences and user, then the WorkOS user. */
+/** Delete account: revoke Strava, delete the connection, preferences, lap roles and user, then the WorkOS user. */
 export const deleteAccount = action({
   args: {},
   handler: async (ctx): Promise<void> => {

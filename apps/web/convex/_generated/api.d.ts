@@ -16,6 +16,7 @@ import type * as limits from "../limits.js";
 import type * as preferences from "../preferences.js";
 import type * as strava from "../strava.js";
 import type * as users from "../users.js";
+import type * as workouts from "../workouts.js";
 
 import type {
   ApiFromModules,
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   preferences: typeof preferences;
   strava: typeof strava;
   users: typeof users;
+  workouts: typeof workouts;
 }>;
 
 /**

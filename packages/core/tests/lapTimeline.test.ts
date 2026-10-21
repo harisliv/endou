@@ -4,27 +4,27 @@ import { buildLapTimeline, lapFrameState, sessionFrame, storyLaps } from '../src
 import { pacing } from '../src/story/timeline';
 import { run } from './fixtures';
 
-const lap = (start: number, end: number, effort: Lap['effort']): Lap => ({
+const lap = (start: number, end: number, role: Lap['role']): Lap => ({
   start,
   end,
-  distance: effort === 'rest' ? 0 : (end - start) * 4,
-  avgSpeed: effort === 'rest' ? 0 : 4,
+  distance: role === 'rest' ? 0 : (end - start) * 4,
+  avgSpeed: role === 'rest' ? 0 : 4,
   avgHr: null,
   avgWatts: null,
   avgCadence: null,
-  effort,
+  role,
 });
 
 const session = () => {
   const a = run(4000, 4);
-  a.laps = [lap(0, 400, 'easy'), lap(400, 500, 'work'), lap(500, 560, 'rest'), lap(560, 660, 'work')];
+  a.laps = [lap(0, 400, 'warmup'), lap(400, 500, 'main'), lap(500, 560, 'rest'), lap(560, 660, 'main')];
   return a;
 };
 
 test('an activity without laps is one lap', () => {
   const a = run(1000, 2.5);
   expect(storyLaps(a)).toEqual([
-    expect.objectContaining({ start: 0, end: 400, distance: 1000, avgSpeed: 2.5, effort: 'work' }),
+    expect.objectContaining({ start: 0, end: 400, distance: 1000, avgSpeed: 2.5, role: 'main' }),
   ]);
 });
 

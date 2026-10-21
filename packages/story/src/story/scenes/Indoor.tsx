@@ -162,8 +162,8 @@ export function IndoorScene({
                   easing: Easing.out(Easing.cubic),
                 });
           const top = v === null ? base : base - (base - y(v)) * grow;
-          const fill = l.effort === 'work' ? 'url(#ride-bar)' : th.ink;
-          const opacity = l.effort === 'work' ? 1 : l.effort === 'easy' ? 0.1 : 0.05;
+          const fill = l.role === 'main' ? 'url(#ride-bar)' : th.ink;
+          const opacity = l.role === 'main' ? 1 : l.role === 'rest' ? 0.05 : 0.1;
           return (
             <g key={i}>
               {v !== null && i > current && (
@@ -192,7 +192,7 @@ export function IndoorScene({
                   opacity={0.04}
                 />
               )}
-              {i <= current && v !== null && l.effort === 'work' && (
+              {i <= current && v !== null && l.role === 'main' && (
                 <line x1={x0} x2={x1} y1={top} y2={top} stroke={color} strokeWidth={4} />
               )}
             </g>
@@ -239,7 +239,7 @@ export function IndoorScene({
       {laps.map((l, i) => {
         const v = values[i];
         const w = x(l.end) - x(l.start);
-        if (v === null || l.effort !== 'work' || w < 56 || i > current) return null;
+        if (v === null || l.role !== 'main' || w < 56 || i > current) return null;
         const show = interpolate(frame, [lapFrames[i + 1], lapFrames[i + 1] + 8], [0, 1], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',

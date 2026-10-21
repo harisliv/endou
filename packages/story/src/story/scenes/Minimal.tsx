@@ -41,7 +41,7 @@ function LapLine({ tl, frame }: { tl: LapTimeline; frame: number }) {
         const a = lineX(tl, tl.frames[i]) + (i ? 5 : 0);
         const b = lineX(tl, tl.frames[i + 1]) - 5;
         if (b <= a) return null;
-        const lw = lap.effort === 'rest' ? w * 0.45 : w;
+        const lw = lap.role === 'rest' ? w * 0.45 : w;
         const done = Math.min(b, Math.max(a, now));
         return (
           <g key={i}>
@@ -56,7 +56,7 @@ function LapLine({ tl, frame }: { tl: LapTimeline; frame: number }) {
               <path
                 d={`M${a} ${LINE_Y}H${done}`}
                 {...round}
-                stroke={lap.effort === 'work' ? t.accent : t.ink}
+                stroke={lap.role === 'main' ? t.accent : t.ink}
                 strokeWidth={lw}
                 strokeDasharray={dash}
               />
@@ -76,7 +76,7 @@ function runMotion(tl: LapTimeline) {
   for (let f = 0; f < MAX_FRAMES; f++) {
     const st = lapFrameState(f, tl);
     const lap = tl.laps[st.lap];
-    const rest = lap.effort === 'rest' || st.phase === 'intro' || st.phase === 'totals';
+    const rest = lap.role === 'rest' || st.phase === 'intro' || st.phase === 'totals';
     const e = rest ? 0 : lap.avgSpeed / top;
     moving[f] = rest ? 0 : 1;
     turns[f + 1] = turns[f] + (rest ? 0 : 0.9 + 0.9 * e) / FPS;

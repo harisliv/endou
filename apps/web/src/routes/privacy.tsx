@@ -40,12 +40,14 @@ function Privacy() {
           <b>What we store</b>: your account (email, name), your Strava connection (Strava athlete id, name, profile
           picture link and the access tokens that let endou read your Strava data, encrypted), and your story
           preferences (the themes you pick, the story length and, if you enter it, your max heart rate, used only to
-          colour heart-rate zones). Signed out, preferences stay in your browser&apos;s local storage instead.
+          colour heart-rate zones). Signed out, preferences stay in your browser&apos;s local storage instead. For an
+          activity whose laps you check, we store the Strava activity id and the lap types you set (warm-up, main, rest,
+          cool-down), nothing else about the activity.
         </li>
         <li>
-          <b>What we never store</b>: your activities, activity lists, GPS tracks or any other workout data. They pass
-          through our backend to your browser when you make a story, are used only there, and are gone when you close
-          the page.
+          <b>What we never store</b>: your activities, activity lists, GPS tracks, laps or any other workout data. They
+          pass through our backend to your browser when you make a story, are used only there, and are gone when you
+          close the page.
         </li>
         <li>
           <b>Videos</b> are rendered in your browser and saved to your device. We never receive them. You alone decide
@@ -114,9 +116,9 @@ function Privacy() {
       <h2>How long we keep it</h2>
       <p>
         Activity data lives only in your browser while you make a video and is gone when you close the page. Your Strava
-        connection is kept until you disconnect, revoke endou on Strava or delete your account. Your account and
-        preferences are kept until you delete your account. Hosting logs are kept for the providers&apos; standard
-        retention periods.
+        connection, and the lap types you set, are kept until you disconnect, revoke endou on Strava or delete your
+        account; deleting an activity on Strava also deletes its lap types here. Your account and preferences are kept
+        until you delete your account. Hosting logs are kept for the providers&apos; standard retention periods.
       </p>
 
       <h2>Disconnecting and deletion</h2>

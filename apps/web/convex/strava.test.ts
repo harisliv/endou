@@ -117,6 +117,7 @@ async function connect(who: Who, code: string, opts: { replace?: boolean; scope?
 }
 
 const connections = (t: ReturnType<typeof setup>['t']) => t.run((ctx) => ctx.db.query('stravaConnections').collect());
+const workouts = (t: ReturnType<typeof setup>['t']) => t.run((ctx) => ctx.db.query('workouts').collect());
 
 describe('linking rules', () => {
   test('an athlete linked to nobody gets connected, with sealed tokens', async () => {
@@ -275,21 +276,24 @@ describe('Strava reads', () => {
 });
 
 describe('disconnect, deauthorize, delete', () => {
-  test('Disconnect revokes and deletes the connection; the account and preferences stay', async () => {
+  test('Disconnect revokes and deletes the connection and lap roles; the account and preferences stay', async () => {
     const { t, as } = setup();
     const ann = as('ann');
     await connect(ann, 'code-athlete-1');
     await ann.mutation(api.preferences.set, { theme: { run: 'x' }, storyLength: 20, maxHr: 190 });
+    await ann.mutation(api.workouts.set, { activities: '11', roles: ['main'] });
     await ann.action(api.strava.disconnect, {});
     expect(revoked).toEqual(['refresh-1']);
     expect(await connections(t)).toHaveLength(0);
+    expect(await workouts(t)).toHaveLength(0);
     expect(await ann.query(api.users.me, {})).toEqual({ name: 'ann', email: 'ann@example.com' });
     expect(await ann.query(api.preferences.get, {})).toEqual({ theme: { run: 'x' }, storyLength: 20, maxHr: 190 });
   });
 
-  test("Strava's deauthorize webhook deletes the athlete's connection", async () => {
+  test("Strava's deauthorize webhook deletes the athlete's connection and lap roles", async () => {
     const { t, as } = setup();
     await connect(as('ann'), 'code-athlete-1');
+    await as('ann').mutation(api.workouts.set, { activities: '11', roles: ['main'] });
     const res = await t.fetch('/strava/webhook', {
       method: 'POST',
       body: JSON.stringify({
@@ -302,16 +306,25 @@ describe('disconnect, deauthorize, delete', () => {
     });
     expect(res.status).toBe(200);
     expect(await connections(t)).toHaveLength(0);
+    expect(await workouts(t)).toHaveLength(0);
   });
 
-  test('activity events are only acknowledged', async () => {
+  test('deleting an activity on Strava deletes the lap roles saved for it; other events are only acknowledged', async () => {
     const { t, as } = setup();
-    await connect(as('ann'), 'code-athlete-1');
-    const res = await t.fetch('/strava/webhook', {
-      method: 'POST',
-      body: JSON.stringify({ object_type: 'activity', object_id: 9, aspect_type: 'delete', owner_id: 1 }),
-    });
-    expect(res.status).toBe(200);
+    const ann = as('ann');
+    await connect(ann, 'code-athlete-1');
+    await ann.mutation(api.workouts.set, { activities: '9', roles: ['warmup', 'main'] });
+    await ann.mutation(api.workouts.set, { activities: '8+9', roles: ['main'] });
+    await ann.mutation(api.workouts.set, { activities: '10', roles: ['main', 'rest'] });
+    const event = (aspect_type: string) =>
+      t.fetch('/strava/webhook', {
+        method: 'POST',
+        body: JSON.stringify({ object_type: 'activity', object_id: 9, aspect_type, owner_id: 1 }),
+      });
+    expect((await event('update')).status).toBe(200);
+    expect(await workouts(t)).toHaveLength(3);
+    expect((await event('delete')).status).toBe(200);
+    expect((await workouts(t)).map((w) => w.activities)).toEqual(['10']);
     expect(await connections(t)).toHaveLength(1);
   });
 
@@ -328,6 +341,7 @@ describe('disconnect, deauthorize, delete', () => {
     const ann = as('ann');
     await connect(ann, 'code-athlete-1');
     await ann.mutation(api.preferences.set, { theme: {}, storyLength: 30, maxHr: null });
+    await ann.mutation(api.workouts.set, { activities: '11', roles: ['main'] });
     await ann.action(api.users.deleteAccount, {});
     expect(revoked).toEqual(['refresh-1']);
     expect(workosDeleted).toEqual(['user_ann']);
@@ -335,8 +349,32 @@ describe('disconnect, deauthorize, delete', () => {
       users: await ctx.db.query('users').collect(),
       connections: await ctx.db.query('stravaConnections').collect(),
       preferences: await ctx.db.query('preferences').collect(),
+      workouts: await ctx.db.query('workouts').collect(),
     }));
-    expect(left).toEqual({ users: [], connections: [], preferences: [] });
+    expect(left).toEqual({ users: [], connections: [], preferences: [], workouts: [] });
+  });
+});
+
+describe('lap roles', () => {
+  test('are kept per story and only for their owner', async () => {
+    const { as } = setup();
+    const ann = as('ann');
+    const bo = as('bo');
+    await ann.mutation(api.users.ensure, {});
+    await bo.mutation(api.users.ensure, {});
+    await ann.mutation(api.workouts.set, { activities: '11+12', roles: ['warmup', 'main', 'rest'] });
+    await ann.mutation(api.workouts.set, { activities: '11+12', roles: ['warmup', 'main', 'cooldown'] });
+    expect(await ann.query(api.workouts.get, { activities: '11+12' })).toEqual(['warmup', 'main', 'cooldown']);
+    expect(await ann.query(api.workouts.get, { activities: '11' })).toBeNull();
+    expect(await bo.query(api.workouts.get, { activities: '11+12' })).toBeNull();
+  });
+
+  test('refuse a malformed story key and signed-out callers', async () => {
+    const { t, as } = setup();
+    const ann = as('ann');
+    await ann.mutation(api.users.ensure, {});
+    await expect(ann.mutation(api.workouts.set, { activities: 'sample', roles: ['main'] })).rejects.toThrow();
+    await expect(t.mutation(api.workouts.set, { activities: '11', roles: ['main'] })).rejects.toThrow();
   });
 });
 

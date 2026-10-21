@@ -20,6 +20,7 @@ import { Icon } from './icons';
 import type { Preferences } from './prefs';
 import { Stage } from './Stage';
 import { useStory } from './useStory';
+import { useWorkout } from './useWorkout';
 
 type Mode = 'browse' | 'story';
 
@@ -48,7 +49,8 @@ export function App({
   const [error, setError] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const pickRef = useRef<string | null>(null);
-  const s = useStory(picked, prefs, setPrefs);
+  const workout = useWorkout(picked);
+  const s = useStory(picked, workout.roles, prefs, setPrefs);
 
   const go = useCallback((next: Mode) => {
     startTransition(() => {
@@ -94,7 +96,15 @@ export function App({
   return (
     <div className="device">
       <div className="screen" id="screen">
-        <Stage mode={mode} picked={picked} loading={loading} error={error} s={s} onBack={() => go('browse')} />
+        <Stage
+          mode={mode}
+          picked={picked}
+          loading={loading}
+          error={error}
+          s={s}
+          workout={workout}
+          onBack={() => go('browse')}
+        />
 
         {/* Hidden rather than unmounted in story mode, so the list keeps its activities. */}
         <ViewTransition default="browse">

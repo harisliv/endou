@@ -75,7 +75,7 @@ function lapSplits(activity: Activity, elev: ElevationProfile): Split[] {
   const pts = activity.points;
   let n = 0;
   return activity.laps.map((lap) => {
-    const rest = lap.effort === 'rest';
+    const rest = lap.role === 'rest';
     const i = Math.min(pts.length - 1, lowerBound(pts, lap.start));
     const label = rest ? 'REST' : `LAP ${++n}`;
     return makeSplit(

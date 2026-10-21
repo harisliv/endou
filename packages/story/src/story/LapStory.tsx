@@ -75,7 +75,7 @@ const BOX: Record<LapScene, SceneBox> = {
 };
 
 const effortColor = (t: Theme, lap: Lap) =>
-  lap.effort === 'work' ? t.accent : lap.effort === 'easy' ? dim(t, 0.75) : dim(t, 0.42);
+  lap.role === 'main' ? t.accent : lap.role === 'rest' ? dim(t, 0.42) : dim(t, 0.75);
 const lapName = (tl: LapTimeline, i: number) => (tl.numbers[i] === null ? 'REST' : `LAP ${tl.numbers[i]}`);
 
 export const LapStory: React.FC<LapStoryProps> = ({ theme, maxHr, ...props }) => (
@@ -104,7 +104,7 @@ function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProp
     extrapolateRight: 'clamp',
     easing: Easing.out(Easing.cubic),
   });
-  const resting = lap.effort === 'rest' && state.phase === 'draw';
+  const resting = lap.role === 'rest' && state.phase === 'draw';
   const totals = state.phase === 'totals' && (
     <LapTotals
       activity={activity}
@@ -272,7 +272,7 @@ function Header({
 
 /** "8 × 400 M" when the work laps share a distance, else "8 LAPS". */
 function sessionSummary(tl: LapTimeline, scene: LapScene): string | null {
-  const work = tl.laps.filter((l) => l.effort === 'work');
+  const work = tl.laps.filter((l) => l.role === 'main');
   if (work.length < 2) return null;
   const d = work[0].distance;
   const same = scene !== 'indoor' && d > 0 && work.every((l) => Math.abs(l.distance - d) <= Math.max(5, d * 0.03));
@@ -298,7 +298,7 @@ function SplitChips({
   const t = useTheme();
   const done = tl.laps
     .map((lap, i) => ({ lap, i }))
-    .filter(({ lap, i }) => frame >= tl.frames[i + 1] && lap.effort === 'work');
+    .filter(({ lap, i }) => frame >= tl.frames[i + 1] && lap.role === 'main');
   if (state.phase === 'totals' || done.length === 0) return null;
   const shown = done.slice(-3);
 
@@ -375,7 +375,7 @@ function LapPanel({
   const t = useTheme();
   const hrColor = useHrColor();
   const lap = tl.laps[state.lap];
-  const rest = lap.effort === 'rest';
+  const rest = lap.role === 'rest';
   const { i } = pointAt(activity, state.t);
   const p0 = activity.points[i];
   const p1 = activity.points[Math.min(i + 1, activity.points.length - 1)];
@@ -510,7 +510,7 @@ function LapStrip({ tl, state, frame }: { tl: LapTimeline; state: LapFrame; fram
     >
       {tl.laps.map((l, i) => {
         const w = Math.max(3, ((tl.frames[i + 1] - tl.frames[i]) / span) * usable);
-        const h = l.effort === 'rest' ? 8 : Math.max(12, (l.avgSpeed / top) * height);
+        const h = l.role === 'rest' ? 8 : Math.max(12, (l.avgSpeed / top) * height);
         const done = state.phase !== 'intro' && (i < state.lap || frame >= tl.frames[i + 1]);
         const current = i === state.lap && state.phase === 'draw';
         return (
@@ -569,11 +569,11 @@ function LapTotals({
   const numbered = tl.laps
     .map((lap, i) => ({ lap, n: tl.numbers[i] }))
     .filter((r): r is { lap: Lap; n: number } => r.n !== null);
-  let rows = numbered.length > 14 ? numbered.filter((r) => r.lap.effort === 'work') : numbered;
+  let rows = numbered.length > 14 ? numbered.filter((r) => r.lap.role === 'main') : numbered;
   const hidden = rows.length > 14 ? rows.length - 13 : 0;
   if (hidden) rows = rows.slice(0, 13);
   const score = (l: Lap) => (scene === 'indoor' ? (lapMetric(l, metric) ?? 0) : l.avgSpeed);
-  const work = numbered.filter((r) => r.lap.effort === 'work');
+  const work = numbered.filter((r) => r.lap.role === 'main');
   const best = work.length > 1 ? work.reduce((a, b) => (score(b.lap) > score(a.lap) ? b : a)).n : null;
   const rowH = Math.min(64, Math.floor(800 / (rows.length + (hidden ? 1 : 0))));
   const font = Math.round(rowH * 0.72);
@@ -642,7 +642,7 @@ function LapTotals({
                 alignItems: 'center',
                 gap: 20,
                 borderBottom: `2px solid ${dim(t, 0.1)}`,
-                opacity: appear(delay).opacity * (lap.effort === 'work' ? 1 : 0.55),
+                opacity: appear(delay).opacity * (lap.role === 'main' ? 1 : 0.55),
               }}
             >
               <span style={{ ...display(t, 'bold', font), width: font * 2.4, color: effortColor(t, lap) }}>L{n}</span>

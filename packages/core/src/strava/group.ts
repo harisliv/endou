@@ -1,7 +1,7 @@
 // Joins separate Strava activities (a swim, a ride, a run…) into one
 // multisport Activity with synthesized transitions.
 
-import type { Activity, Leg, LegKind, SceneHints, TrackPoint } from '../model';
+import type { Activity, Lap, Leg, LegKind, SceneHints, TrackPoint } from '../model';
 import { classifyLaps, type RawLap } from '../laps';
 import type { StravaActivity, StravaStreams } from './types';
 
@@ -56,7 +56,7 @@ export function buildActivity(parts: Part[]): Activity {
   const t0 = startMs(sorted[0].summary);
   const points: TrackPoint[] = [];
   const legs: Leg[] = [];
-  const laps: RawLap[] = [];
+  const laps: Lap[] = [];
   let distOffset = 0;
   let transitions = 0;
 
@@ -99,9 +99,11 @@ export function buildActivity(parts: Part[]): Activity {
         alt: typeof alt === 'number' ? alt : null,
       });
     });
+    // Roles come from pace, so each sport's laps are judged on their own.
+    const own: RawLap[] = [];
     for (const lap of streams.laps) {
       const start = (Date.parse(lap.start) - t0) / 1000;
-      laps.push({
+      own.push({
         start,
         end: start + lap.elapsed,
         distance: lap.distance,
@@ -111,6 +113,7 @@ export function buildActivity(parts: Part[]): Activity {
         avgCadence: lap.avgCadence === null ? null : Math.round(lap.avgCadence),
       });
     }
+    laps.push(...classifyLaps(own.sort((a, b) => a.start - b.start)));
     // The transition is drawn as a connector from the previous track's last point to this one's first.
     if (transition) {
       transition.firstPoint = Math.max(0, first - 1);
@@ -143,7 +146,7 @@ export function buildActivity(parts: Part[]): Activity {
     maxHr: hrs.length ? Math.max(...hrs) : null,
     legs,
     points,
-    laps: classifyLaps(laps.sort((a, b) => a.start - b.start)),
+    laps,
     hints: sorted.length === 1 ? hintsFor(sorted[0]) : {},
     isMultisport: legs.length > 1,
     hasGps: points.some((p) => p.lat !== null),

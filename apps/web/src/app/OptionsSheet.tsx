@@ -19,11 +19,13 @@ export function OptionsSheet({
   onOpenChange,
   picked,
   s,
+  onEditWorkout,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   picked: Picked;
   s: StoryState;
+  onEditWorkout: () => void;
 }) {
   const { activity, options, routeActivity } = s;
   if (!activity) return null;
@@ -59,6 +61,13 @@ export function OptionsSheet({
             )}
           </div>
 
+          {picked.ids.length > 0 && activity.laps.length > 1 && (
+            <Row label="Workout">
+              <button type="button" className="pill bg-panel" onClick={onEditWorkout}>
+                {activity.laps.length} laps
+              </button>
+            </Row>
+          )}
           {views.length > 1 && (
             <Row label="View">
               <Choice

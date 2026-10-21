@@ -1,45 +1,66 @@
-// Lap effort. Strava laps carry no intensity field, so it is guessed from pace.
+// Lap roles. Strava laps don't say which workout step they were, so the role is suggested from pace (or power)
+// and the athlete confirms or corrects it.
 
-import type { Lap } from './model';
+import type { Activity, Lap, LapRole } from './model';
 
-export type RawLap = Omit<Lap, 'effort'>;
+export type RawLap = Omit<Lap, 'role'>;
 
-/** Two effort groups must differ by at least this ratio before the slower one counts as easy. */
-const EASY_RATIO = 1.15;
+/** A lap this much slower than the next faster one starts the slower group, so back-to-back pace changes stay main. */
+const GAP = 1.2;
+/** Shorter laps (strides, a stray lap-button press) don't decide where the main laps end. */
+const MIN_REFERENCE_SECONDS = 30;
+/** Watch auto-lap distances: every km, mile or 5 km. Hills change an auto-lap's pace, not the workout. */
+const AUTO_LAP_METERS = [1000, 1609.34, 5000];
+const AUTO_LAP_TOLERANCE = 0.02;
 
 export function classifyLaps(laps: RawLap[]): Lap[] {
-  const isRest = (l: RawLap) => l.distance < 1 && !(l.avgWatts && l.avgWatts > 0);
-  const moving = laps.filter((l) => !isRest(l));
+  const roles = suggestRoles(laps);
+  return laps.map((l, i) => ({ ...l, role: roles[i] }));
+}
+
+/**
+ * Main laps are the fastest group: walking down from the fastest lap, it ends at the first drop of GAP or more.
+ * Slower laps before the first main lap are warm-up, after the last one cool-down, and in between rest.
+ */
+export function suggestRoles(laps: RawLap[]): LapRole[] {
+  const standing = (l: RawLap) => l.distance < 1 && !(l.avgWatts && l.avgWatts > 0);
+  const moving = laps.filter((l) => !standing(l));
   // A trainer without a speed sensor records no distance at all; nothing is rest then.
-  if (moving.length === 0) return laps.map((l) => ({ ...l, effort: 'work' }));
+  if (moving.length === 0 || autoLaps(laps)) return laps.map(() => 'main');
 
   const useWatts = moving.every((l) => l.avgWatts !== null && l.avgWatts > 0);
   const metric = (l: RawLap) => (useWatts ? l.avgWatts! : l.avgSpeed);
-  const split = effortSplit(moving.map(metric));
-  return laps.map((l) => ({
-    ...l,
-    effort: isRest(l) ? 'rest' : split !== null && metric(l) < split ? 'easy' : 'work',
-  }));
+  const long = moving.filter((l) => l.end - l.start >= MIN_REFERENCE_SECONDS);
+  const cutoff = mainCutoff((long.length ? long : moving).map(metric));
+  const main = laps.map((l) => !standing(l) && metric(l) >= cutoff);
+
+  const first = main.indexOf(true);
+  const last = main.lastIndexOf(true);
+  return main.map((m, i) => (m ? 'main' : i < first ? 'warmup' : i > last ? 'cooldown' : 'rest'));
 }
 
-/** Threshold between a slow and a fast group (Otsu's method), or null when the laps are one steady effort. */
-function effortSplit(values: number[]): number | null {
-  const v = values.filter((x) => x > 0).sort((a, b) => a - b);
-  if (v.length < 2) return null;
-  let best = -1;
-  let at = 0;
-  for (let k = 1; k < v.length; k++) {
-    const lo = mean(v.slice(0, k));
-    const hi = mean(v.slice(k));
-    const score = k * (v.length - k) * (hi - lo) ** 2;
-    if (score > best) {
-      best = score;
-      at = k;
-    }
+/** Midway across the first big drop from the fastest value down, or 0 when there is none (all main). */
+function mainCutoff(values: number[]): number {
+  const v = [...values].sort((a, b) => b - a);
+  for (let i = 1; i < v.length; i++) {
+    if (v[i - 1] >= v[i] * GAP) return (v[i - 1] + v[i]) / 2;
   }
-  const lo = mean(v.slice(0, at));
-  const hi = mean(v.slice(at));
-  return hi / lo >= EASY_RATIO ? (v[at - 1] + v[at]) / 2 : null;
+  return 0;
 }
 
-const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+/** Every lap but the last is one auto-lap distance. */
+function autoLaps(laps: RawLap[]): boolean {
+  const full = laps.slice(0, -1);
+  return (
+    full.length >= 2 &&
+    AUTO_LAP_METERS.some((m) => full.every((l) => Math.abs(l.distance - m) <= m * AUTO_LAP_TOLERANCE))
+  );
+}
+
+/** The activity with the athlete's own lap roles; ignored when they no longer match its laps. */
+export function withRoles(activity: Activity, roles: readonly LapRole[] | null): Activity {
+  if (!roles || roles.length !== activity.laps.length || roles.every((r, i) => r === activity.laps[i].role)) {
+    return activity;
+  }
+  return { ...activity, laps: activity.laps.map((l, i) => ({ ...l, role: roles[i] })) };
+}

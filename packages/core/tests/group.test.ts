@@ -161,8 +161,8 @@ describe('buildActivity', () => {
       { summary: runS, streams },
     ]);
     expect(a.laps).toEqual([
-      expect.objectContaining({ start: 5100, end: 5400, avgHr: 150, avgCadence: 86, effort: 'work' }),
-      expect.objectContaining({ start: 5400, effort: 'rest' }),
+      expect.objectContaining({ start: 5100, end: 5400, avgHr: 150, avgCadence: 86, role: 'main' }),
+      expect.objectContaining({ start: 5400, role: 'cooldown' }),
     ]);
   });
 

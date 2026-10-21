@@ -1,5 +1,5 @@
-// Strava's webhook. Deauthorizations delete the athlete's connection (Policy 7.4); activity events are only
-// acknowledged, since no activity data is stored. Strava wants a 200 within two seconds.
+// Strava's webhook. Deauthorizations delete the athlete's connection (Policy 7.4) and deleted activities their
+// saved lap roles; other activity events are only acknowledged. Strava wants a 200 within two seconds.
 
 import { httpRouter } from 'convex/server';
 import { internal } from './_generated/api';
@@ -40,6 +40,12 @@ http.route({
     if (!event || typeof event.owner_id !== 'number') return json({ error: 'Bad event.' }, 400);
     if (event.object_type === 'athlete' && event.updates?.authorized === 'false') {
       await ctx.runMutation(internal.strava.forgetAthlete, { athleteId: event.owner_id });
+    }
+    if (event.object_type === 'activity' && event.aspect_type === 'delete') {
+      await ctx.runMutation(internal.workouts.forgetActivity, {
+        athleteId: event.owner_id,
+        activityId: event.object_id,
+      });
     }
     return json({ ok: true });
   }),

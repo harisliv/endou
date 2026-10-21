@@ -22,7 +22,7 @@ export function storyLaps(activity: Activity): Lap[] {
       avgHr: activity.avgHr,
       avgWatts: null,
       avgCadence: null,
-      effort: 'work',
+      role: 'main',
     },
   ];
 }
@@ -42,7 +42,7 @@ export type LapTimeline = {
 export function buildLapTimeline(activity: Activity, pacing: Pacing): LapTimeline {
   const { introEnd, drawEnd } = pacing;
   const laps = storyLaps(activity);
-  const weights = laps.map((l) => Math.sqrt(l.end - l.start) * (l.effort === 'rest' ? REST_WEIGHT : 1));
+  const weights = laps.map((l) => Math.sqrt(l.end - l.start) * (l.role === 'rest' ? REST_WEIGHT : 1));
   const sum = weights.reduce((a, w) => a + w, 0) || 1;
   const frames = [introEnd];
   for (const w of weights) frames.push(frames[frames.length - 1] + (w / sum) * (drawEnd - introEnd));
@@ -55,7 +55,7 @@ export function buildLapTimeline(activity: Activity, pacing: Pacing): LapTimelin
     d += l.distance;
   }
   let n = 0;
-  const numbers = laps.map((l) => (l.effort === 'rest' ? null : ++n));
+  const numbers = laps.map((l) => (l.role === 'rest' ? null : ++n));
   return { laps, pacing, frames, startDist, numbers, workCount: n };
 }
 

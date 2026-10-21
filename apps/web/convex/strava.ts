@@ -20,6 +20,7 @@ import {
   tokenRequest,
 } from './lib/stravaApi';
 import { currentUser } from './users';
+import { forgetWorkouts } from './workouts';
 
 const STATE_TTL = 10 * 60_000;
 /** Refresh the access token when it expires within this. */
@@ -122,7 +123,10 @@ export const link = internalMutation({
       .withIndex('by_user', (q) => q.eq('userId', userId))
       .unique();
     if (mine && !replace) return { outcome: { result: 'different' }, revokeEnc: null };
-    if (mine) await ctx.db.delete(mine._id);
+    if (mine) {
+      await ctx.db.delete(mine._id);
+      await forgetWorkouts(ctx, userId);
+    }
     await ctx.db.insert('stravaConnections', { userId, ...connection, connectedAt: Date.now() });
     return { outcome: { result: mine ? 'replaced' : 'connected' }, revokeEnc: mine?.refreshEnc ?? null };
   },
@@ -174,10 +178,14 @@ export const updateTokens = internalMutation({
   },
 });
 
+/** The connection goes, and with it the lap roles saved for its activities. */
 export const removeConnection = internalMutation({
   args: { id: v.id('stravaConnections') },
   handler: async (ctx, { id }) => {
-    if (await ctx.db.get(id)) await ctx.db.delete(id);
+    const c = await ctx.db.get(id);
+    if (!c) return;
+    await ctx.db.delete(id);
+    await forgetWorkouts(ctx, c.userId);
   },
 });
 
@@ -259,7 +267,7 @@ export const streams = action({
   handler: (ctx, { id }): Promise<StravaStreams> => read(ctx, 2, (token) => activityStreams(token, id)),
 });
 
-/** Disconnect: revoke at Strava and delete the connection. The account, preferences and subscription stay. */
+/** Disconnect: revoke at Strava and delete the connection and lap roles. The account, preferences and subscription stay. */
 export const disconnect = action({
   args: {},
   handler: async (ctx): Promise<void> => {
@@ -271,7 +279,7 @@ export const disconnect = action({
   },
 });
 
-/** Strava's deauthorize event: the athlete revoked endou on strava.com, so their connection goes. */
+/** Strava's deauthorize event: the athlete revoked endou on strava.com, so their connection and lap roles go. */
 export const forgetAthlete = internalMutation({
   args: { athleteId: v.number() },
   handler: async (ctx, { athleteId }) => {
@@ -279,7 +287,9 @@ export const forgetAthlete = internalMutation({
       .query('stravaConnections')
       .withIndex('by_athlete', (q) => q.eq('athleteId', athleteId))
       .unique();
-    if (c) await ctx.db.delete(c._id);
+    if (!c) return;
+    await ctx.db.delete(c._id);
+    await forgetWorkouts(ctx, c.userId);
   },
 });
 
