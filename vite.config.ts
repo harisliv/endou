@@ -1,20 +1,41 @@
-import { defineConfig } from "vite-plus";
+import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
   fmt: {
+    singleQuote: true,
+    printWidth: 120,
     ignorePatterns: [
-      "legacy/**",
-      "**/routeTree.gen.ts",
-      "**/convex/_generated/**",
-      "**/*.md",
-      ".claude/**",
+      // One theme or font per line reads better than the wrapped form.
+      '**/story/themes.ts',
+      '**/story/fonts.ts',
+      'legacy/**',
+      '**/routeTree.gen.ts',
+      '**/convex/_generated/**',
+      '**/*.md',
+      '.claude/**',
     ],
   },
   lint: {
-    ignorePatterns: ["legacy/**", "**/routeTree.gen.ts", "**/convex/_generated/**"],
-    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
-    rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+    ignorePatterns: ['legacy/**', '**/routeTree.gen.ts', '**/convex/_generated/**'],
+    jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
+    rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
     options: { typeAware: true, typeCheck: true },
+    overrides: [
+      {
+        // Domain logic stays plain TypeScript so a native app can share it.
+        // DOM globals are kept out by packages/core/tsconfig.json (lib ES2023 only).
+        files: ['packages/core/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              paths: ['react', 'react-dom', 'remotion'],
+              patterns: ['@remotion/*', 'react-dom/*', '@endou/story', '@endou/story/*'],
+            },
+          ],
+        },
+      },
+    ],
   },
   run: {
     cache: true,

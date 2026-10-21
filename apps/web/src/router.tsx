@@ -1,12 +1,8 @@
-import { createRouter } from "@tanstack/react-router";
-import {
-  AuthKitProvider,
-  useAccessToken,
-  useAuth,
-} from "@workos/authkit-tanstack-react-start/client";
-import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
-import { useCallback, useMemo } from "react";
-import { routeTree } from "./routeTree.gen";
+import { createRouter } from '@tanstack/react-router';
+import { AuthKitProvider, useAccessToken, useAuth } from '@workos/authkit-tanstack-react-start/client';
+import { ConvexProviderWithAuth, ConvexReactClient } from 'convex/react';
+import { useCallback, useMemo } from 'react';
+import { routeTree } from './routeTree.gen';
 
 export function getRouter() {
   const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL);
@@ -46,7 +42,7 @@ function useAuthFromWorkOS() {
   );
 }
 
-declare module "@tanstack/react-router" {
+declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof getRouter>;
   }

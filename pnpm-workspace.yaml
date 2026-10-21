@@ -5,20 +5,20 @@ packages:
 catalogMode: prefer
 
 catalog:
-  "@types/node": ^24
+  '@types/node': ^24
   typescript: 7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@1.3.0
   vite-plus: 1.3.0
 overrides:
-  vite@*: "catalog:"
+  vite@*: 'catalog:'
 peerDependencyRules:
   allowAny:
     - vite
   allowedVersions:
-    vite: "*"
+    vite: '*'
 minimumReleaseAgeExclude:
-  - "@workos/authkit-session@0.8.0"
-  - "@workos/authkit-tanstack-react-start@0.12.0"
+  - '@workos/authkit-session@0.8.0'
+  - '@workos/authkit-tanstack-react-start@0.12.0'
 allowBuilds:
   # The platform binary ships as @esbuild/<platform>; its postinstall is not needed.
   esbuild: false

@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useAuth } from "@workos/authkit-tanstack-react-start/client";
-import { useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
+import { createFileRoute } from '@tanstack/react-router';
+import { useAuth } from '@workos/authkit-tanstack-react-start/client';
+import { useQuery } from 'convex/react';
+import { api } from '../../convex/_generated/api';
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute('/')({
   ssr: false,
   component: Home,
 });

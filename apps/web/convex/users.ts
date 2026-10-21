@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { mutation, query } from './_generated/server';
 
 export const me = query({
   args: {},
@@ -6,8 +6,8 @@ export const me = query({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
     return await ctx.db
-      .query("users")
-      .withIndex("by_workos", (q) => q.eq("workosUserId", identity.subject))
+      .query('users')
+      .withIndex('by_workos', (q) => q.eq('workosUserId', identity.subject))
       .unique();
   },
 });
@@ -17,15 +17,15 @@ export const ensure = mutation({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error("Not signed in");
+    if (!identity) throw new Error('Not signed in');
     const existing = await ctx.db
-      .query("users")
-      .withIndex("by_workos", (q) => q.eq("workosUserId", identity.subject))
+      .query('users')
+      .withIndex('by_workos', (q) => q.eq('workosUserId', identity.subject))
       .unique();
     if (existing) return existing._id;
-    return await ctx.db.insert("users", {
+    return await ctx.db.insert('users', {
       workosUserId: identity.subject,
-      email: identity.email ?? "",
+      email: identity.email ?? '',
       name: identity.name,
       createdAt: Date.now(),
     });
