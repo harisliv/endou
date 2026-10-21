@@ -1,30 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useAuth } from '@workos/authkit-tanstack-react-start/client';
-import { useQuery } from 'convex/react';
-import { api } from '../../convex/_generated/api';
+import { App } from '../app/App';
+import { usePreferences } from '../app/usePreferences';
+import { useSession } from '../app/useSession';
 
 export const Route = createFileRoute('/')({
+  // Remotion and WebCodecs are browser-only, so server rendering buys nothing here.
   ssr: false,
   component: Home,
 });
 
 function Home() {
-  const { user, signOut } = useAuth();
-  const identity = useQuery(api.users.identity);
-  return (
-    <main className="p-6 font-sans">
-      <h1 className="text-2xl font-bold">endou</h1>
-      {user ? (
-        <>
-          <p>Signed in as {user.email}</p>
-          <pre data-testid="identity">{JSON.stringify(identity ?? null)}</pre>
-          <button type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </>
-      ) : (
-        <a href="/auth/sign-in">Sign in</a>
-      )}
-    </main>
-  );
+  const session = useSession();
+  const [prefs, setPrefs] = usePreferences(!!session.account);
+  return <App session={session} prefs={prefs} setPrefs={setPrefs} />;
 }

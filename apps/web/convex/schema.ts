@@ -30,8 +30,11 @@ export default defineSchema({
     state: v.string(),
     userId: v.id('users'),
     expiresAt: v.number(),
+    /** The athlete confirmed replacing the Strava account already connected. */
+    replace: v.optional(v.boolean()),
   })
     .index('by_state', ['state'])
+    .index('by_user', ['userId'])
     .index('by_expiry', ['expiresAt']),
 
   preferences: defineTable({
