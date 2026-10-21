@@ -9,22 +9,22 @@ Written against the API Agreement and API Policy dated 2026-06-01, the Brand Gui
 
 Hi Strava Developer team,
 
-I'm Haris, a Strava subscriber and the developer of endou (Client ID 244627). Section 2.2 of the API Agreement invites developers to get in touch when unsure about a use case, so I'd like to confirm a few points now. The web app already works with a few test athletes; the paid tier, themes and mobile apps come next, and I'd rather build them the way you expect than ask after the fact.
+I'm Haris, a Strava subscriber and the developer of endou (Client ID 244627). Section 2.2 of the API Agreement invites developers to get in touch when unsure about a use case, so I'd like to confirm a few points now. The web app already works with a few test athletes; the paid tier and the mobile apps come next, and I'd rather build them the way you expect than ask after the fact.
 
 **What endou does**
 
-endou turns an athlete's own workout into a short, designed video they keep. Examples: a track session told lap by lap, a pool set length by length, an indoor ride, or a whole triathlon with every leg and transition in one story. The athlete connects Strava, picks an activity, and gets an MP4 on their own device. Choosable visual themes and the iOS and Android apps are in progress.
+endou turns an athlete's own workout into a short, designed video they keep. Examples: a run told kilometre by kilometre with its pace, a track session lap by lap, a pool set length by length, an indoor ride by its power, or one leg of a triathlon. The athlete connects Strava, picks an activity and a visual theme, and gets an MP4 on their own device. The iOS and Android apps are in progress.
 
-It's built to complement Strava, not replicate it. There's no feed, social graph, leaderboard, segment or route feature, and no 3D aerial terrain replay, which Strava already does well with Flyover. We focus on what a map can't show: laps, splits, pace and heart-rate rhythm, and multisport transitions, in visual styles the athlete chooses.
+It's built to complement Strava, not replicate it. There's no feed, social graph, leaderboard, segment or route feature, and no 3D aerial terrain replay, which Strava already does well with Flyover. We focus on what a map can't show: laps, splits, pace and heart-rate rhythm, in visual styles the athlete chooses.
 
 **How we handle Strava Data**
 
 - Each athlete sees only their own data. We host no public pages, profiles or share links, and nothing about one athlete is ever shown to another.
 - We request `activity:read`, not `read_all`. Privacy-zone data and "Only You" activities are never fetched, so a video can't reveal a hidden start or finish.
-- We keep no database of Strava Data. The connection's tokens are stored encrypted on the athlete's own device. Activity data is fetched only when they make a video, and it's rendered there. If we later add server rendering for older phones, the data will be held only for that render and the file deleted within 24 hours.
+- We keep no database of Strava Data. The connection's tokens are stored encrypted on the athlete's own device. Activity data is fetched from Strava only while they use endou, passes through our server without being stored, and the video is rendered on their device. If we later add server rendering for older phones, the data will be held only for that render and the file deleted within 24 hours.
 - Disconnecting revokes access through `oauth/revoke` and tells the athlete in writing that nothing is retained. Our webhook receives deauthorizations and deletions.
 - Strava Data is never used with any AI system, in analytics or in advertising, and is never sold or shared.
-- We use bearer-header tokens, the official Connect with Strava button and "View on Strava" links, and every screen links back to the athlete's Strava account. Garmin-recorded activities carry "Garmin [device model]" under the title of every frame, as Garmin's guidelines require. Every video made from Strava data ends with a static "Powered by Strava" credit.
+- We use bearer-header tokens, the official Connect with Strava button and "View on Strava" links, and the app links back to the athlete's Strava account. Garmin-recorded activities carry "Garmin [device model]" under the title of every frame, as Garmin's guidelines require. Every video made from Strava data ends with a static "Powered by Strava" credit.
 
 **What I'd like to confirm**
 
@@ -42,9 +42,9 @@ My Strava account (owner of Client ID 244627) is livieratos_haris@yahoo.com.
 
 ---
 
-## Status of every claim (2026-10-11)
+## Status of every claim (rechecked 2026-10-15)
 
-All claims are live on https://endou.vercel.app (deployed 2026-10-11).
+Checked against the live site https://endou.vercel.app and Strava's docs on 2026-10-15. API Agreement and Policy are still the 2026-06-01 versions; no Strava changelog entries since 2026-09-01. The panel wording fix ("fetched only while you use endou") is local and goes live with the next deploy.
 
 | Claim in the email | Rule | Where |
 |---|---|---|
@@ -55,7 +55,7 @@ All claims are live on https://endou.vercel.app (deployed 2026-10-11).
 | No database; tokens on the athlete's device | Policy §5.5, §6.2 | Sealed HttpOnly cookie (web). The mobile apps must use secure device storage. |
 | Consent disclosure before connecting | Policy §2.1 | Text under the Connect button |
 | Links back to Strava, support contact | Policy §2.4 | "Open Strava", "Manage access on Strava", footer contact |
-| Garmin "[device model]" on every frame | Policy §4.4 + Garmin guidelines | `DeviceCredit` in all stories (check once on a real Garmin activity) |
+| Garmin "[device model]" on every frame | Policy §4.4 + Garmin guidelines | `DeviceCredit` in all three stories; seen live as "GARMIN FORERUNNER 965" on a real activity (2026-10-15) |
 | Static "Powered by Strava" closing credit | Brand Guidelines §1.2, §4 | `SourceCredits` |
 | Official Connect with Strava button | Brand Guidelines §1.1 | `public/brand/btn_strava_connect_with_orange.svg` |
 | Privacy policy (GDPR, Strava usage-data statement) | Policy §6.5, §7.3 | `/privacy.html` |
