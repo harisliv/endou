@@ -1,0 +1,20 @@
+{
+  "name": "@endou/story",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Remotion compositions. Render-safe inline styles only: no Tailwind, shadcn or Motion.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.tsx"
+  },
+  "scripts": {
+    "test": "vp test --passWithNoTests"
+  },
+  "dependencies": {
+    "@endou/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
