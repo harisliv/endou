@@ -144,7 +144,7 @@ export function StravaPanel({
         {/* Strava API Policy 2.1: what we collect, how, and how to withdraw or delete, before connecting. */}
         <p className="consent">
           Connecting lets endou read your activity list and, for the activities you pick, the time, distance, GPS track, speed, heart rate,
-          power and laps, plus your name and the recording device. It is fetched from Strava only when you make a story, used only to build your
+          power and laps, plus your name and the recording device. It is fetched from Strava only while you use endou, used only to build your
           video on your device, and never stored by us. Privacy zones and "Only You" activities are never fetched. You can withdraw any time with
           Disconnect in the account menu (top right) or under <a href="https://www.strava.com/settings/apps" target="_blank" rel="noreferrer">My Apps on Strava</a>; to ask
           for deletion or a copy of your data, email <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.com</a> and we confirm in
