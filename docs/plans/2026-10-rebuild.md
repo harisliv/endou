@@ -1,0 +1,205 @@
+# Rebuild plan: TanStack Start + Vite+ + Convex + WorkOS
+
+Written 2026-10-21. The code in this repo gets replaced in place (same repo, same Vercel project, same domain). The stories, scenes and themes, i.e. everything the user sees inside the 1080×1920 frame, are ported unchanged; the app around them is rebuilt.
+
+---
+
+## 1. Decisions
+
+| Layer | Pick | Version to pin | Notes |
+|---|---|---|---|
+| Toolchain | **Vite+** (`vp`) | 1.0.x (stable 2026-09-28) | One config for dev, build (Rolldown), test (Vitest), lint (Oxlint), format (Oxfmt), tasks. VoidZero is now owned by Cloudflare; MIT licence unchanged. |
+| Framework | **TanStack Start** | `@tanstack/react-start` ≥ 1.169.1, `@tanstack/start-server-core` ≥ 1.169.39 | 1.0 stable 2026-10-13. The second pin carries the server-function XSS fix from the RC line. |
+| React | **19.3** | 19.3.x | `<ViewTransition>` and `addTransitionType` are stable. |
+| UI kit | **shadcn/ui + Base UI** | shadcn CLI v4 | Pass `--base base-ui` explicitly: sources disagree on whether Base UI or Radix is the default. |
+| Motion | **Animate UI** (Base UI variants) + React `<ViewTransition>` | latest | Animate UI animates components with Motion; ViewTransition animates screen changes. They don't overlap (see §6). |
+| Styling | Tailwind v4 | 4.x | App shell only. Never inside story components (§6). |
+| Backend + DB | **Convex** | latest | Strava proxy, tokens, preferences, webhook, later billing. |
+| Auth | **WorkOS AuthKit** wrapping Strava | `@workos/authkit-tanstack-react-start` (pin; see §3) | Blocked on a spike, see §3. |
+| Video | Remotion 4 (`player`, `web-renderer`, `google-fonts`) | 4.0.534+ | Unchanged. |
+| Hosting | Vercel (Start via Nitro) + Convex cloud | | `endou.vercel.app` keeps serving the old app until cutover (§9). |
+
+Not now: Capacitor / any native shell. Native stays possible because of the rules in §7.
+
+---
+
+## 2. Target layout
+
+A Vite+ workspace, so a native app can join later without moving code again.
+
+```
+apps/web/                     TanStack Start app
+  src/routes/                 file routes (see §5)
+  src/components/ui/          shadcn + Animate UI (generated, owned by us)
+  src/app/                    app shell: browse, story screen, sheets, account
+  src/styles.css              Tailwind + glass tokens (--glass, --blur)
+  convex/                     Convex functions + schema (lives next to the app that deploys it)
+packages/core/                plain TS, no DOM, no React. Shared with a future native app
+  model.ts laps.ts splits.ts hrZones.ts
+  strava/group.ts strava/types.ts
+  story/timeline.ts lapTimeline.ts splitsTimeline.ts piecesLayout.ts themes.ts format.ts route.ts camera.ts
+  story/scenes/perspective.ts
+packages/story/               Remotion compositions (React DOM, render-safe styling only)
+  SplitsStory.tsx PiecesStory.tsx LapStory.tsx ui.tsx fonts.ts scenes/*.tsx
+  map/buildMap.ts map/tiles.ts
+  export/exportVideo.ts
+  demo.ts                     sample + ?demo activities
+```
+
+`packages/core` has a lint rule (Oxlint `no-restricted-imports`) that bans `react`, `react-dom`, `remotion` and DOM globals, so the "plain TypeScript" rule from CLAUDE.md is enforced, not just written down.
+
+### Where today's files go
+
+| Today | New home | Change |
+|---|---|---|
+| `src/model.ts`, `laps.ts`, `splits.ts`, `hrZones.ts`, `strava/group.ts`, `strava/types.ts`, `story/*timeline.ts`, `piecesLayout.ts`, `themes.ts`, `format.ts`, `route.ts`, `camera.ts`, `scenes/perspective.ts` | `packages/core` | Move as is, plus unit tests |
+| `src/story/*.tsx`, `scenes/*.tsx`, `ui.tsx`, `fonts.ts`, `map/*`, `export/exportVideo.ts`, `strava/demo.ts` | `packages/story` | Move as is |
+| `src/App.tsx` (808 lines) | `apps/web/src/app/*` | Rewrite, split into screens, shadcn/Animate UI |
+| `src/strava/StravaPanel.tsx`, `AccountPanel.tsx`, `ThemeGallery.tsx` | `apps/web/src/app/*` | Rewrite on shadcn primitives, same behaviour |
+| `src/styles.css` | `apps/web/src/styles.css` | Glass tokens become Tailwind theme tokens |
+| `server/strava.ts`, `server/session.ts`, `api/strava/[action].ts` | `apps/web/convex/strava.ts` + auth routes | Rewrite: tokens move from cookie to Convex (§4) |
+| `src/strava/api.ts` | Convex `useQuery` / `useAction` | Rewrite |
+| `public/privacy.html`, `terms.html` | Start routes `/privacy`, `/terms` (prerendered) | Content updated (§8) |
+| localStorage: theme, story length, max HR | Convex `preferences` once signed in; localStorage stays as the signed-out fallback | |
+
+---
+
+## 3. Auth: WorkOS wrapping Strava (spike first, it's a blocker)
+
+**Goal:** one tap, "Sign in with Strava", that leaves the user with a WorkOS session (so Apple / Google / email sign-in, organisations and billing can be added later without a second user model).
+
+**What's verified:**
+- WorkOS social login has a fixed provider list (Google, Microsoft, GitHub, Apple, GitLab, LinkedIn, Slack, Xero). **Strava is not on it**, and Strava is plain OAuth 2.0, not OIDC.
+- WorkOS's "custom provider" feature exists for **Pipes** (data connections), not for AuthKit sign-in.
+- The User Management API can create a user **without a password**, with an `external_id` (the Strava athlete id).
+- **Strava doesn't return an email address**, so WorkOS users can't be matched by email.
+
+**What's not verified:** there is no documented way to mint a WorkOS session server-side for a user who authenticated somewhere else. Without that, "wrapping" means a hack (synthetic emails + Magic Auth) that we shouldn't ship.
+
+**Spike (half a day, before any port work):**
+1. Ask WorkOS support / docs: is there a token exchange or "authenticate with external identity" for AuthKit, or is a custom OAuth social connection on the roadmap?
+2. If yes: Strava OAuth in a Start server route → create/find WorkOS user by `external_id` → exchange for a session → AuthKit cookie. Convex validates the WorkOS JWT (`convex/auth.config.ts`).
+3. If no: **fall back to Convex custom JWT auth.** The Start server route does Strava OAuth, signs a short-lived JWT (`sub` = athlete id) with our own key, publishes the JWKS at `/.well-known/jwks.json`, and Convex trusts it as a custom JWT provider. WorkOS is added later as a *second* way in (Apple/Google/email), with "Connect Strava" linking the athlete to that user. Users still get one-tap Strava sign-in today.
+
+Either way: OAuth scope stays `read,activity:read`, and the `state` check, scope check and revoke-on-disconnect from `server/strava.ts` carry over.
+
+Known issues to plan around: `authkit-tanstack-start` #18 (Node-only `@workos-inc/node` leaking into the client bundle with Convex) and #45 (JWT issuer/audience mismatch with SDK 0.4.x → `getUserIdentity()` returns null). Start from WorkOS's `template-convex-tanstack-react-start-authkit`, pin the SDK, and test sign-in end to end on a preview deploy.
+
+---
+
+## 4. Convex: data and functions
+
+### Schema
+
+```ts
+athletes:     { athleteId, name, avatarUrl?, workosUserId?, createdAt }        index by athleteId, workosUserId
+stravaTokens: { athleteId, accessEnc, refreshEnc, expiresAt, scope }            index by athleteId
+preferences:  { athleteId, theme: Record<view, themeId>, storyLength, maxHr? }  index by athleteId
+```
+
+Later: `subscriptions` (billing), `renders` (server render jobs). Nothing else.
+
+**Never stored:** activity lists, streams, laps, track points. Strava's 7-day cache limit and "only shown to that user" rule make the browser the only place activity data lives. Tokens are encrypted at rest with AES-GCM (key in a Convex env var), on top of Convex's own encryption, so a leaked export doesn't leak Strava access.
+
+### Functions
+
+| Function | Kind | Replaces |
+|---|---|---|
+| `strava.me` | query | `GET /api/strava/me` |
+| `strava.activities({ page })` | action (fetches Strava, returns trimmed `StravaActivity[]`, no write) | `GET /api/strava/activities` |
+| `strava.streams({ id })` | action (same, `StravaStreams`) | `GET /api/strava/streams` |
+| `strava.disconnect` | action: revoke at Strava, delete tokens + preferences + athlete | `POST /api/strava/logout` |
+| `tokens.refresh` | internal mutation/action, called by the two actions when `expiresAt` is near | `withSession` |
+| `preferences.get` / `preferences.set` | query / mutation | localStorage |
+| `http.ts` `GET/POST /strava/webhook` | httpAction | `/api/strava/webhook` |
+
+The trimming code (Strava payload → `src/strava/types.ts` shapes) moves over unchanged. The webhook now **does real work**: `deauthorize` deletes the athlete's rows (the purge CLAUDE.md asks for "once a database holds anything keyed by athlete"); activity events are still only acknowledged.
+
+Rate limit: still 10 athletes, 200 reads / 15 min shared. Use `@convex-dev/rate-limiter` with a global bucket so one user can't burn the app's quota; keep the client-side "list stays mounted, never refetch" behaviour.
+
+---
+
+## 5. Routes (TanStack Start)
+
+| Route | Rendering | Content |
+|---|---|---|
+| `/` | `ssr: false` (client only) | The phone screen: sample story behind the start screen, browse, story mode. Remotion and WebCodecs are browser-only, so SSR buys nothing here. |
+| `/privacy`, `/terms` | prerendered | Today's static pages as routes |
+| `/auth/strava/login`, `/auth/strava/callback`, `/auth/logout` | server routes | §3 |
+| `/.well-known/jwks.json` | server route | Only if §3 lands on the fallback |
+| `?demo` | query param on `/` | Kept for dev and for trying every theme |
+
+Later, a marketing landing page can become an SSR route without touching the app.
+
+---
+
+## 6. UI rebuild
+
+Same screens, same behaviour as today (CLAUDE.md "One phone screen" and "Picking an activity"): browse layer over the dimmed story, inset-grouped glass list by day, multisport tick circles, playing row with equalizer bars, story mode with theme picker, options bottom sheet, play/scrub/length/Export, account panel.
+
+- **shadcn + Base UI** for: Drawer/Sheet (options sheet, account), Dialog, Tabs/Toggle Group (Video/Image, length pill), Slider (scrub, max HR), Avatar, Button, Sonner toasts.
+- **Animate UI** variants of the same primitives for component motion (sheet springs, toggle highlights, list press states, the equalizer).
+- **`<ViewTransition>`** for screen-level changes only: browse ↔ story (shared element: the tapped row's title morphs into the story header), opening the theme gallery. Every such state change goes through `startTransition` with `addTransitionType('to-story' | 'to-browse')` so the CSS can pick the direction. ViewTransition only fires on transitions, so the 30 fps Player updates never trigger it.
+- **Glass:** `--glass` / `--blur` become Tailwind tokens. Rule carried over: nothing between the stage and the glass may set `opacity`, `filter` or `mask`, so check Animate UI components don't animate opacity on a *parent* of the glass (animate the glass element itself).
+- **Mobile first:** build and review every screen at 390×844 first, then the desktop phone frame. Test in Safari iOS and Firefox from phase 3 on, not at the end.
+- **Hard boundary:** nothing from Tailwind, shadcn, Animate UI or Motion goes inside `packages/story`. The web renderer drops `z-index`, 3D, `backdrop-filter`, blend modes, SVG `url()` filters/clips; story components keep inline styles, SVG, transforms and theme-derived colours exactly as today.
+
+---
+
+## 7. Native-ready rules (for later)
+
+- Domain logic only in `packages/core`, enforced by lint (§2).
+- All server access goes through Convex functions with typed args. Convex has a React Native client, so a native app calls the same functions.
+- Auth never depends on cookies alone: Convex calls carry a bearer JWT, so a native app can hold that JWT in Keychain/Keystore.
+- ViewTransition, Motion and shadcn are web-only presentation; no business logic in them.
+- `exportVideo.ts` stays behind one interface (`exportStory(props, length) → Blob`) so a native encoder or server render can replace it.
+
+---
+
+## 8. Legal and Strava compliance
+
+Update before cutover, not after:
+- `privacy`: we now store, on Convex (US), the Strava athlete id, name, avatar URL, encrypted OAuth tokens and story preferences; WorkOS processes sign-in (if §3 uses it); Vercel hosts. What's still never stored: activities, streams, GPS. Deletion: Disconnect or revoking on Strava deletes everything (webhook).
+- `terms`: no change expected; re-read.
+- Scope unchanged, so no re-consent (Policy §7.2).
+- Credits (`SourceCredits`, `DeviceCredit`) and the "View on Strava" link are ported with the stories; check them in phase 2.
+- The webhook subscription moves to the Convex site URL (`https://<deployment>.convex.site/strava/webhook`): delete the old subscription and create the new one at cutover.
+
+---
+
+## 9. Phases
+
+Each phase ends with `vp check` (typecheck + lint + fmt) and `vp test` green, and a Vercel preview deploy.
+
+| # | Phase | Exit criteria |
+|---|---|---|
+| 0 | **Auth spike** (§3) + scaffold: `vp create` → Start, shadcn `--base base-ui`, Animate UI, Convex, workspace packages | Decision on §3 written into this doc. Empty app deploys to a Vercel preview with Convex dev |
+| 1 | **Port `packages/core`** + Vitest tests for `classifyLaps`, splits, `group` (multisport joining, T1/T2), `pacing()` for every length | ≥ 1 test per module; the repo gets its first test suite |
+| 2 | **Port `packages/story`**: Player preview, MP4 + PNG export, fonts, demo data | Every theme × view renders in `?demo`; an exported MP4 matches today's production frame by frame (side-by-side stills at intro, journey and totals) on 3 demo activities |
+| 3 | **App shell UI** (§6) on demo data | Feature parity with today's browse/story/options/account at 390 px and in the desktop frame; Safari iOS + Firefox checked |
+| 4 | **Convex Strava backend** (§4) + webhook | Real activities load; refresh works after token expiry; deauthorize on strava.com deletes the rows |
+| 5 | **Auth** per §3 | Sign in, sign out, disconnect, re-sign-in on preview; Convex `getUserIdentity()` non-null |
+| 6 | **Legal + cutover**: §8 updates, prod env vars, Strava callback domain check, webhook re-subscribe, merge to `main` | `endou.vercel.app` runs the new app; old API routes gone; CLAUDE.md rewritten for the new layout |
+
+Phases 1 and 2 can start while the phase 0 spike waits on WorkOS.
+
+---
+
+## 10. Risks
+
+| Risk | Mitigation |
+|---|---|
+| WorkOS can't wrap Strava | Fallback in §3 keeps one-tap Strava sign-in; WorkOS arrives later as a second way in |
+| Start 1.0 (8 days old) and Vite+ 1.0 (3 weeks) churn; Start had config rough edges under Vite+ in beta | Pin exact versions; phase 0 proves dev, build and deploy before porting; one Vitest copy (Vite+ #1391 double-instance 404) |
+| AuthKit + Convex SDK bugs (#18, #45) | Start from the official template, pin, test on preview |
+| Animate UI animating a parent's opacity kills the glass blur | Review each component against the §6 rule |
+| Strava quota shared by all users | Convex global rate limiter; no refetch on back navigation |
+| Story pixels drift during the port | Phase 2 exit criterion compares exports with production |
+
+---
+
+## 11. Needed from the owner
+
+- Convex account/team (or permission for me to run `npx convex dev` against yours) and a prod deployment.
+- WorkOS account, API key + client ID, and the answer to the §3 question if you ask them directly.
+- Vercel project env vars at cutover: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_WEBHOOK_VERIFY_TOKEN`, `CONVEX_DEPLOY_KEY`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`, `TOKEN_ENCRYPTION_KEY`.
