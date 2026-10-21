@@ -12,7 +12,11 @@ export const Route = createFileRoute('/auth/sign-in')({
         const returnPathname = params.get('returnPathname');
         const url = new URL(await getSignInUrl(returnPathname ? { data: { returnPathname } } : undefined));
         const provider = PROVIDERS[params.get('provider') ?? ''];
-        if (provider) url.searchParams.set('provider', provider);
+        if (provider) {
+          url.searchParams.set('provider', provider);
+          // WorkOS rejects a screen hint with any provider but authkit.
+          url.searchParams.delete('screen_hint');
+        }
         return new Response(null, { status: 307, headers: { Location: url.toString() } });
       },
     },
