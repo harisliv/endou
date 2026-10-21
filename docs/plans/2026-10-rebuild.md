@@ -15,7 +15,7 @@ Written 2026-10-21. The code in this repo gets replaced in place (same repo, sam
 | Motion | **Animate UI** (Base UI variants) + React `<ViewTransition>` | latest | Animate UI animates components with Motion; ViewTransition animates screen changes. They don't overlap (see §6). |
 | Styling | Tailwind v4 | 4.x | App shell only. Never inside story components (§6). |
 | Backend + DB | **Convex** | latest | Strava proxy, tokens, preferences, webhook, later billing. |
-| Auth | **WorkOS AuthKit** wrapping Strava | `@workos/authkit-tanstack-react-start` (pin; see §3) | Blocked on a spike, see §3. |
+| Auth | **WorkOS AuthKit**, then **Connect Strava** | `@workos/authkit-tanstack-react-start` (pin; see §3) | An endou account first (Apple, Google, email, passkey), Strava linked to it after. See §3. |
 | Video | Remotion 4 (`player`, `web-renderer`, `google-fonts`) | 4.0.534+ | Unchanged. |
 | Hosting | Vercel (Start via Nitro) + Convex cloud | | `endou.vercel.app` keeps serving the old app until cutover (§9). |
 
@@ -64,24 +64,57 @@ packages/story/               Remotion compositions (React DOM, render-safe styl
 
 ---
 
-## 3. Auth: WorkOS wrapping Strava (spike first, it's a blocker)
+## 3. Auth: an endou account first, then Connect Strava
 
-**Goal:** one tap, "Sign in with Strava", that leaves the user with a WorkOS session (so Apple / Google / email sign-in, organisations and billing can be added later without a second user model).
+Decided 2026-10-21. WorkOS can't sign people in with Strava (its social providers are a fixed list without Strava, and Strava isn't OIDC), and wrapping Strava in a WorkOS user would need fake emails and server-held passwords. So identity and data access are two steps:
 
-**What's verified:**
-- WorkOS social login has a fixed provider list (Google, Microsoft, GitHub, Apple, GitLab, LinkedIn, Slack, Xero). **Strava is not on it**, and Strava is plain OAuth 2.0, not OIDC.
-- WorkOS's "custom provider" feature exists for **Pipes** (data connections), not for AuthKit sign-in.
-- The User Management API can create a user **without a password**, with an `external_id` (the Strava athlete id).
-- **Strava doesn't return an email address**, so WorkOS users can't be matched by email.
+1. **Sign in** with WorkOS AuthKit: Apple, Google, email code or passkey. This creates the endou account and gives us a real email (receipts, support). Strava never returns one.
+2. **Connect Strava**: a full-screen step right after the first sign-in, with the official "Connect with Strava" button. It links one Strava athlete to the account.
 
-**What's not verified:** there is no documented way to mint a WorkOS session server-side for a user who authenticated somewhere else. Without that, "wrapping" means a hack (synthetic emails + Magic Auth) that we shouldn't ship.
+Why: the account, email and subscription survive a Strava disconnect or a change in Strava's API terms, and the native app's Apple Health / Health Connect users can have an account without Strava.
 
-**Spike (half a day, before any port work):**
-1. Ask WorkOS support / docs: is there a token exchange or "authenticate with external identity" for AuthKit, or is a custom OAuth social connection on the roadmap?
-2. If yes: Strava OAuth in a Start server route → create/find WorkOS user by `external_id` → exchange for a session → AuthKit cookie. Convex validates the WorkOS JWT (`convex/auth.config.ts`).
-3. If no: **fall back to Convex custom JWT auth.** The Start server route does Strava OAuth, signs a short-lived JWT (`sub` = athlete id) with our own key, publishes the JWKS at `/.well-known/jwks.json`, and Convex trusts it as a custom JWT provider. WorkOS is added later as a *second* way in (Apple/Google/email), with "Connect Strava" linking the athlete to that user. Users still get one-tap Strava sign-in today.
+Convex verifies the WorkOS JWT (`convex/auth.config.ts`); `ctx.auth.getUserIdentity().subject` is the WorkOS user id. `users` rows are created on first authenticated call (`users.ensure` mutation).
 
-Either way: OAuth scope stays `read,activity:read`, and the `state` check, scope check and revoke-on-disconnect from `server/strava.ts` carry over.
+### Connect flow
+
+```
+1. Signed in (WorkOS session cookie on endou.vercel.app)
+2. "Connect Strava" → Start route /auth/strava/start
+   → Convex mutation strava.beginConnect() as the user
+       inserts oauthStates { state: random 128-bit, userId, expiresAt: now + 10 min }
+   → 302 to strava.com/oauth/authorize?state=…&scope=read,activity:read&approval_prompt=auto
+3. User approves on Strava
+4. Strava → /auth/strava/callback?code=…&state=…&scope=…
+   → Start route reads the WorkOS session (getAuth) and calls the Convex action
+     strava.completeConnect({ code, state, scope }) as that user:
+       a. state exists, unexpired, belongs to ctx.auth's user → delete it (single use)
+       b. scope includes activity:read (people can untick it on the consent screen)
+       c. exchange code at Strava (client secret only in Convex env)
+       d. athlete.id from the token response
+       e. link per the rules below
+   → 302 to /?strava=connected | taken | scope | denied | error
+```
+
+The state is bound to the user in the database, so a forged callback can't attach someone else's Strava, and the callback doesn't depend on a Strava cookie. The same flow works for a native app later (system browser → deep link → `completeConnect`). The callback is a Start route on `endou.vercel.app`, not a Convex HTTP action, because Strava only redirects to the registered callback domain and that's where the WorkOS cookie lives.
+
+### Linking rules
+
+One user ↔ one Strava athlete, enforced in both directions by unique indexes.
+
+| Situation | Result |
+|---|---|
+| Athlete not linked to anyone | Create the connection |
+| Athlete already linked to this user | Reconnect: replace tokens |
+| Athlete linked to **another** endou account | **Refuse**, store nothing: "This Strava account is connected to another endou account (h•••@gmail.com). Sign in with that one, or disconnect it there first." Never move it automatically, or anyone with a Strava login could take it over |
+| This user already has a **different** athlete | Ask to replace: revoke the old tokens at Strava, delete the old connection, then link |
+
+### Disconnect, deauthorize, delete
+
+- **Disconnect** (account panel): revoke the refresh token at Strava, delete the `stravaConnections` row. User, preferences and subscription stay; the app shows the Connect Strava step again.
+- **Strava deauthorize webhook**: `owner_id` is the athlete id → `stravaConnections.by_athlete` → delete. Same end state.
+- **Delete account**: cancel any subscription, revoke, delete the connection, preferences and user, then delete the WorkOS user.
+
+OAuth scope stays `read,activity:read`; the scope check and revoke-on-disconnect from `server/strava.ts` carry over.
 
 Known issues to plan around: `authkit-tanstack-start` #18 (Node-only `@workos-inc/node` leaking into the client bundle with Convex) and #45 (JWT issuer/audience mismatch with SDK 0.4.x → `getUserIdentity()` returns null). Start from WorkOS's `template-convex-tanstack-react-start-authkit`, pin the SDK, and test sign-in end to end on a preview deploy.
 
@@ -92,12 +125,14 @@ Known issues to plan around: `authkit-tanstack-start` #18 (Node-only `@workos-in
 ### Schema
 
 ```ts
-athletes:     { athleteId, name, avatarUrl?, workosUserId?, createdAt }        index by athleteId, workosUserId
-stravaTokens: { athleteId, accessEnc, refreshEnc, expiresAt, scope }            index by athleteId
-preferences:  { athleteId, theme: Record<view, themeId>, storyLength, maxHr? }  index by athleteId
+users:             { workosUserId, email, name?, createdAt }                        unique: by_workos
+stravaConnections: { userId, athleteId, athleteName, avatarUrl?,
+                     accessEnc, refreshEnc, expiresAt, scope, connectedAt }         unique: by_user, by_athlete
+oauthStates:       { state, userId, expiresAt }                                     by_state; expired rows swept by a cron
+preferences:       { userId, theme: Record<view, themeId>, storyLength, maxHr? }    unique: by_user
 ```
 
-Later: `subscriptions` (billing), `renders` (server render jobs). Nothing else.
+Preferences (and later `subscriptions`, `renders`) hang off `users`, not the Strava connection, so they survive a disconnect. Nothing else is stored.
 
 **Never stored:** activity lists, streams, laps, track points. Strava's 7-day cache limit and "only shown to that user" rule make the browser the only place activity data lives. Tokens are encrypted at rest with AES-GCM (key in a Convex env var), on top of Convex's own encryption, so a leaked export doesn't leak Strava access.
 
@@ -105,15 +140,18 @@ Later: `subscriptions` (billing), `renders` (server render jobs). Nothing else.
 
 | Function | Kind | Replaces |
 |---|---|---|
-| `strava.me` | query | `GET /api/strava/me` |
+| `users.ensure` / `users.me` | mutation / query | — |
+| `strava.me` | query: connected?, athlete name | `GET /api/strava/me` |
+| `strava.beginConnect` / `strava.completeConnect` | mutation / action (§3) | `/api/strava/login`, `/callback` |
 | `strava.activities({ page })` | action (fetches Strava, returns trimmed `StravaActivity[]`, no write) | `GET /api/strava/activities` |
 | `strava.streams({ id })` | action (same, `StravaStreams`) | `GET /api/strava/streams` |
-| `strava.disconnect` | action: revoke at Strava, delete tokens + preferences + athlete | `POST /api/strava/logout` |
+| `strava.disconnect` | action: revoke at Strava, delete the connection | `POST /api/strava/logout` |
+| `users.deleteAccount` | action (§3) | — |
 | `tokens.refresh` | internal mutation/action, called by the two actions when `expiresAt` is near | `withSession` |
 | `preferences.get` / `preferences.set` | query / mutation | localStorage |
 | `http.ts` `GET/POST /strava/webhook` | httpAction | `/api/strava/webhook` |
 
-The trimming code (Strava payload → `src/strava/types.ts` shapes) moves over unchanged. The webhook now **does real work**: `deauthorize` deletes the athlete's rows (the purge CLAUDE.md asks for "once a database holds anything keyed by athlete"); activity events are still only acknowledged.
+The trimming code (Strava payload → `src/strava/types.ts` shapes) moves over unchanged. Each Strava action goes `ctx.auth` → `users` → `stravaConnections.by_user`, refreshes the token if it expires within 5 minutes, calls Strava, trims, returns. The webhook now **does real work**: `deauthorize` deletes the athlete's connection (the purge CLAUDE.md asks for "once a database holds anything keyed by athlete"); activity events are still only acknowledged.
 
 Rate limit: still 10 athletes, 200 reads / 15 min shared. Use `@convex-dev/rate-limiter` with a global bucket so one user can't burn the app's quota; keep the client-side "list stays mounted, never refetch" behaviour.
 
@@ -123,10 +161,10 @@ Rate limit: still 10 athletes, 200 reads / 15 min shared. Use `@convex-dev/rate-
 
 | Route | Rendering | Content |
 |---|---|---|
-| `/` | `ssr: false` (client only) | The phone screen: sample story behind the start screen, browse, story mode. Remotion and WebCodecs are browser-only, so SSR buys nothing here. |
+| `/` | `ssr: false` (client only) | The phone screen. Signed out: sample story behind "Continue with Apple / Google / email". Signed in without Strava: the Connect Strava step over the sample story. Connected: browse and story mode. Remotion and WebCodecs are browser-only, so SSR buys nothing here. |
 | `/privacy`, `/terms` | prerendered | Today's static pages as routes |
-| `/auth/strava/login`, `/auth/strava/callback`, `/auth/logout` | server routes | §3 |
-| `/.well-known/jwks.json` | server route | Only if §3 lands on the fallback |
+| `/auth/callback`, `/auth/logout` | server routes | WorkOS AuthKit |
+| `/auth/strava/start`, `/auth/strava/callback` | server routes | Connect Strava (§3) |
 | `?demo` | query param on `/` | Kept for dev and for trying every theme |
 
 Later, a marketing landing page can become an SSR route without touching the app.
@@ -159,7 +197,7 @@ Same screens, same behaviour as today (CLAUDE.md "One phone screen" and "Picking
 ## 8. Legal and Strava compliance
 
 Update before cutover, not after:
-- `privacy`: we now store, on Convex (US), the Strava athlete id, name, avatar URL, encrypted OAuth tokens and story preferences; WorkOS processes sign-in (if §3 uses it); Vercel hosts. What's still never stored: activities, streams, GPS. Deletion: Disconnect or revoking on Strava deletes everything (webhook).
+- `privacy`: we now store, on Convex (US), the account email and name, the Strava athlete id, name, avatar URL, encrypted OAuth tokens and story preferences; WorkOS processes sign-in and holds the account email; Vercel hosts. What's still never stored: activities, streams, GPS. Deletion: Disconnect or revoking on Strava deletes all Strava data (webhook); Delete account deletes everything.
 - `terms`: no change expected; re-read.
 - Scope unchanged, so no re-consent (Policy §7.2).
 - Credits (`SourceCredits`, `DeviceCredit`) and the "View on Strava" link are ported with the stories; check them in phase 2.
@@ -173,15 +211,15 @@ Each phase ends with `vp check` (typecheck + lint + fmt) and `vp test` green, an
 
 | # | Phase | Exit criteria |
 |---|---|---|
-| 0 | **Auth spike** (§3) + scaffold: `vp create` → Start, shadcn `--base base-ui`, Animate UI, Convex, workspace packages | Decision on §3 written into this doc. Empty app deploys to a Vercel preview with Convex dev |
+| 0 | **Scaffold**: `vp create` → Start, shadcn (Base UI), Animate UI, Convex, workspace packages; start from WorkOS's Convex + Start template for the auth wiring | Empty app deploys to a Vercel preview with Convex dev; WorkOS sign-in returns a non-null `getUserIdentity()` |
 | 1 | **Port `packages/core`** + Vitest tests for `classifyLaps`, splits, `group` (multisport joining, T1/T2), `pacing()` for every length | ≥ 1 test per module; the repo gets its first test suite |
 | 2 | **Port `packages/story`**: Player preview, MP4 + PNG export, fonts, demo data | Every theme × view renders in `?demo`; an exported MP4 matches today's production frame by frame (side-by-side stills at intro, journey and totals) on 3 demo activities |
 | 3 | **App shell UI** (§6) on demo data | Feature parity with today's browse/story/options/account at 390 px and in the desktop frame; Safari iOS + Firefox checked |
-| 4 | **Convex Strava backend** (§4) + webhook | Real activities load; refresh works after token expiry; deauthorize on strava.com deletes the rows |
-| 5 | **Auth** per §3 | Sign in, sign out, disconnect, re-sign-in on preview; Convex `getUserIdentity()` non-null |
+| 4 | **Sign-in screens**: start screen, WorkOS sign-in, Connect Strava step, account panel (sign out, disconnect, delete account) | Sign in, sign out, re-sign-in on preview at 390 px and in Safari iOS |
+| 5 | **Connect Strava + Convex Strava backend** (§3, §4) + webhook | Real activities load; refresh works after token expiry; every row of the linking-rules table tested with two accounts; deauthorize on strava.com deletes the connection |
 | 6 | **Legal + cutover**: §8 updates, prod env vars, Strava callback domain check, webhook re-subscribe, merge to `main` | `endou.vercel.app` runs the new app; old API routes gone; CLAUDE.md rewritten for the new layout |
 
-Phases 1 and 2 can start while the phase 0 spike waits on WorkOS.
+Phases 1–3 need no accounts or keys; 0, 4 and 5 need the Convex and WorkOS setup from §11.
 
 ---
 
@@ -189,7 +227,7 @@ Phases 1 and 2 can start while the phase 0 spike waits on WorkOS.
 
 | Risk | Mitigation |
 |---|---|
-| WorkOS can't wrap Strava | Fallback in §3 keeps one-tap Strava sign-in; WorkOS arrives later as a second way in |
+| Two steps (sign in, then Connect Strava) lose people at sign-up | Sample story keeps playing behind both steps; Apple/Google are one tap; measure the drop between the steps once live |
 | Start 1.0 (8 days old) and Vite+ 1.0 (3 weeks) churn; Start had config rough edges under Vite+ in beta | Pin exact versions; phase 0 proves dev, build and deploy before porting; one Vitest copy (Vite+ #1391 double-instance 404) |
 | AuthKit + Convex SDK bugs (#18, #45) | Start from the official template, pin, test on preview |
 | Animate UI animating a parent's opacity kills the glass blur | Review each component against the §6 rule |
@@ -201,5 +239,5 @@ Phases 1 and 2 can start while the phase 0 spike waits on WorkOS.
 ## 11. Needed from the owner
 
 - Convex account/team (or permission for me to run `npx convex dev` against yours) and a prod deployment.
-- WorkOS account, API key + client ID, and the answer to the §3 question if you ask them directly.
+- WorkOS account, API key + client ID, with Apple, Google and email sign-in enabled and the redirect URIs for localhost, previews and production.
 - Vercel project env vars at cutover: `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_WEBHOOK_VERIFY_TOKEN`, `CONVEX_DEPLOY_KEY`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`, `TOKEN_ENCRYPTION_KEY`.
