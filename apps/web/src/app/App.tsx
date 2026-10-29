@@ -50,7 +50,7 @@ export function App({
   const [accountOpen, setAccountOpen] = useState(false);
   const pickRef = useRef<string | null>(null);
   const workout = useWorkout(picked);
-  const s = useStory(picked, workout.roles, prefs, setPrefs);
+  const s = useStory(picked, workout.labels, prefs, setPrefs);
 
   const go = useCallback((next: Mode) => {
     startTransition(() => {

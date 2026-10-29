@@ -101,10 +101,10 @@ export function Stage({
   const autoOpened = useRef<string | null>(null);
   useEffect(() => {
     if (mode !== 'story' || !picked || picked.ids.length === 0 || picked.activity.laps.length < 2) return;
-    if (workout.roles !== null || autoOpened.current === picked.key) return;
+    if (workout.labels !== null || autoOpened.current === picked.key) return;
     autoOpened.current = picked.key;
     setWorkoutOpen(true);
-  }, [mode, picked, workout.roles]);
+  }, [mode, picked, workout.labels]);
 
   const onExport = async () => {
     if (!story || !theme) return;

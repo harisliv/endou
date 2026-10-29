@@ -66,7 +66,31 @@ export type Pattern =
 /** How route pieces and lines are stroked. */
 export type RouteStyle = 'solid' | 'glow' | 'outline' | 'dashed' | 'double' | 'chunky' | 'marker';
 
-export type MapColors = { land: string; water: string; park: string; road: string; roadMajor: string };
+/** Street-map colours, one per kind of ground, water, building and road the map draws. */
+export type MapColors = {
+  land: string;
+  urban: string;
+  industrial: string;
+  farmland: string;
+  grass: string;
+  wood: string;
+  park: string;
+  pitch: string;
+  sand: string;
+  wetland: string;
+  ice: string;
+  water: string;
+  building: string;
+  buildingEdge: string;
+  path: string;
+  rail: string;
+  road: string;
+  roadCasing: string;
+  roadMajor: string;
+  roadMajorCasing: string;
+  motorway: string;
+  motorwayCasing: string;
+};
 
 /** The cartoon indoor-ride room. */
 export type RoomDecor = {
@@ -108,7 +132,7 @@ export type Theme = {
   id: string;
   name: string;
   family: ThemeFamily;
-  /** Route families: pieces flying together, or the street map. */
+  /** Route families: pieces flying together over the map, or the route drawn split by split on it. */
   layout: 'pieces' | 'map';
   /** Lap views: flat line figures, the cartoon scenes, or the original chart and stadium views. */
   scene: 'minimal' | 'cartoon' | 'classic';
@@ -128,7 +152,6 @@ export type Theme = {
   route: RouteStyle;
   /** A soft accent glow behind the artwork. */
   glow: boolean;
-  map?: MapColors;
   room?: RoomDecor;
   pool?: PoolDecor;
 };
@@ -181,17 +204,62 @@ export function ramp(t: Theme, u: number): string {
   return mix(p[i], p[i + 1], x - i);
 }
 
-/** Street-map colours that sit under this theme. */
+// Real-map colours, by day and by night, so every route story sits on a map that looks like the place.
+const DAY_MAP: MapColors = {
+  land: '#f3f0ea',
+  urban: '#ebe7df',
+  industrial: '#e6e1e4',
+  farmland: '#eef0d8',
+  grass: '#d9ecc5',
+  wood: '#c4dfae',
+  park: '#cde8b8',
+  pitch: '#bfe3ad',
+  sand: '#f3e6c1',
+  wetland: '#d3e7d6',
+  ice: '#f4f8fb',
+  water: '#a6d1ef',
+  building: '#dcd5cb',
+  buildingEdge: '#cbc2b5',
+  path: '#a99f90',
+  rail: '#b3aea7',
+  road: '#ffffff',
+  roadCasing: '#d5cfc5',
+  roadMajor: '#fdeaa6',
+  roadMajorCasing: '#e1c679',
+  motorway: '#f8c88a',
+  motorwayCasing: '#d6a15b',
+};
+const NIGHT_MAP: MapColors = {
+  land: '#1a1e25',
+  urban: '#1f232b',
+  industrial: '#22232b',
+  farmland: '#1c231d',
+  grass: '#1a281f',
+  wood: '#16271c',
+  park: '#192d20',
+  pitch: '#1c3424',
+  sand: '#2a2720',
+  wetland: '#18282a',
+  ice: '#262b33',
+  water: '#0e2b45',
+  building: '#2a2f39',
+  buildingEdge: '#333946',
+  path: '#4b5262',
+  rail: '#3d4350',
+  road: '#363d4b',
+  roadCasing: '#13161c',
+  roadMajor: '#4a5163',
+  roadMajorCasing: '#14171d',
+  motorway: '#5e5440',
+  motorwayCasing: '#15151a',
+};
+/** How far the map leans towards the theme's background, so it still belongs to the theme. */
+const MAP_TINT = 0.12;
+
+/** Street-map colours that sit under this theme: natural colours, day or night by the theme's brightness. */
 export function mapColors(t: Theme): MapColors {
-  if (t.map) return t.map;
-  const light = isLight(t);
-  return {
-    land: mix(t.bg, t.ink, light ? 0.02 : 0.03),
-    water: mix(t.bg, light ? '#5aa9e6' : '#1d6fb8', light ? 0.32 : 0.3),
-    park: mix(t.bg, light ? '#6cc08b' : '#2f9e5a', light ? 0.25 : 0.16),
-    road: mix(t.bg, t.ink, light ? 0.14 : 0.12),
-    roadMajor: mix(t.bg, t.ink, light ? 0.22 : 0.18),
-  };
+  const base = isLight(t) ? DAY_MAP : NIGHT_MAP;
+  return Object.fromEntries(Object.entries(base).map(([k, c]) => [k, mix(c, t.bg, MAP_TINT)])) as MapColors;
 }
 
 // ---- catalogue ----
@@ -240,11 +308,9 @@ function make(family: ThemeFamily, specs: Spec[]): Theme[] {
   }));
 }
 
-const STREET_DARK: MapColors = { land: '#0e131d', water: '#0f2740', park: '#11261d', road: '#273244', roadMajor: '#313d52' };
-
 const RUN = make('run', [
   { name: 'Afterglow', bg: '#0b0f17', ink: '#ffffff', accent: '#a78bfa', palette: P.spectrum, font: 'barlow', pattern: 'dots', route: 'solid' },
-  { name: 'Street Map', layout: 'map', bg: '#0b0f17', ink: '#ffffff', accent: '#a78bfa', palette: P.speed, font: 'barlow', pattern: 'plain', route: 'solid', map: STREET_DARK },
+  { name: 'Street Map', layout: 'map', bg: '#0b0f17', ink: '#ffffff', accent: '#a78bfa', palette: P.speed, font: 'barlow', pattern: 'plain', route: 'solid' },
   { name: 'Neon Night', bg: '#07010f', bg2: '#1a0333', ink: '#ffffff', palette: P.neon, font: 'chakra', pattern: 'grid', route: 'glow', glow: true },
   { name: 'Paper Trail', bg: '#f4efe6', ink: '#1b1b1b', palette: P.bauhaus, font: 'playfair', body: 'serif', pattern: 'lines', route: 'solid' },
   { name: 'Track Spikes', bg: '#b8400f', bg2: '#8a2c06', ink: '#fff7ec', palette: ['#ffffff', '#ffd23f', '#1b1b1b', '#ffe8cc'], font: 'anton', pattern: 'lines', route: 'chunky' },
@@ -260,7 +326,7 @@ const RUN = make('run', [
   { name: 'Lava Run', bg: '#120404', bg2: '#2e0a00', ink: '#fff4ec', palette: P.fire, font: 'anton', pattern: 'sunburst', route: 'glow', glow: true },
   { name: 'Bubblegum', bg: '#ffe5ef', ink: '#3d0a2b', palette: ['#ff4d8d', '#7b2cbf', '#ff9e00', '#00b4d8', '#ff006e'], font: 'fredoka', body: 'rounded', pattern: 'dots', route: 'chunky' },
   { name: 'Mono Classic', bg: '#ffffff', ink: '#111111', palette: ['#111111', '#e63946'], font: 'archivo', pattern: 'plain', route: 'solid' },
-  { name: 'Noir', layout: 'map', bg: '#000000', ink: '#ffffff', palette: ['#5e5e5e', '#9a9a9a', '#d4d4d4', '#ffffff'], font: 'bebas', pattern: 'scanlines', route: 'solid', map: { land: '#080808', water: '#1a1a1a', park: '#101010', road: '#262626', roadMajor: '#333333' } },
+  { name: 'Noir', layout: 'map', bg: '#000000', ink: '#ffffff', palette: ['#5e5e5e', '#9a9a9a', '#d4d4d4', '#ffffff'], font: 'bebas', pattern: 'scanlines', route: 'solid' },
   { name: 'Golden Hour', bg: '#1a1206', bg2: '#3b2507', ink: '#fff6e0', palette: P.gold, font: 'playfair', body: 'serif', pattern: 'rings', route: 'glow', glow: true },
   { name: 'Tropic Thunder', bg: '#023047', ink: '#ffffff', palette: P.tropic, font: 'luckiest', pattern: 'waves', route: 'solid' },
   { name: 'Pixel Quest', bg: '#0f0f23', ink: '#ffffff', palette: P.pico, font: 'pixel', body: 'mono', pattern: 'grid', route: 'chunky' },
@@ -283,7 +349,7 @@ const RUN = make('run', [
 
 const BIKE = make('bike', [
   { name: 'Peloton', bg: '#0b0f17', ink: '#ffffff', accent: '#fbbf24', palette: P.spectrum, font: 'barlow', pattern: 'dots', route: 'solid' },
-  { name: 'Street Map', layout: 'map', bg: '#0b0f17', ink: '#ffffff', accent: '#fbbf24', palette: P.speed, font: 'barlow', pattern: 'plain', route: 'solid', map: STREET_DARK },
+  { name: 'Street Map', layout: 'map', bg: '#0b0f17', ink: '#ffffff', accent: '#fbbf24', palette: P.speed, font: 'barlow', pattern: 'plain', route: 'solid' },
   { name: 'Maillot Jaune', bg: '#ffd400', ink: '#111111', palette: ['#111111', '#e10600', '#ffffff'], font: 'anton', pattern: 'diagonal', route: 'outline' },
   { name: 'Velodrome', bg: '#2b1d14', bg2: '#4a3020', ink: '#ffffff', palette: ['#3b82f6', '#ef4444', '#ffffff', '#22c55e', '#facc15'], font: 'bebas', pattern: 'lines', route: 'solid' },
   { name: 'Rainbow Bands', bg: '#ffffff', ink: '#111111', palette: ['#3b82f6', '#ef4444', '#111111', '#facc15', '#22c55e'], font: 'archivo', pattern: 'frame', route: 'solid' },
@@ -317,12 +383,12 @@ const BIKE = make('bike', [
   { name: 'Cherry Blossom', bg: '#fff0f3', ink: '#4a1c2c', palette: P.sakura, font: 'dmserif', body: 'serif', pattern: 'confetti', route: 'solid' },
   { name: 'Tangerine', bg: '#ff7b00', ink: '#1a0a00', palette: ['#1a0a00', '#ffffff', '#ffd000', '#7a1f00'], font: 'archivo', pattern: 'diagonal', route: 'outline' },
   { name: 'Borealis', bg: '#021014', bg2: '#06303a', ink: '#ffffff', palette: P.aurora, font: 'unbounded', pattern: 'stars', route: 'glow', glow: true },
-  { name: 'Infrared', layout: 'map', bg: '#0b0000', ink: '#fff0ea', palette: ['#ffd000', '#ffa600', '#ff6a00', '#ff2a00', '#ff3d6e'], font: 'anton', pattern: 'scanlines', route: 'glow', map: { land: '#120202', water: '#2a0606', park: '#1a0505', road: '#3a0d0d', roadMajor: '#4d1212' } },
+  { name: 'Infrared', layout: 'map', bg: '#0b0000', ink: '#fff0ea', palette: ['#ffd000', '#ffa600', '#ff6a00', '#ff2a00', '#ff3d6e'], font: 'anton', pattern: 'scanlines', route: 'glow' },
 ]);
 
 const SWIM = make('swim', [
   { name: 'Open Water', bg: '#031926', ink: '#ffffff', accent: '#38bdf8', palette: P.ocean, font: 'barlow', pattern: 'waves', route: 'solid' },
-  { name: 'Coastline', layout: 'map', bg: '#071a2c', ink: '#ffffff', accent: '#38bdf8', palette: ['#0077b6', '#00b4d8', '#48cae4', '#90e0ef', '#caf0f8'], font: 'barlow', pattern: 'plain', route: 'solid', map: STREET_DARK },
+  { name: 'Coastline', layout: 'map', bg: '#071a2c', ink: '#ffffff', accent: '#38bdf8', palette: ['#0077b6', '#00b4d8', '#48cae4', '#90e0ef', '#caf0f8'], font: 'barlow', pattern: 'plain', route: 'solid' },
   { name: 'Lane Line', bg: '#e6f6ff', ink: '#023e8a', palette: ['#0077b6', '#d00000', '#ffb703', '#00b4d8'], font: 'anton', pattern: 'lines', route: 'chunky' },
   { name: 'Chlorine', bg: '#b8f2e6', ink: '#08415c', palette: ['#08415c', '#cc2936', '#00a6a6', '#efca08'], font: 'grotesk', body: 'grotesk', pattern: 'waves', route: 'solid' },
   { name: 'Deep End', bg: '#00111f', bg2: '#003049', ink: '#ffffff', palette: ['#4cc9f0', '#caf0f8', '#4895ef', '#90e0ef'], font: 'oswald', pattern: 'stars', route: 'glow', glow: true },

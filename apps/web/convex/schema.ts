@@ -53,5 +53,7 @@ export default defineSchema({
     /** Strava activity ids joined with "+", as the app keys a story. */
     activities: v.string(),
     roles: v.array(lapRole),
+    /** Each main lap's group of similar reps (0 is A), null for the other laps; absent on older rows. */
+    groups: v.optional(v.array(v.union(v.number(), v.null()))),
   }).index('by_user', ['userId', 'activities']),
 });

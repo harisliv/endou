@@ -23,6 +23,7 @@ export function storyLaps(activity: Activity): Lap[] {
       avgWatts: null,
       avgCadence: null,
       role: 'main',
+      group: 0,
     },
   ];
 }

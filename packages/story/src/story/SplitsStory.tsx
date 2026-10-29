@@ -619,7 +619,7 @@ function Totals({
         })}
       </svg>
 
-      {/* End title crediting the map data, as the OpenStreetMap licence (ODbL) requires. */}
+      {/* End title crediting the map data and the tile schema, as the OpenStreetMap (ODbL) and OpenMapTiles (CC-BY) licences require. */}
       <div
         style={{
           ...appear(40),
@@ -633,9 +633,9 @@ function Totals({
           color: dim(t, 0.6),
         }}
       >
-        Map data from OpenStreetMap
+        Map data from OpenStreetMap · © OpenMapTiles
         <br />
-        <span style={{ fontSize: 22, color: dim(t, 0.45) }}>openstreetmap.org/copyright</span>
+        <span style={{ fontSize: 22, color: dim(t, 0.45) }}>openstreetmap.org/copyright · openmaptiles.org</span>
       </div>
       <SourceCredits activity={activity} bottom={300} />
     </AbsoluteFill>

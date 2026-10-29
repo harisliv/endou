@@ -49,6 +49,8 @@ export type Lap = {
   avgCadence: number | null;
   /** Suggested from pace (`laps.ts`) until the athlete confirms or corrects it. */
   role: LapRole;
+  /** Main laps only: which group of similar reps it belongs to (0 is A), suggested from distance like the role. */
+  group: number | null;
 };
 
 /** A lap's step in the workout. Rest is any recovery between main laps, standing or jogged. */

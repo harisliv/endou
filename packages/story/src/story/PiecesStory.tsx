@@ -1,11 +1,21 @@
 import { useMemo } from 'react';
-import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
+import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
 import type { Activity } from '@endou/core/model';
-import { dim, onColor, type Theme } from '@endou/core/story/themes';
+import { casing, dim, onColor, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import { computeSplits, elevationProfile, type Split, type SplitBy } from '@endou/core/splits';
-import { formatClock, formatDistance, formatPace } from '@endou/core/story/format';
-import { LEFT_BADGE_X, layoutPieces, partialPolyline, RIGHT_BADGE_X, type Piece } from '@endou/core/story/piecesLayout';
+import { formatClock, formatDistance, formatPace, formatReps } from '@endou/core/story/format';
+import {
+  GROUP_BADGE_R,
+  layoutGroups,
+  layoutPieces,
+  LEFT_BADGE_X,
+  partialPolyline,
+  RIGHT_BADGE_X,
+  type GroupPiece,
+  type Piece,
+} from '@endou/core/story/piecesLayout';
 import { pathBetween } from '@endou/core/story/route';
 import { activityTitle, FPS, HEIGHT, pacing, WIDTH, type Beat, type StoryLength } from '@endou/core/story/timeline';
 import {
@@ -57,14 +67,68 @@ const TOTALS_START = Math.round(10 * FPS);
 const OUTRO_SCALE = 0.56;
 const OUTRO_CENTER_Y = 730;
 const ART_CENTER: [number, number] = [WIDTH / 2, 960];
+/** A workout's groups land this many frames apart, and its totals arrive here so it is all over by 10 s. */
+const GROUP_STAGGER_FRAMES = 18;
+const WORKOUT_TOTALS_START = Math.round(6 * FPS);
+/** A group's line, and how much wider it gets for each later group drawn over it, up to a total. */
+const GROUP_STROKE = 12;
+const GROUP_BAND = 14;
+const GROUP_BAND_TOTAL = 42;
+/** Group rows under the map while the groups land, and on the totals card. */
+const GROUP_ROWS_TOP = 1440;
+const GROUP_ROWS_HEIGHT = 240;
+const TOTALS_ROWS_HEIGHT = 270;
 
 const slide = Easing.out(Easing.cubic);
+const stroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, ...props }) => (
   <StoryProviders theme={theme} maxHr={maxHr}>
-    <Pieces {...props} />
+    {/* A workout split by laps shows its groups of reps, once each, instead of every lap. */}
+    {props.splitBy === 'laps' && isWorkout(props.activity) ? <Workout {...props} /> : <Pieces {...props} />}
   </StoryProviders>
 );
+
+/** The fade-in, and the finished artwork shrinking up to make room for the totals. */
+function useOutro(frame: number, beat: Beat, totalsStart: number) {
+  // The 5-second card fades in slowly, all at once.
+  const fadeIn = interpolate(frame, [0, beat === 'card' ? CARD_FADE : 18], [0, 1], { extrapolateRight: 'clamp' });
+  // Without a journey the totals arrive with the artwork already in its place above them.
+  const outro =
+    totalsStart <= 0
+      ? 1
+      : interpolate(frame, [totalsStart, totalsStart + 20], [0, 1], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+          easing: Easing.inOut(Easing.cubic),
+        });
+  const scale = 1 - (1 - OUTRO_SCALE) * outro;
+  const cy = ART_CENTER[1] + (OUTRO_CENTER_Y - ART_CENTER[1]) * outro;
+  const artTransform = `translate(${ART_CENTER[0]} ${cy}) scale(${scale}) translate(${-ART_CENTER[0]} ${-ART_CENTER[1]})`;
+  return { fadeIn, outro, scale, cy, artTransform };
+}
+
+/** The street map moves and shrinks with the artwork; its edges are already faded into the background. */
+function Basemap({ map, scale, cy, opacity }: { map: StoryMap; scale: number; cy: number; opacity: number }) {
+  const basemap = map.layers[0];
+  if (!basemap) return null;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: basemap.rect.w,
+        height: basemap.rect.h,
+        transformOrigin: '0 0',
+        transform: `translate(${ART_CENTER[0]}px, ${cy}px) scale(${scale}) translate(${basemap.rect.x - ART_CENTER[0]}px, ${basemap.rect.y - ART_CENTER[1]}px)`,
+        opacity,
+      }}
+    >
+      <Img src={basemap.image} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />
+    </div>
+  );
+}
 
 function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr'>) {
   const frame = useCurrentFrame();
@@ -104,26 +168,12 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
     interpolate(frame, [p.introEnd, lastLanding], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
   );
   const started = frame >= p.introEnd;
-
-  // The 5-second card fades in slowly, all at once.
-  const fadeIn = interpolate(frame, [0, p.beat === 'card' ? CARD_FADE : 18], [0, 1], { extrapolateRight: 'clamp' });
-  // Without a journey the totals arrive with the artwork already in its place above them.
-  const outro =
-    totalsStart <= 0
-      ? 1
-      : interpolate(frame, [totalsStart, totalsStart + 20], [0, 1], {
-          extrapolateLeft: 'clamp',
-          extrapolateRight: 'clamp',
-          easing: Easing.inOut(Easing.cubic),
-        });
-  const scale = 1 - (1 - OUTRO_SCALE) * outro;
-  const cy = ART_CENTER[1] + (OUTRO_CENTER_Y - ART_CENTER[1]) * outro;
-  const artTransform = `translate(${ART_CENTER[0]} ${cy}) scale(${scale}) translate(${-ART_CENTER[0]} ${-ART_CENTER[1]})`;
-  const stroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  const { fadeIn, outro, scale, cy, artTransform } = useOutro(frame, p.beat, totalsStart);
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
       <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[ART_CENTER[0], cy]} />
+      <Basemap map={map} scale={scale} cy={cy} opacity={fadeIn} />
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
         <g transform={artTransform} opacity={fadeIn}>
           <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10} />
@@ -160,6 +210,8 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
             });
             return (
               <g key={`p${k}`} opacity={fade} transform={`translate(${piece.from * (1 - u)} 0)`}>
+                {/* A casing lifts the piece off the street map. */}
+                <path d={paths[k]} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={16} />
                 <RouteStroke d={paths[k]} color={colors[k]} width={10} flash={flash} />
               </g>
             );
@@ -181,7 +233,6 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
       {frame >= totalsStart && (
         <Totals
           activity={activity}
-          areaName={map.areaName}
           splits={splits}
           colors={colors}
           showHr={showHr}
@@ -190,6 +241,330 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
         />
       )}
     </AbsoluteFill>
+  );
+}
+
+/**
+ * A workout: warm-up, rests and cool-down stay off the map. Each group of similar reps lands once, in one colour,
+ * where it was run (eight laps of a track are one track), with its letter beside it and its averages underneath.
+ * It is all done within 10 s at every length.
+ */
+function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr'>) {
+  const frame = useCurrentFrame();
+  const t = useTheme();
+  const p = pacing(length);
+  const steps = p.beat === 'steps';
+  const totalsStart = Math.min(WORKOUT_TOTALS_START, p.outroEnd);
+  const landFrames = steps ? FADE_FRAMES : SLIDE_FRAMES;
+  const groups = useMemo(() => lapGroups(activity), [activity]);
+  const colors = useMemo(() => groups.map((_, k) => t.palette[k % t.palette.length]), [groups, t]);
+  const pieces = useMemo(() => layoutGroups(map, groups), [map, groups]);
+  const paths = useMemo(
+    () => pieces.map((g) => g.ranges.map(([a, b]) => pathBetween(map, a, b)).join('')),
+    [pieces, map],
+  );
+  const ghost = useMemo(() => {
+    const span = mainSpan(activity);
+    return span ? pathBetween(map, span[0], span[1]) : '';
+  }, [activity, map]);
+  const starts = useMemo(() => {
+    let j = 0;
+    return pieces.map((g) => p.introEnd + (g.visible ? j++ : Math.max(0, j - 1)) * GROUP_STAGGER_FRAMES);
+  }, [pieces, p]);
+  const lastLanding = Math.max(...starts) + landFrames;
+  const progress = Easing.out(Easing.cubic)(
+    interpolate(frame, [p.introEnd, lastLanding], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+  );
+  const { fadeIn, outro, scale, cy, artTransform } = useOutro(frame, p.beat, totalsStart);
+  // The live rows are gone before the totals card and its credit come in below them.
+  const rowsOut = interpolate(frame, [totalsStart - 8, totalsStart], [1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  // A group with later ones run over it is drawn wider, so it shows as a band around them. The theme's route
+  // stroke adds its own outline that would hide the bands, so groups sharing ground are plain lines.
+  const banded = pieces.some((g) => g.under > 0);
+  const step = Math.min(GROUP_BAND, GROUP_BAND_TOTAL / Math.max(1, pieces.length - 1));
+  const width = (g: GroupPiece) => GROUP_STROKE + g.under * step;
+  const kind = activity.legs[0].kind;
+
+  return (
+    <AbsoluteFill style={storyRoot(t)}>
+      <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[ART_CENTER[0], cy]} />
+      <Basemap map={map} scale={scale} cy={cy} opacity={fadeIn} />
+      <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
+        <g transform={artTransform} opacity={fadeIn}>
+          <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10} />
+          {/* Outlines first, so a wider group's colour shows as a band around the narrower ones run over it. */}
+          {(['casing', 'line'] as const).map((pass) =>
+            pieces.map((g, k) => {
+              if (!g.visible || frame < starts[k]) return null;
+              const f0 = starts[k];
+              const landed = f0 + landFrames;
+              const u = steps
+                ? 1
+                : slide(
+                    interpolate(frame, [f0, landed], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+                  );
+              const fade = interpolate(frame, [f0, f0 + FADE_FRAMES], [0, 1], { extrapolateRight: 'clamp' });
+              const flash = interpolate(frame, [landed - 2, landed + 8], [0.8, 0], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              });
+              return (
+                <g key={`${pass}${k}`} opacity={fade} transform={`translate(${g.from * (1 - u)} 0)`}>
+                  {pass === 'casing' ? (
+                    <path d={paths[k]} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={width(g) + 6} />
+                  ) : banded ? (
+                    <>
+                      <path d={paths[k]} {...stroke} stroke={colors[k]} strokeWidth={width(g)} />
+                      {flash > 0 && (
+                        <path d={paths[k]} {...stroke} stroke="#ffffff" strokeOpacity={flash} strokeWidth={width(g)} />
+                      )}
+                    </>
+                  ) : (
+                    <RouteStroke d={paths[k]} color={colors[k]} width={width(g)} flash={flash} />
+                  )}
+                </g>
+              );
+            }),
+          )}
+          {/* Letters go on top, in DOM order, so a later group's line never covers an earlier group's badge. */}
+          {pieces.map((g, k) =>
+            !g.visible || frame < starts[k] + landFrames ? null : (
+              <GroupMark
+                key={`b${k}`}
+                piece={g}
+                group={groups[k]}
+                color={colors[k]}
+                since={frame - starts[k] - landFrames}
+              />
+            ),
+          )}
+        </g>
+      </svg>
+
+      <Header
+        activity={activity}
+        map={map}
+        seconds={activity.duration * progress}
+        fade={1 - outro}
+        labelIn={p.beat === 'card' ? fadeIn : 1}
+      />
+
+      {rowsOut > 0 && (
+        <GroupRows
+          groups={groups}
+          colors={colors}
+          kind={kind}
+          showHr={showHr}
+          top={GROUP_ROWS_TOP}
+          height={GROUP_ROWS_HEIGHT}
+          rowStyle={(k) => {
+            const v = interpolate(frame, [starts[k] + landFrames - 4, starts[k] + landFrames + 6], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            });
+            return { opacity: v * rowsOut, transform: `translateY(${(1 - v) * 16}px)` };
+          }}
+        />
+      )}
+      {frame >= totalsStart && (
+        <WorkoutTotals
+          activity={activity}
+          groups={groups}
+          colors={colors}
+          showHr={showHr}
+          beat={p.beat}
+          frame={frame - totalsStart}
+        />
+      )}
+    </AbsoluteFill>
+  );
+}
+
+/** A group's letter beside where it was run, joined to the route by a short line. */
+function GroupMark({
+  piece,
+  group,
+  color,
+  since,
+}: {
+  piece: GroupPiece;
+  group: LapGroup;
+  color: string;
+  since: number;
+}) {
+  const t = useTheme();
+  const [ax, ay] = piece.anchor;
+  const [bx, by] = piece.badge;
+  const len = Math.hypot(bx - ax, by - ay);
+  // The line stops at the badge's edge.
+  const reach = len > GROUP_BADGE_R ? (len - GROUP_BADGE_R) / len : 0;
+  const line = partialPolyline(
+    [
+      [ax, ay],
+      [ax + (bx - ax) * reach, ay + (by - ay) * reach],
+    ],
+    Easing.out(Easing.cubic)(Math.min(1, since / LEADER_FRAMES)),
+  );
+  const badgeIn = interpolate(since, [LEADER_FRAMES * 0.5, LEADER_FRAMES + 4], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  return (
+    <g>
+      <circle cx={ax} cy={ay} r={7} fill={color} stroke={casing(t)} strokeWidth={3} />
+      <path d={line} fill="none" stroke={color} strokeWidth={4} strokeLinecap="round" />
+      <g opacity={badgeIn}>
+        <circle cx={bx} cy={by} r={GROUP_BADGE_R} fill={color} stroke={casing(t)} strokeWidth={4} />
+        <text
+          x={bx}
+          y={by + GROUP_BADGE_R * 0.38}
+          textAnchor="middle"
+          {...svgDisplay(t, 'heavy', GROUP_BADGE_R * 1.1)}
+          fill={onColor(color)}
+        >
+          {groupLetter(group.group)}
+        </text>
+      </g>
+    </g>
+  );
+}
+
+/** One row per group: its letter, "4 × 400 m", the average pace and heart rate (or power) of its reps. */
+function GroupRows({
+  groups,
+  colors,
+  kind,
+  showHr,
+  top,
+  height,
+  rowStyle,
+}: {
+  groups: LapGroup[];
+  colors: string[];
+  kind: Activity['legs'][number]['kind'];
+  showHr: boolean;
+  top: number;
+  height: number;
+  rowStyle: (k: number) => React.CSSProperties;
+}) {
+  const t = useTheme();
+  const hrColor = useHrColor();
+  const row = Math.min(80, height / Math.max(1, groups.length));
+  const size = row * 0.62;
+  const r = row * 0.4;
+  return (
+    <div style={{ position: 'absolute', left: SIDE, right: SIDE, top, display: 'flex', flexDirection: 'column' }}>
+      {groups.map((g, k) => {
+        const pace = formatPace(kind, g.speed);
+        const hr = showHr ? g.avgHr : null;
+        return (
+          <div
+            key={g.group}
+            style={{ ...rowStyle(k), height: row, display: 'flex', alignItems: 'center', gap: row * 0.3 }}
+          >
+            <svg width={r * 2} height={r * 2} style={{ flex: 'none' }}>
+              <circle cx={r} cy={r} r={r} fill={colors[k]} />
+              <text
+                x={r}
+                y={r * 1.38}
+                textAnchor="middle"
+                {...svgDisplay(t, 'heavy', r * 1.1)}
+                fill={onColor(colors[k])}
+              >
+                {groupLetter(g.group)}
+              </text>
+            </svg>
+            <span style={{ ...display(t, 'bold', size), flex: 1, whiteSpace: 'nowrap' }}>
+              {formatReps(kind, g.laps.length, g.distance, g.seconds)}
+            </span>
+            <span style={{ ...display(t, 'bold', size), whiteSpace: 'nowrap' }}>
+              {pace.value}
+              <span style={{ ...display(t, 'medium', size * 0.5), color: dim(t, 0.6), marginLeft: 6 }}>
+                {pace.unit}
+              </span>
+            </span>
+            {hr !== null ? (
+              <span
+                style={{ ...display(t, 'bold', size), color: hrColor(hr), minWidth: size * 2.6, textAlign: 'right' }}
+              >
+                {hr}
+                <span style={{ ...display(t, 'medium', size * 0.5), color: dim(t, 0.6), marginLeft: 6 }}>bpm</span>
+              </span>
+            ) : g.avgWatts !== null ? (
+              <span style={{ ...display(t, 'bold', size), minWidth: size * 2.6, textAlign: 'right' }}>
+                {g.avgWatts}
+                <span style={{ ...display(t, 'medium', size * 0.5), color: dim(t, 0.6), marginLeft: 6 }}>W</span>
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The whole session's time, then each group's averages, under the finished map. */
+function WorkoutTotals({
+  activity,
+  groups,
+  colors,
+  showHr,
+  beat,
+  frame,
+}: {
+  activity: Activity;
+  groups: LapGroup[];
+  colors: string[];
+  showHr: boolean;
+  beat: Beat;
+  frame: number;
+}) {
+  const t = useTheme();
+  const { countUp, appear } = cardEntrances(frame, beat);
+  return (
+    <AbsoluteFill>
+      <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 1010 }}>
+        <div style={{ ...appear(10), ...smallCaps(t), fontSize: 28 }}>TOTAL TIME</div>
+        <div style={{ ...appear(10), ...display(t, 'heavy', 168, 172) }}>
+          {formatClock(activity.duration * countUp(10), activity.duration >= 3600)}
+        </div>
+      </div>
+      <GroupRows
+        groups={groups}
+        colors={colors}
+        kind={activity.legs[0].kind}
+        showHr={showHr}
+        top={1240}
+        height={TOTALS_ROWS_HEIGHT}
+        rowStyle={(k) => appear(16 + k * 4)}
+      />
+      <MapCredit style={appear(40)} />
+      <SourceCredits activity={activity} bottom={300} />
+    </AbsoluteFill>
+  );
+}
+
+/** Crediting the map data and the tile schema, as the OpenStreetMap (ODbL) and OpenMapTiles (CC-BY) licences require. */
+function MapCredit({ style }: { style: React.CSSProperties }) {
+  const t = useTheme();
+  return (
+    <div
+      style={{
+        ...style,
+        position: 'absolute',
+        left: SIDE,
+        right: SIDE,
+        bottom: 370,
+        textAlign: 'center',
+        fontSize: 22,
+        color: dim(t, 0.45),
+      }}
+    >
+      © OpenMapTiles · Map data © OpenStreetMap contributors
+    </div>
   );
 }
 
@@ -375,7 +750,6 @@ function Live({ label, value, unit, align }: { label: string; value: string; uni
 
 function Totals({
   activity,
-  areaName,
   splits,
   colors,
   showHr,
@@ -383,7 +757,6 @@ function Totals({
   frame,
 }: {
   activity: Activity;
-  areaName: string | null;
   splits: Split[];
   colors: string[];
   showHr: boolean;
@@ -436,23 +809,7 @@ function Totals({
           {fastestPace.unit}
         </div>
       </div>
-      {/* The place name comes from OpenStreetMap, so its ODbL credit stays even without a street map. */}
-      {areaName && (
-        <div
-          style={{
-            ...appear(40),
-            position: 'absolute',
-            left: SIDE,
-            right: SIDE,
-            bottom: 370,
-            textAlign: 'center',
-            fontSize: 22,
-            color: dim(t, 0.45),
-          }}
-        >
-          Place name © OpenStreetMap contributors
-        </div>
-      )}
+      <MapCredit style={appear(40)} />
       <SourceCredits activity={activity} bottom={300} />
     </AbsoluteFill>
   );

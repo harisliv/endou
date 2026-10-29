@@ -1,5 +1,14 @@
 import { describe, expect, test } from 'vite-plus/test';
-import { classifyLaps, suggestRoles, withRoles, type RawLap } from '../src/laps';
+import {
+  classifyLaps,
+  groupFor,
+  lapGroups,
+  normalizeGroups,
+  suggestGroups,
+  suggestRoles,
+  withWorkout,
+  type RawLap,
+} from '../src/laps';
 import type { LapRole } from '../src/model';
 import { run } from './fixtures';
 
@@ -113,16 +122,98 @@ test('classifyLaps keeps the lap fields', () => {
   expect(out).toMatchObject({ distance: 400, avgSpeed: 5, avgHr: 170, avgCadence: 90, role: 'main' });
 });
 
-describe('withRoles', () => {
+describe('withWorkout', () => {
   const a = run(2000, 4);
   a.laps = classifyLaps([lap(1000, 3), lap(400, 5.5), lap(600, 3)]);
 
   test("puts the athlete's roles on the laps", () => {
     const roles: LapRole[] = ['warmup', 'main', 'main'];
-    expect(withRoles(a, roles).laps.map((l) => l.role)).toEqual(roles);
+    expect(withWorkout(a, { roles, groups: null }).laps.map((l) => l.role)).toEqual(roles);
   });
 
   test('ignores roles saved for a different number of laps', () => {
-    expect(withRoles(a, ['main', 'main'])).toBe(a);
+    expect(withWorkout(a, { roles: ['main', 'main'], groups: null })).toBe(a);
+  });
+
+  test("keeps the athlete's groups when they fit the roles", () => {
+    const roles: LapRole[] = ['main', 'main', 'main'];
+    expect(withWorkout(a, { roles, groups: [0, 1, 0] }).laps.map((l) => l.group)).toEqual([0, 1, 0]);
+  });
+
+  test('suggests groups again when the saved ones no longer fit', () => {
+    const roles: LapRole[] = ['warmup', 'main', 'rest'];
+    expect(withWorkout(a, { roles, groups: [0, 0, 0] }).laps.map((l) => l.group)).toEqual([null, 0, null]);
+  });
+});
+
+describe('groups', () => {
+  const roled = (steps: [number, number][], roles: LapRole[]) =>
+    session(steps).map((l, i) => ({ ...l, role: roles[i] }));
+
+  test('reps within 10% of each other share a letter, in order of the first rep', () => {
+    const laps = roled(
+      [
+        [2000, 600],
+        [400, 85],
+        [395, 120],
+        [1010, 230],
+        [100, 60],
+        [410, 84],
+        [990, 228],
+        [1500, 540],
+      ],
+      ['warmup', 'main', 'rest', 'main', 'rest', 'main', 'main', 'cooldown'],
+    );
+    expect(suggestGroups(laps)).toEqual([null, 0, null, 1, null, 0, 1, null]);
+  });
+
+  test('a trainer without distance groups by time', () => {
+    const laps = roled(
+      [
+        [0, 180],
+        [0, 60],
+        [0, 185],
+        [0, 60],
+        [0, 600],
+      ],
+      ['main', 'rest', 'main', 'rest', 'main'],
+    );
+    expect(suggestGroups(laps)).toEqual([0, null, 0, null, 1]);
+  });
+
+  test('a lap that becomes main joins the similar group, or starts a new one', () => {
+    const laps = roled(
+      [
+        [400, 85],
+        [400, 84],
+        [1000, 230],
+      ],
+      ['main', 'main', 'main'],
+    );
+    expect(groupFor(laps, [0, null, null], 1)).toBe(0);
+    expect(groupFor(laps, [0, 0, null], 2)).toBe(1);
+  });
+
+  test('letters close up in order of the first rep', () => {
+    expect(normalizeGroups([3, null, 1, 3, 1])).toEqual([0, null, 1, 0, 1]);
+  });
+
+  test('averages each group over its reps', () => {
+    const a = run(2000, 4);
+    a.laps = classifyLaps(
+      session([
+        [400, 80],
+        [100, 90],
+        [400, 90],
+        [100, 90],
+      ]),
+    ).map((l, i) => ({
+      ...l,
+      avgHr: [170, 120, 180, 120][i],
+    }));
+    const [g] = lapGroups(a);
+    expect(g).toMatchObject({ group: 0, laps: [0, 2], distance: 400, seconds: 85 });
+    expect(g.speed).toBeCloseTo(800 / 170);
+    expect(g.avgHr).toBe(Math.round((170 * 80 + 180 * 90) / 170));
   });
 });

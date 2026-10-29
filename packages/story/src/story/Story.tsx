@@ -5,7 +5,8 @@ import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
 import type { Activity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { LapScene } from '@endou/core/story/lapTimeline';
-import { PIECES_ROUTE_BOX } from '@endou/core/story/piecesLayout';
+import { isWorkout, mainSpan } from '@endou/core/laps';
+import { PIECES_ROUTE_BOX, WORKOUT_ROUTE_BOX } from '@endou/core/story/piecesLayout';
 import { mapColors, type Theme } from '@endou/core/story/themes';
 import { endFrame, FPS, HEIGHT, pacing, WIDTH, type StoryLength } from '@endou/core/story/timeline';
 import { renderStory, renderStoryStill, toMp4File, toPngFile } from '../export/exportVideo';
@@ -39,27 +40,40 @@ export function routeStory(activity: Activity, map: StoryMap, splitBy: SplitBy, 
   return o.theme.layout === 'map' ? { kind: 'splits', props } : { kind: 'pieces', props };
 }
 
-/** Pieces themes need only the projection and place name; map themes draw the street map in the theme's colours. */
+/** Pieces fade the map out around the route so it floats on the theme's background. */
+const PIECES_MAP_FEATHER = 190;
+
+/** A pieces story of a workout's laps: its groups land on the map, with their averages underneath. */
+export const workoutStory = (activity: Activity, theme: Theme, splitBy: SplitBy) =>
+  theme.layout !== 'map' && splitBy === 'laps' && isWorkout(activity);
+
+/**
+ * Every route theme draws the street map in natural colours; pieces themes fade it out around the route.
+ * A workout's map fits its main laps, wider, so a warm-up jog to the track doesn't shrink the track.
+ */
 export function buildRouteMap(
   activity: Activity,
   theme: Theme,
-  { areaLevel, trimMeters }: { areaLevel: AreaLevel; trimMeters: number },
+  { areaLevel, trimMeters, splitBy }: { areaLevel: AreaLevel; trimMeters: number; splitBy: SplitBy },
 ): Promise<StoryMap> {
   const pieces = theme.layout !== 'map';
+  const workout = workoutStory(activity, theme, splitBy);
+  const box = workout ? WORKOUT_ROUTE_BOX : PIECES_ROUTE_BOX;
   return buildStoryMap(activity, {
     width: WIDTH,
     height: HEIGHT,
-    routeBox: pieces ? PIECES_ROUTE_BOX : SPLITS_ROUTE_BOX,
+    routeBox: pieces ? box : SPLITS_ROUTE_BOX,
     labelBox: SPLITS_LABEL_BOX,
     areaLevel,
     trimMeters,
-    basemap: !pieces,
-    colors: pieces ? undefined : mapColors(theme),
+    fit: workout ? (mainSpan(activity) ?? undefined) : undefined,
+    colors: mapColors(theme),
+    fade: pieces ? { box, feather: PIECES_MAP_FEATHER } : undefined,
   });
 }
 
-/** The key that decides whether a theme change needs a new map: pieces themes share one, map themes differ by colour. */
-export const mapKey = (theme: Theme) => (theme.layout === 'map' ? JSON.stringify(mapColors(theme)) : 'pieces');
+/** The key that decides whether a theme change needs a new map: its layout and its map colours. */
+export const mapKey = (theme: Theme) => `${theme.layout}:${JSON.stringify(mapColors(theme))}`;
 
 /** Renders the story as an MP4 (video) or its closing card as a PNG (image). */
 export async function exportStory(

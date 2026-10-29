@@ -35,6 +35,7 @@ describe('lap splits', () => {
     avgWatts: null,
     avgCadence: null,
     role,
+    group: null,
   });
 
   test('use the watch laps, numbering only the moving ones', () => {

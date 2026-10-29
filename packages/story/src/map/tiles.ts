@@ -27,7 +27,18 @@ export type TileFeature = {
   geometry: LonLat[][];
 };
 
-export const WANTED_LAYERS = ['water', 'park', 'landcover', 'transportation', 'place', 'water_name'] as const;
+export const WANTED_LAYERS = [
+  'water',
+  'waterway',
+  'park',
+  'landcover',
+  'landuse',
+  'aeroway',
+  'building',
+  'transportation',
+  'place',
+  'water_name',
+] as const;
 
 export function lonToTileX(lon: number, z: number) {
   return ((lon + 180) / 360) * 2 ** z;

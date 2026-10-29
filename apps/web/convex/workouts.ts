@@ -1,4 +1,4 @@
-// The lap roles (warm-up, main, rest, cool-down) an athlete confirmed for a story. Only their own labels and
+// The lap roles (warm-up, main, rest, cool-down) and rep groups an athlete confirmed for a story. Only their own labels and
 // the Strava activity ids are kept: the laps themselves are fetched again whenever the story is opened.
 
 import { v } from 'convex/values';
@@ -9,6 +9,7 @@ import { currentUser } from './users';
 
 const KEY = /^\d+(\+\d+)*$/;
 const MAX_LAPS = 500;
+const MAX_GROUPS = 26;
 
 export const get = query({
   args: { activities: v.string() },
@@ -19,22 +20,30 @@ export const get = query({
       .query('workouts')
       .withIndex('by_user', (q) => q.eq('userId', user._id).eq('activities', activities))
       .unique();
-    return row?.roles ?? null;
+    return row ? { roles: row.roles, groups: row.groups ?? null } : null;
   },
 });
 
 export const set = mutation({
-  args: { activities: v.string(), roles: v.array(lapRole) },
-  handler: async (ctx, { activities, roles }) => {
+  args: {
+    activities: v.string(),
+    roles: v.array(lapRole),
+    groups: v.optional(v.array(v.union(v.number(), v.null()))),
+  },
+  handler: async (ctx, { activities, roles, groups }) => {
     const user = await currentUser(ctx);
     if (!user) throw new Error('Not signed in');
-    if (!KEY.test(activities) || roles.length > MAX_LAPS) throw new Error('Bad workout');
+    const goodGroups =
+      !groups ||
+      (groups.length === roles.length &&
+        groups.every((g) => g === null || (Number.isInteger(g) && g >= 0 && g < MAX_GROUPS)));
+    if (!KEY.test(activities) || roles.length > MAX_LAPS || !goodGroups) throw new Error('Bad workout');
     const row = await ctx.db
       .query('workouts')
       .withIndex('by_user', (q) => q.eq('userId', user._id).eq('activities', activities))
       .unique();
-    if (row) await ctx.db.patch(row._id, { roles });
-    else await ctx.db.insert('workouts', { userId: user._id, activities, roles });
+    if (row) await ctx.db.patch(row._id, { roles, groups });
+    else await ctx.db.insert('workouts', { userId: user._id, activities, roles, groups });
   },
 });
 

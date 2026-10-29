@@ -13,6 +13,7 @@ const lap = (start: number, end: number, role: Lap['role']): Lap => ({
   avgWatts: null,
   avgCadence: null,
   role,
+  group: null,
 });
 
 const session = () => {

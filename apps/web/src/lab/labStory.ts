@@ -46,6 +46,6 @@ export async function labStory(p: LabParams): Promise<Story> {
   const routeActivity = activity.legs.length > 1 ? legActivity(activity, leg) : activity;
   const theme = themeFor(familyFor(null, routeActivity.legs[0].kind)!, p.themeId);
   await loadThemeFonts(theme);
-  const map = await buildRouteMap(routeActivity, theme, { areaLevel: 'city', trimMeters: 200 });
+  const map = await buildRouteMap(routeActivity, theme, { areaLevel: 'city', trimMeters: 200, splitBy: 'distance' });
   return routeStory(routeActivity, map, 'distance', { ...options, theme });
 }

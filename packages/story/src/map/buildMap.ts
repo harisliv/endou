@@ -24,9 +24,13 @@ export type MapOptions = {
   areaLevel: AreaLevel;
   /** Metres hidden at the start and end of the route. */
   trimMeters: number;
+  /** Point index range (end exclusive) fitted into routeBox; points outside it may run off screen. Default all. */
+  fit?: [number, number];
   /** False skips drawing the street map; only the route projection and place name are built. */
   basemap?: boolean;
   colors?: MapColors;
+  /** Fades the map out beyond this rectangle, over `feather` pixels, so it can float on the background. */
+  fade?: { box: [[number, number], [number, number]]; feather: number };
 };
 
 // The shapes live in core so the story layout code there can read them.
@@ -34,21 +38,123 @@ export type { Camera, MapLayer, Rect, StoryMap, WaterLabel } from '@endou/core/m
 import type { Camera, MapLayer, Rect, StoryMap, WaterLabel } from '@endou/core/map/types';
 
 const DEFAULT_COLORS: MapColors = {
-  land: '#0e131d',
-  water: '#0f2740',
-  park: '#11261d',
-  road: '#273244',
-  roadMajor: '#313d52',
+  land: '#1a1e25',
+  urban: '#1f232b',
+  industrial: '#22232b',
+  farmland: '#1c231d',
+  grass: '#1a281f',
+  wood: '#16271c',
+  park: '#192d20',
+  pitch: '#1c3424',
+  sand: '#2a2720',
+  wetland: '#18282a',
+  ice: '#262b33',
+  water: '#0e2b45',
+  building: '#2a2f39',
+  buildingEdge: '#333946',
+  path: '#4b5262',
+  rail: '#3d4350',
+  road: '#363d4b',
+  roadCasing: '#13161c',
+  roadMajor: '#4a5163',
+  roadMajorCasing: '#14171d',
+  motorway: '#5e5440',
+  motorwayCasing: '#15151a',
 };
 
-const ROADS: Record<string, { width: number; major: boolean; minZoom: number }> = {
-  motorway: { width: 7, major: true, minZoom: 0 },
-  trunk: { width: 6, major: true, minZoom: 0 },
-  primary: { width: 4.5, major: false, minZoom: 0 },
-  secondary: { width: 3.2, major: false, minZoom: 11 },
-  tertiary: { width: 2.2, major: false, minZoom: 13 },
+type Fill = Exclude<
+  keyof MapColors,
+  | 'buildingEdge'
+  | 'roadCasing'
+  | 'roadMajorCasing'
+  | 'motorwayCasing'
+  | 'path'
+  | 'rail'
+  | 'road'
+  | 'roadMajor'
+  | 'motorway'
+>;
+/** Ground polygons, bottom to top. */
+const FILL_ORDER: Fill[] = [
+  'urban',
+  'industrial',
+  'farmland',
+  'grass',
+  'wetland',
+  'sand',
+  'ice',
+  'wood',
+  'park',
+  'pitch',
+];
+const LANDUSE: Record<string, Fill> = {
+  residential: 'urban',
+  suburb: 'urban',
+  quarter: 'urban',
+  neighbourhood: 'urban',
+  commercial: 'urban',
+  retail: 'urban',
+  garages: 'urban',
+  school: 'urban',
+  university: 'urban',
+  college: 'urban',
+  kindergarten: 'urban',
+  library: 'urban',
+  hospital: 'urban',
+  bus_station: 'industrial',
+  industrial: 'industrial',
+  railway: 'industrial',
+  military: 'industrial',
+  quarry: 'industrial',
+  dam: 'industrial',
+  cemetery: 'grass',
+  stadium: 'pitch',
+  pitch: 'pitch',
+  playground: 'pitch',
+  track: 'pitch',
+  theme_park: 'park',
+  zoo: 'park',
 };
-const GREEN_LANDCOVER = new Set(['wood', 'grass']);
+const LANDCOVER: Record<string, Fill> = {
+  farmland: 'farmland',
+  wood: 'wood',
+  grass: 'grass',
+  wetland: 'wetland',
+  sand: 'sand',
+  ice: 'ice',
+  rock: 'industrial',
+};
+
+type RoadStyle = { rank: number; width: number; minZoom: number; fill: 'road' | 'roadMajor' | 'motorway' | 'path' };
+/** Widths in pixels at zoom 15; they thin out as the map zooms out. */
+const ROADS: Record<string, RoadStyle> = {
+  path: { rank: 0, width: 1.6, minZoom: 14, fill: 'path' },
+  track: { rank: 1, width: 1.8, minZoom: 13.5, fill: 'path' },
+  service: { rank: 2, width: 2.6, minZoom: 14, fill: 'road' },
+  minor: { rank: 3, width: 4, minZoom: 12.5, fill: 'road' },
+  tertiary: { rank: 4, width: 5.5, minZoom: 11, fill: 'road' },
+  secondary: { rank: 5, width: 6.5, minZoom: 10, fill: 'roadMajor' },
+  primary: { rank: 6, width: 7.5, minZoom: 8, fill: 'roadMajor' },
+  trunk: { rank: 7, width: 8.5, minZoom: 5, fill: 'motorway' },
+  motorway: { rank: 8, width: 9.5, minZoom: 5, fill: 'motorway' },
+};
+const CASING: Record<RoadStyle['fill'], keyof MapColors | null> = {
+  path: null,
+  road: 'roadCasing',
+  roadMajor: 'roadMajorCasing',
+  motorway: 'motorwayCasing',
+};
+const WATERWAYS: Record<string, { width: number; minZoom: number }> = {
+  river: { width: 5, minZoom: 8 },
+  canal: { width: 4, minZoom: 10 },
+  stream: { width: 1.6, minZoom: 13 },
+  drain: { width: 1.2, minZoom: 14.5 },
+  ditch: { width: 1.2, minZoom: 14.5 },
+};
+/** Buildings show from this zoom and get outlines from the next. */
+const BUILDING_ZOOM = 13.5;
+const BUILDING_EDGE_ZOOM = 14.5;
+
 // Tried in order: a nearby gulf beats a nearby strait, which beats a lake.
 const WATER_LABEL_TIERS: { classes: string[]; maxDistance: number }[] = [
   { classes: ['bay', 'gulf', 'sea', 'ocean'], maxDistance: 0.5 },
@@ -71,7 +177,12 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
       p.lon !== null &&
       (isSwim[i] === 1 || (p.dist >= opts.trimMeters && p.dist <= total - opts.trimMeters)),
   );
-  const coords: LonLat[] = activity.points.filter((_, i) => visible[i]).map((p) => [p.lon!, p.lat!]);
+  const [fitFrom, fitTo] = opts.fit ?? [0, activity.points.length];
+  const inFit = (i: number) => visible[i] && i >= fitFrom && i < fitTo;
+  const fitted = activity.points.some((_, i) => inFit(i));
+  const coords: LonLat[] = activity.points
+    .filter((_, i) => (fitted ? inFit(i) : visible[i]))
+    .map((p) => [p.lon!, p.lat!]);
   const focus: [number, number] = [
     (opts.routeBox[0][0] + opts.routeBox[1][0]) / 2,
     (opts.routeBox[0][1] + opts.routeBox[1][1]) / 2,
@@ -96,8 +207,9 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     ys.push(Math.round(y * 100) / 100);
   });
 
+  // The basemap is painted on a canvas, so it is only drawn in the browser.
   const layerSpecs: { s: number; rect: Rect }[] =
-    opts.basemap === false ? [] : [{ s: 1, rect: viewRect(full, focus, opts) }];
+    opts.basemap === false || typeof document === 'undefined' ? [] : [{ s: 1, rect: viewRect(full, focus, opts) }];
 
   // Large water bodies and town names often only appear in lower-zoom tiles.
   const center = master.invert!(focus)! as LonLat;
@@ -121,11 +233,19 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
         .translate([(tx - rect.x) * zoom, (ty - rect.y) * zoom]);
       const width = Math.round(rect.w * zoom);
       const height = Math.round(rect.h * zoom);
-      const { image, waterPath, features } = await drawBasemap(
+      const fade = opts.fade && {
+        box: opts.fade.box.map(([x, y]) => [(x - rect.x) * zoom, (y - rect.y) * zoom]) as [
+          [number, number],
+          [number, number],
+        ],
+        feather: opts.fade.feather * zoom,
+      };
+      const { image, water, features } = await drawBasemap(
         projection,
         width,
         height,
         opts.colors ?? DEFAULT_COLORS,
+        fade,
       );
       // Whole-route layer: keep the label between the panels. Zoomed layers: anywhere.
       const labelBox: [[number, number], [number, number]] =
@@ -137,7 +257,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
             ];
       const waterLabel = placeWaterLabel(
         waterName,
-        waterPath,
+        water,
         xs.map((x) => (x === null ? null : (x - rect.x) * zoom)),
         ys.map((y) => (y === null ? null : (y - rect.y) * zoom)),
         { width, height, labelBox },
@@ -167,64 +287,168 @@ async function drawBasemap(
   width: number,
   height: number,
   colors: MapColors,
+  fade: MapOptions['fade'],
 ) {
-  const project = (c: LonLat) => projection(c) as [number, number];
   const [west, north] = projection.invert!([0, 0])!;
   const [east, south] = projection.invert!([width, height])!;
   const cardBBox: BBox = { west, south, east, north };
 
   // d3 mercator: world width in px = 2π·scale. Vector tiles are designed for 512 px.
-  const preferredZoom = Math.log2((2 * Math.PI * projection.scale()) / 512) + 0.5;
-  const z = pickZoom(cardBBox, preferredZoom);
+  const zoom = Math.log2((2 * Math.PI * projection.scale()) / 512) + 0.5;
+  const z = pickZoom(cardBBox, zoom);
   const features = await fetchTiles(tilesForBBox(cardBBox, z));
+  /** Line widths are set for zoom 15 and thin out (more slowly than the map) as it zooms out. */
+  const k = Math.min(1.25, Math.max(0.3, 2 ** ((zoom - 15) * 0.55)));
 
-  const water: string[] = [];
-  const parks: string[] = [];
-  const roads: { d: string; style: (typeof ROADS)[string] }[] = [];
+  const fills = new Map<Fill, Path2D>(FILL_ORDER.map((f) => [f, new Path2D()]));
+  const water = new Path2D();
+  const buildings = new Path2D();
+  const waterways: { path: Path2D; width: number }[] = [];
+  const rails: Path2D[] = [];
+  const roads: { path: Path2D; style: RoadStyle; bridge: boolean }[] = [];
+  // Tile polygon rings already end on their first point, so no closePath(): Chrome's slows to minutes on a busy city tile.
+  const add = (path: Path2D, f: TileFeature) => {
+    for (const ring of f.geometry) {
+      ring.forEach((c, i) => {
+        const [x, y] = projection(c) as [number, number];
+        if (i === 0) path.moveTo(x, y);
+        else path.lineTo(x, y);
+      });
+    }
+    return path;
+  };
   for (const f of features) {
-    if (f.type === 3 && f.layer === 'water') water.push(polygonPath(f, project));
-    else if (
-      f.type === 3 &&
-      (f.layer === 'park' || (f.layer === 'landcover' && GREEN_LANDCOVER.has(String(f.props.class))))
-    )
-      parks.push(polygonPath(f, project));
-    else if (f.type === 2 && f.layer === 'transportation') {
-      const style = ROADS[String(f.props.class)];
-      if (style && z >= style.minZoom && f.props.brunnel !== 'tunnel') roads.push({ d: linePath(f, project), style });
+    const cls = String(f.props.class);
+    if (f.type === 3) {
+      const fill =
+        f.layer === 'landuse'
+          ? LANDUSE[cls]
+          : f.layer === 'landcover'
+            ? LANDCOVER[cls]
+            : f.layer === 'park' && cls === 'park'
+              ? 'park'
+              : f.layer === 'aeroway'
+                ? 'industrial'
+                : undefined;
+      if (fill) add(fills.get(fill)!, f);
+      else if (f.layer === 'water') add(water, f);
+      else if (f.layer === 'building' && zoom >= BUILDING_ZOOM) add(buildings, f);
+    } else if (f.type === 2 && f.props.brunnel !== 'tunnel') {
+      if (f.layer === 'waterway') {
+        const w = WATERWAYS[cls];
+        if (w && zoom >= w.minZoom) waterways.push({ path: add(new Path2D(), f), width: w.width });
+      } else if (f.layer === 'transportation') {
+        if (cls === 'rail' && zoom >= 10) rails.push(add(new Path2D(), f));
+        const style = ROADS[cls];
+        if (style && zoom >= style.minZoom)
+          roads.push({ path: add(new Path2D(), f), style, bridge: f.props.brunnel === 'bridge' });
+      }
     }
   }
-  roads.sort((a, b) => a.style.width - b.style.width);
 
-  const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
-    `<rect width="100%" height="100%" fill="${colors.land}"/>`,
-    `<path fill="${colors.park}" fill-rule="nonzero" d="${parks.join('')}"/>`,
-    `<path fill="${colors.water}" fill-rule="nonzero" d="${water.join('')}"/>`,
-    ...roads.map(
-      (r) =>
-        `<path fill="none" stroke="${r.style.major ? colors.roadMajor : colors.road}" stroke-width="${r.style.width}" stroke-linecap="round" stroke-linejoin="round" d="${r.d}"/>`,
-    ),
-    `</svg>`,
-  ].join('');
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.fillStyle = colors.land;
+  ctx.fillRect(0, 0, width, height);
+  for (const [fill, path] of fills) {
+    ctx.fillStyle = colors[fill];
+    ctx.fill(path);
+  }
+  ctx.fillStyle = colors.water;
+  ctx.fill(water);
+  ctx.strokeStyle = colors.water;
+  for (const w of waterways) {
+    ctx.lineWidth = Math.max(0.8, w.width * k);
+    ctx.stroke(w.path);
+  }
 
-  return { image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, waterPath: water.join(''), features };
+  if (zoom >= BUILDING_ZOOM) {
+    // Buildings fade in over the first zoom level they show at.
+    ctx.globalAlpha = Math.min(1, zoom - BUILDING_ZOOM + 0.3);
+    ctx.fillStyle = colors.building;
+    ctx.fill(buildings);
+    if (zoom >= BUILDING_EDGE_ZOOM) {
+      ctx.strokeStyle = colors.buildingEdge;
+      ctx.lineWidth = 0.8;
+      ctx.stroke(buildings);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Rail: a solid line with pale ties dashed over it.
+  const railWidth = Math.max(1, 2.4 * k);
+  for (const r of rails) {
+    ctx.strokeStyle = colors.rail;
+    ctx.lineWidth = railWidth;
+    ctx.stroke(r);
+  }
+  if (zoom >= 13) {
+    ctx.setLineDash([railWidth * 2.5, railWidth * 2.5]);
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = colors.land;
+    ctx.lineWidth = railWidth * 0.45;
+    for (const r of rails) ctx.stroke(r);
+    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
+  }
+
+  // Roads: ground level, then bridges over it; each pass draws every casing under every fill, small roads first.
+  roads.sort((a, b) => a.style.rank - b.style.rank);
+  for (const bridge of [false, true]) {
+    const pass = roads.filter((r) => r.bridge === bridge);
+    for (const r of pass) {
+      const casing = CASING[r.style.fill];
+      const w = r.style.width * k;
+      if (!casing || w < 1.6) continue;
+      ctx.strokeStyle = colors[casing];
+      ctx.lineWidth = w + Math.max(1, 2 * k);
+      ctx.stroke(r.path);
+    }
+    for (const r of pass) {
+      const w = Math.max(0.7, r.style.width * k);
+      ctx.strokeStyle = colors[r.style.fill];
+      ctx.lineWidth = w;
+      if (r.style.fill === 'path') ctx.setLineDash([w * 2.2, w * 1.6]);
+      ctx.stroke(r.path);
+      if (r.style.fill === 'path') ctx.setLineDash([]);
+    }
+  }
+
+  if (fade) applyFade(ctx, width, height, fade);
+  // Only a faded map needs alpha; a JPEG of a full city map is a tenth of the PNG and decodes faster.
+  const image = fade ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.9);
+  return { image, water, features };
 }
 
-const round = (v: number) => Math.round(v * 10) / 10;
-
-function polygonPath(f: TileFeature, project: (c: LonLat) => [number, number]) {
-  return f.geometry.map((ring) => ringPath(ring, project) + 'Z').join('');
-}
-function linePath(f: TileFeature, project: (c: LonLat) => [number, number]) {
-  return f.geometry.map((line) => ringPath(line, project)).join('');
-}
-function ringPath(ring: LonLat[], project: (c: LonLat) => [number, number]) {
-  return ring
-    .map((c, i) => {
-      const [x, y] = project(c);
-      return `${i === 0 ? 'M' : 'L'}${round(x)} ${round(y)}`;
-    })
-    .join('');
+/** Keeps the map opaque inside the box and fades it to transparent over `feather` pixels beyond it. */
+function applyFade(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  fade: NonNullable<MapOptions['fade']>,
+) {
+  const [[x0, y0], [x1, y1]] = fade.box;
+  const f = fade.feather;
+  // Two soft bands multiplied together: one across, one down. Canvas filters are missing in Safari, so no blur.
+  const band = (a0: number, a1: number, size: number, across: boolean) => {
+    const g = across ? ctx.createLinearGradient(0, 0, size, 0) : ctx.createLinearGradient(0, 0, 0, size);
+    const at = (v: number) => Math.min(1, Math.max(0, v / size));
+    g.addColorStop(at(a0 - f), 'rgba(0,0,0,0)');
+    g.addColorStop(at(a0), 'rgba(0,0,0,1)');
+    g.addColorStop(at(a1), 'rgba(0,0,0,1)');
+    g.addColorStop(at(a1 + f), 'rgba(0,0,0,0)');
+    return g;
+  };
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = band(x0, x1, width, true);
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = band(y0, y1, height, false);
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 // Latin-script names only, so the story reads the same for everyone.
@@ -272,18 +496,17 @@ function pickWaterName(features: TileFeature[], center: LonLat): string | null {
 /** Finds an open patch of water, away from the route, big enough for the label. */
 function placeWaterLabel(
   text: string | null,
-  waterPath: string,
+  water: Path2D,
   xs: (number | null)[],
   ys: (number | null)[],
   opts: { width: number; height: number; labelBox: [[number, number], [number, number]] },
 ): WaterLabel | null {
-  if (!text || !waterPath || typeof document === 'undefined') return null;
+  if (!text) return null;
   const cell = 12;
   const cols = Math.ceil(opts.width / cell);
   const rows = Math.ceil(opts.height / cell);
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return null;
-  const water = new Path2D(waterPath);
 
   // blocked[r][c] = 1 when the cell is land, near the route, or outside the label box.
   const blocked = new Uint8Array(cols * rows);
