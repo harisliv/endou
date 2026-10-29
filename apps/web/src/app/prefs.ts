@@ -1,6 +1,7 @@
 // Story preferences kept in the browser: the signed-out fallback, and a fast first paint when signed in
 // (Convex preferences take over once loaded, see usePreferences).
 
+import type { Favorite } from '@endou/core/story/favorites';
 import type { ThemeFamily } from '@endou/core/story/themes';
 import { STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 
@@ -9,9 +10,16 @@ export type Preferences = {
   length: StoryLength;
   /** Null until the athlete sets one. */
   maxHr: number | null;
+  /** Story looks saved per kind of session, applied by themselves to the next activity of that kind. */
+  favorites: Favorite[];
 };
 
-const KEYS = { themes: 'endou.themes', length: 'endou.length', maxHr: 'endou.maxHr' } as const;
+const KEYS = {
+  themes: 'endou.themes',
+  length: 'endou.length',
+  maxHr: 'endou.maxHr',
+  favorites: 'endou.favorites',
+} as const;
 
 export const validMaxHr = (v: number) => v >= 100 && v <= 240;
 
@@ -31,20 +39,30 @@ function write(key: string, value: string) {
   }
 }
 
-export function loadLocalPreferences(): Preferences {
-  let themes: Preferences['themes'] = {};
+function readJson<T>(key: string, fallback: T): T {
   try {
-    themes = JSON.parse(read(KEYS.themes) ?? '{}');
+    return JSON.parse(read(key) ?? 'null') ?? fallback;
   } catch {
     // Unreadable: start over.
+    return fallback;
   }
+}
+
+export function loadLocalPreferences(): Preferences {
   const length = STORY_LENGTHS.find((l) => l === Number(read(KEYS.length))) ?? 30;
   const hr = Number(read(KEYS.maxHr));
-  return { themes, length, maxHr: validMaxHr(hr) ? hr : null };
+  const favorites = readJson<Favorite[]>(KEYS.favorites, []);
+  return {
+    themes: readJson(KEYS.themes, {}),
+    length,
+    maxHr: validMaxHr(hr) ? hr : null,
+    favorites: Array.isArray(favorites) ? favorites : [],
+  };
 }
 
 export function saveLocalPreferences(p: Preferences) {
   write(KEYS.themes, JSON.stringify(p.themes));
   write(KEYS.length, String(p.length));
   if (p.maxHr !== null) write(KEYS.maxHr, String(p.maxHr));
+  write(KEYS.favorites, JSON.stringify(p.favorites));
 }

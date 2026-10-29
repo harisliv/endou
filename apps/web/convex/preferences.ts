@@ -2,6 +2,7 @@
 
 import { v } from 'convex/values';
 import { mutation, query } from './_generated/server';
+import { favorite } from './schema';
 import { currentUser } from './users';
 
 export const get = query({
@@ -13,16 +14,28 @@ export const get = query({
       .query('preferences')
       .withIndex('by_user', (q) => q.eq('userId', user._id))
       .unique();
-    return prefs && { theme: prefs.theme, storyLength: prefs.storyLength, maxHr: prefs.maxHr ?? null };
+    return (
+      prefs && {
+        theme: prefs.theme,
+        storyLength: prefs.storyLength,
+        maxHr: prefs.maxHr ?? null,
+        favorites: prefs.favorites ?? [],
+      }
+    );
   },
 });
 
 export const set = mutation({
-  args: { theme: v.record(v.string(), v.string()), storyLength: v.number(), maxHr: v.union(v.number(), v.null()) },
-  handler: async (ctx, { theme, storyLength, maxHr }) => {
+  args: {
+    theme: v.record(v.string(), v.string()),
+    storyLength: v.number(),
+    maxHr: v.union(v.number(), v.null()),
+    favorites: v.array(favorite),
+  },
+  handler: async (ctx, { theme, storyLength, maxHr, favorites }) => {
     const user = await currentUser(ctx);
     if (!user) throw new Error('Not signed in');
-    const value = { userId: user._id, theme, storyLength, maxHr: maxHr ?? undefined };
+    const value = { userId: user._id, theme, storyLength, maxHr: maxHr ?? undefined, favorites };
     const prefs = await ctx.db
       .query('preferences')
       .withIndex('by_user', (q) => q.eq('userId', user._id))
