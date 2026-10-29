@@ -113,7 +113,10 @@ export function App({
             className="absolute inset-0 flex flex-col bg-gradient-to-b from-[rgba(5,7,11,0.45)] to-[rgba(5,7,11,0.6)]"
           >
             <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[76px] items-center justify-between gap-2.5 bg-gradient-to-b from-[rgba(5,7,11,0.8)] from-40% to-transparent px-4 pb-4 pt-[env(safe-area-inset-top)] *:pointer-events-auto">
-              <span className="text-[22px] font-extrabold tracking-[-0.02em]">endou</span>
+              <span className="flex items-center gap-2 text-[22px] font-extrabold tracking-[-0.02em]">
+                <img src="/favicon.svg" alt="" className="size-8 rounded-[7px]" />
+                endou
+              </span>
               {sample && (
                 <span className="glass ml-auto rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[0.06em] uppercase">
                   Sample story
