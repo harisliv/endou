@@ -7,8 +7,13 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../convex/_generated/api';
 import { loadLocalPreferences, saveLocalPreferences, type Preferences } from './prefs';
 
-export function usePreferences(enabled: boolean): [Preferences, (p: Preferences) => void] {
+/** Takes the new preferences, or a function of the latest ones (several changes in one go never undo each other). */
+export type SetPreferences = (p: Preferences | ((prev: Preferences) => Preferences)) => void;
+
+export function usePreferences(enabled: boolean): [Preferences, SetPreferences] {
   const [prefs, setPrefsState] = useState<Preferences>(loadLocalPreferences);
+  const latest = useRef(prefs);
+  latest.current = prefs;
   const { isAuthenticated } = useConvexAuth();
   const signedIn = enabled && isAuthenticated;
   const remote = useQuery(api.preferences.get, signedIn ? {} : 'skip');
@@ -23,15 +28,25 @@ export function usePreferences(enabled: boolean): [Preferences, (p: Preferences)
       themes: remote.theme,
       length: STORY_LENGTHS.find((l) => l === remote.storyLength) ?? 30,
       maxHr: remote.maxHr,
+      favorites: remote.favorites as Preferences['favorites'],
     };
+    latest.current = next;
     setPrefsState(next);
     saveLocalPreferences(next);
   }, [remote]);
 
-  const setPrefs = (p: Preferences) => {
+  const setPrefs: SetPreferences = (update) => {
+    const p = typeof update === 'function' ? update(latest.current) : update;
+    latest.current = p;
     setPrefsState(p);
     saveLocalPreferences(p);
-    if (signedIn) void save({ theme: p.themes as Record<string, string>, storyLength: p.length, maxHr: p.maxHr });
+    if (signedIn)
+      void save({
+        theme: p.themes as Record<string, string>,
+        storyLength: p.length,
+        maxHr: p.maxHr,
+        favorites: p.favorites,
+      });
   };
   return [prefs, setPrefs];
 }

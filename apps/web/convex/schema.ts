@@ -3,6 +3,23 @@ import { v } from 'convex/values';
 
 export const lapRole = v.union(v.literal('warmup'), v.literal('main'), v.literal('rest'), v.literal('cooldown'));
 
+/** A story look saved for one kind of session (`Favorite` in @endou/core/story/favorites). */
+export const favorite = v.object({
+  id: v.string(),
+  name: v.string(),
+  kind: v.object({ sport: v.string(), indoor: v.boolean(), intervals: v.boolean() }),
+  look: v.object({
+    view: v.string(),
+    theme: v.string(),
+    length: v.number(),
+    splitBy: v.string(),
+    areaLevel: v.string(),
+    trimMeters: v.number(),
+    showHr: v.boolean(),
+    poolLength: v.number(),
+  }),
+});
+
 // Nothing from Strava's activities is ever stored: no lists, streams, laps or track points.
 // Strava data lives only in the user's browser (7-day cache limit, shown only to that user).
 // The one exception is what the athlete enters about an activity: its lap roles, by activity id.
@@ -45,6 +62,7 @@ export default defineSchema({
     theme: v.record(v.string(), v.string()),
     storyLength: v.number(),
     maxHr: v.optional(v.number()),
+    favorites: v.optional(v.array(favorite)),
   }).index('by_user', ['userId']),
 
   // Lap roles the athlete confirmed for one story; deleted with the Strava connection or the activity.

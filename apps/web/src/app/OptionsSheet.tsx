@@ -1,4 +1,4 @@
-// Story options as a bottom sheet over the stage: view, leg, splits, place name, trimming, heart rate.
+// Story options as a bottom sheet over the stage: favorite, view, leg, splits, place name, trimming, heart rate.
 
 import { HR_ZONE_COLORS } from '@endou/core/hrZones';
 import type { Activity } from '@endou/core/model';
@@ -7,11 +7,13 @@ import { VIEW_LABEL, type View } from '@endou/core/story/select';
 import { formatClock, formatDistance } from '@endou/core/story/format';
 import type { AreaLevel } from '@endou/story/map/buildMap';
 import type { ReactNode } from 'react';
+import { toast } from 'sonner';
 import { Switch } from '@/components/animate-ui/components/base/switch';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Picked } from './feed';
+import type { Flow } from './StoryWizard';
 import type { StoryState } from './useStory';
 
 export function OptionsSheet({
@@ -19,18 +21,18 @@ export function OptionsSheet({
   onOpenChange,
   picked,
   s,
-  onEditWorkout,
+  onWizard,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   picked: Picked;
   s: StoryState;
-  onEditWorkout: () => void;
+  /** Opens the story wizard on its laps or its save step. */
+  onWizard: (flow: Flow) => void;
 }) {
-  const { activity, options, routeActivity } = s;
+  const { activity } = s;
   if (!activity) return null;
   const views: View[] = [...(s.legsWithRoutes.length ? (['route'] as const) : []), ...s.lapScenes];
-  const legLabel = (i: number) => activity.legs[i].label.charAt(0) + activity.legs[i].label.slice(1).toLowerCase();
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
@@ -61,9 +63,33 @@ export function OptionsSheet({
             )}
           </div>
 
+          {picked.ids.length > 0 && (
+            <Row label={s.favorite ? `Favorite: ${s.favorite.name}` : 'Favorite'}>
+              {s.favorite && s.favoriteChanged ? (
+                <button
+                  type="button"
+                  className="pill bg-panel"
+                  onClick={() => {
+                    s.updateFavorite(s.favorite!.id);
+                    toast.success(`Updated "${s.favorite!.name}".`);
+                  }}
+                >
+                  Update
+                </button>
+              ) : s.favorite ? (
+                <button type="button" className="pill bg-panel" onClick={() => onWizard('save')}>
+                  Save as new
+                </button>
+              ) : (
+                <button type="button" className="pill bg-panel" onClick={() => onWizard('save')}>
+                  Save as favorite
+                </button>
+              )}
+            </Row>
+          )}
           {picked.ids.length > 0 && activity.laps.length > 1 && (
             <Row label="Workout">
-              <button type="button" className="pill bg-panel" onClick={onEditWorkout}>
+              <button type="button" className="pill bg-panel" onClick={() => onWizard('workout')}>
                 {activity.laps.length} laps
               </button>
             </Row>
@@ -77,102 +103,8 @@ export function OptionsSheet({
               />
             </Row>
           )}
-          {s.scene === 'pool' && (
-            <Row label="Pool length">
-              <Choice
-                value={String(options.poolLength)}
-                onChange={(v) => s.setOption('poolLength', Number(v))}
-                items={[
-                  { value: '25', label: '25 m' },
-                  { value: '50', label: '50 m' },
-                  { value: '22.86', label: '25 yd' },
-                  { value: '33.33', label: '33⅓ m' },
-                ]}
-              />
-            </Row>
-          )}
-          {s.showRoute && s.legsWithRoutes.length > 1 && (
-            <Row label="Leg">
-              <Choice
-                value={String(options.routeLeg)}
-                onChange={(v) => s.setOption('routeLeg', Number(v))}
-                items={s.legsWithRoutes.map((i) => ({ value: String(i), label: legLabel(i) }))}
-              />
-            </Row>
-          )}
-          {s.showRoute && routeActivity && routeActivity.laps.length > 1 && (
-            <Row label="Split by">
-              <Choice
-                value={options.splitBy}
-                onChange={(v) => s.setOption('splitBy', v as SplitBy)}
-                items={[
-                  { value: 'distance', label: splitUnit(routeActivity.legs[0]) === 5000 ? 'Every 5 km' : 'Every km' },
-                  { value: 'laps', label: `Watch laps (${routeActivity.laps.length})` },
-                ]}
-              />
-            </Row>
-          )}
-          {s.showRoute && (
-            <>
-              <Row label="Place name">
-                <Choice
-                  value={options.areaLevel}
-                  onChange={(v) => s.setOption('areaLevel', v as AreaLevel)}
-                  items={[
-                    { value: 'city', label: 'City' },
-                    { value: 'neighbourhood', label: 'Neighbourhood' },
-                    { value: 'hidden', label: 'Hidden' },
-                  ]}
-                />
-              </Row>
-              <Row label="Hide start and end">
-                <Choice
-                  value={String(options.trimMeters)}
-                  onChange={(v) => s.setOption('trimMeters', Number(v))}
-                  items={[
-                    { value: '0', label: 'Off' },
-                    { value: '200', label: '200 m' },
-                    { value: '500', label: '500 m' },
-                    { value: '1000', label: '1 km' },
-                  ]}
-                />
-              </Row>
-            </>
-          )}
-          <Row label="Show heart rate">
-            <Switch
-              checked={options.showHr}
-              onCheckedChange={(v) => s.setOption('showHr', v)}
-              aria-label="Show heart rate"
-            />
-          </Row>
-          {options.showHr && (
-            <Row
-              label={
-                <span className="flex flex-col">
-                  Max heart rate
-                  <span className="mt-1 flex gap-[3px]" aria-hidden="true">
-                    {HR_ZONE_COLORS.map((c) => (
-                      <i key={c} className="h-[5px] w-[18px] rounded-[3px]" style={{ background: c }} />
-                    ))}
-                  </span>
-                </span>
-              }
-            >
-              <Input
-                key={s.maxHr}
-                className="w-[76px] text-right"
-                type="number"
-                inputMode="numeric"
-                min={100}
-                max={240}
-                defaultValue={s.maxHr}
-                aria-label="Max heart rate for zone colours"
-                onBlur={(e) => s.setMaxHr(Number(e.target.value))}
-                onKeyDown={(e) => e.key === 'Enter' && s.setMaxHr(Number(e.currentTarget.value))}
-              />
-            </Row>
-          )}
+          <RouteRows s={s} />
+          <HeartRateRows s={s} />
           {s.scene && (
             <p className="text-[13px] text-muted-foreground">
               {activity.laps.length > 1
@@ -186,7 +118,122 @@ export function OptionsSheet({
   );
 }
 
-function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
+/** Pool length, leg, splits, place name and trimming: whichever the story shows. */
+export function RouteRows({ s }: { s: StoryState }) {
+  const { activity, options, routeActivity } = s;
+  if (!activity) return null;
+  const legLabel = (i: number) => activity.legs[i].label.charAt(0) + activity.legs[i].label.slice(1).toLowerCase();
+  return (
+    <>
+      {s.scene === 'pool' && (
+        <Row label="Pool length">
+          <Choice
+            value={String(options.poolLength)}
+            onChange={(v) => s.setOption('poolLength', Number(v))}
+            items={[
+              { value: '25', label: '25 m' },
+              { value: '50', label: '50 m' },
+              { value: '22.86', label: '25 yd' },
+              { value: '33.33', label: '33⅓ m' },
+            ]}
+          />
+        </Row>
+      )}
+      {s.showRoute && s.legsWithRoutes.length > 1 && (
+        <Row label="Leg">
+          <Choice
+            value={String(options.routeLeg)}
+            onChange={(v) => s.setOption('routeLeg', Number(v))}
+            items={s.legsWithRoutes.map((i) => ({ value: String(i), label: legLabel(i) }))}
+          />
+        </Row>
+      )}
+      {s.showRoute && routeActivity && routeActivity.laps.length > 1 && (
+        <Row label="Split by">
+          <Choice
+            value={options.splitBy}
+            onChange={(v) => s.setOption('splitBy', v as SplitBy)}
+            items={[
+              { value: 'distance', label: splitUnit(routeActivity.legs[0]) === 5000 ? 'Every 5 km' : 'Every km' },
+              { value: 'laps', label: `Watch laps (${routeActivity.laps.length})` },
+            ]}
+          />
+        </Row>
+      )}
+      {s.showRoute && (
+        <>
+          <Row label="Place name">
+            <Choice
+              value={options.areaLevel}
+              onChange={(v) => s.setOption('areaLevel', v as AreaLevel)}
+              items={[
+                { value: 'city', label: 'City' },
+                { value: 'neighbourhood', label: 'Neighbourhood' },
+                { value: 'hidden', label: 'Hidden' },
+              ]}
+            />
+          </Row>
+          <Row label="Hide start and end">
+            <Choice
+              value={String(options.trimMeters)}
+              onChange={(v) => s.setOption('trimMeters', Number(v))}
+              items={[
+                { value: '0', label: 'Off' },
+                { value: '200', label: '200 m' },
+                { value: '500', label: '500 m' },
+                { value: '1000', label: '1 km' },
+              ]}
+            />
+          </Row>
+        </>
+      )}
+    </>
+  );
+}
+
+export function HeartRateRows({ s }: { s: StoryState }) {
+  const { options } = s;
+  return (
+    <>
+      <Row label="Show heart rate">
+        <Switch
+          checked={options.showHr}
+          onCheckedChange={(v) => s.setOption('showHr', v)}
+          aria-label="Show heart rate"
+        />
+      </Row>
+      {options.showHr && (
+        <Row
+          label={
+            <span className="flex flex-col">
+              Max heart rate
+              <span className="mt-1 flex gap-[3px]" aria-hidden="true">
+                {HR_ZONE_COLORS.map((c) => (
+                  <i key={c} className="h-[5px] w-[18px] rounded-[3px]" style={{ background: c }} />
+                ))}
+              </span>
+            </span>
+          }
+        >
+          <Input
+            key={s.maxHr}
+            className="w-[76px] text-right"
+            type="number"
+            inputMode="numeric"
+            min={100}
+            max={240}
+            defaultValue={s.maxHr}
+            aria-label="Max heart rate for zone colours"
+            onBlur={(e) => s.setMaxHr(Number(e.target.value))}
+            onKeyDown={(e) => e.key === 'Enter' && s.setMaxHr(Number(e.currentTarget.value))}
+          />
+        </Row>
+      )}
+    </>
+  );
+}
+
+export function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-3">
       <span>{label}</span>
@@ -195,7 +242,7 @@ function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   );
 }
 
-function Choice({
+export function Choice({
   value,
   onChange,
   items,

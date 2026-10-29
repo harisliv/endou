@@ -16,6 +16,8 @@ import { bodyFamily, displayFamily } from '@endou/story/story/ui';
 import { loadThemeFonts } from '@endou/story/story/fonts';
 import { Dialog, DialogClose, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import { FAMILY_LABEL } from '@endou/core/story/select';
+import { Icon } from './icons';
 
 /** Sample text per family, so a card reads like the story it will make. */
 const SAMPLE: Record<ThemeFamily, { title: string; value: string; unit: string; rest: string }> = {
@@ -322,4 +324,63 @@ function patternLayers(p: Pattern, t: Theme): [string, string][] {
     default:
       return [];
   }
+}
+
+/** The theme name opens the full-screen gallery; the arrows flick through themes while the story plays. */
+export function ThemePicker({
+  family,
+  theme,
+  onChange,
+  disabled,
+}: {
+  family: ThemeFamily;
+  theme: Theme;
+  onChange: (t: Theme) => void;
+  disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const list = THEMES[family];
+  const i = list.findIndex((t) => t.id === theme.id);
+  const step = (d: number) => onChange(list[(i + d + list.length) % list.length]);
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1">
+      <button
+        type="button"
+        className="pill w-9 flex-none p-0"
+        aria-label="Previous theme"
+        disabled={disabled}
+        onClick={() => step(-1)}
+      >
+        <Icon name="prev" />
+      </button>
+      <button
+        type="button"
+        className="pill min-w-0 flex-1 justify-between"
+        aria-haspopup="dialog"
+        aria-label={`${FAMILY_LABEL[family]} theme: ${theme.name}. Show all themes`}
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
+        <span className="truncate">{theme.name}</span>
+        <Icon name="grid" className="size-3 flex-none" />
+      </button>
+      <button
+        type="button"
+        className="pill w-9 flex-none p-0"
+        aria-label="Next theme"
+        disabled={disabled}
+        onClick={() => step(1)}
+      >
+        <Icon name="next" />
+      </button>
+      <ThemeGallery
+        open={open}
+        onOpenChange={setOpen}
+        family={family}
+        label={FAMILY_LABEL[family]}
+        theme={theme}
+        onPick={onChange}
+      />
+    </div>
+  );
 }

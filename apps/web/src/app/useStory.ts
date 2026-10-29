@@ -6,14 +6,16 @@ import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
 import { isWorkout, mainSpan, withWorkout, type WorkoutLabels } from '@endou/core/laps';
 import { legActivity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
+import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } from '@endou/core/story/favorites';
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
 import type { StoryLength } from '@endou/core/story/timeline';
 import type { AreaLevel, StoryMap } from '@endou/story/map/buildMap';
 import { loadThemeFonts } from '@endou/story/story/fonts';
 import { buildRouteMap, lapStory, mapKey, routeStory, workoutStory, type Story } from '@endou/story/story/Story';
-import type { Picked } from './feed';
+import { SAMPLE_KEY, type Picked } from './feed';
 import { validMaxHr, type Preferences } from './prefs';
+import type { SetPreferences } from './usePreferences';
 
 export type StoryOptions = {
   view: View;
@@ -39,7 +41,7 @@ export function useStory(
   picked: Picked | null,
   labels: WorkoutLabels | null | undefined,
   prefs: Preferences,
-  setPrefs: (p: Preferences) => void,
+  setPrefs: SetPreferences,
 ) {
   const base = picked?.activity ?? null;
   // The athlete's confirmed lap roles and groups replace the suggested ones.
@@ -47,8 +49,37 @@ export function useStory(
   const [options, setOptions] = useState<StoryOptions>(DEFAULT_OPTIONS);
   const [map, setMap] = useState<{ key: string; map: StoryMap } | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
+  // The favorite the story follows, for the activity it was applied to.
+  const [applied, setApplied] = useState<{ key: string; id: string } | null>(null);
+
+  // The athlete's favorites for this kind of session; the sample never takes one.
+  const matches = useMemo(
+    () => (base && picked?.key !== SAMPLE_KEY ? favoritesFor(prefs.favorites, base) : []),
+    [base, picked?.key, prefs.favorites],
+  );
+
+  const applyLook = (activity: NonNullable<typeof base>, look: StoryLook, routeLeg: number | null) => {
+    setOptions((o) => ({
+      ...o,
+      view: look.view,
+      // Watch laps only where there are some to split by.
+      splitBy: look.splitBy === 'laps' && activity.laps.length > 1 ? 'laps' : 'distance',
+      areaLevel: look.areaLevel,
+      trimMeters: look.trimMeters,
+      showHr: look.showHr,
+      poolLength: look.poolLength,
+    }));
+    const routeKind = routeLeg !== null ? activity.legs[routeLeg].kind : null;
+    const lookFam = lookFamily(look.view, routeKind);
+    setPrefs((p) => ({
+      ...p,
+      length: look.length,
+      themes: lookFam ? { ...p.themes, [lookFam]: look.theme } : p.themes,
+    }));
+  };
 
   // A new activity opens on its own view and leg, a workout on its laps; the athlete's other options stay.
+  // When exactly one favorite fits, it takes over from there.
   useEffect(() => {
     if (!base) return;
     setOptions((o) => ({
@@ -57,6 +88,9 @@ export function useStory(
       splitBy: isWorkout(base) ? 'laps' : 'distance',
       poolLength: 25,
     }));
+    const favorite = matches.length === 1 ? matches[0] : null;
+    setApplied(favorite && picked ? { key: picked.key, id: favorite.id } : null);
+    if (favorite) applyLook(base, favorite.look, openingStory(base).routeLeg);
   }, [base]);
 
   const lapScenes = useMemo(() => (activity ? lapScenesFor(activity) : []), [activity]);
@@ -117,6 +151,18 @@ export function useStory(
     return routeStory(routeActivity, currentMap, options.splitBy, o);
   }, [activity, theme, prefs.length, options, maxHr, scene, routeActivity, currentMap]);
 
+  const look: StoryLook | null = theme && {
+    view: scene ?? 'route',
+    theme: theme.id,
+    length: prefs.length,
+    splitBy: options.splitBy,
+    areaLevel: options.areaLevel,
+    trimMeters: options.trimMeters,
+    showHr: options.showHr,
+    poolLength: options.poolLength,
+  };
+  const favorite = (applied && applied.key === picked?.key && prefs.favorites.find((f) => f.id === applied.id)) || null;
+
   return {
     activity,
     story,
@@ -132,9 +178,33 @@ export function useStory(
     building: !!wantedMap && !currentMap && !mapError,
     mapError,
     setOption: <K extends keyof StoryOptions>(k: K, v: StoryOptions[K]) => setOptions((o) => ({ ...o, [k]: v })),
-    setTheme: (t: Theme) => setPrefs({ ...prefs, themes: { ...prefs.themes, [t.family]: t.id } }),
-    setLength: (length: StoryLength) => setPrefs({ ...prefs, length }),
-    setMaxHr: (v: number) => validMaxHr(v) && setPrefs({ ...prefs, maxHr: v }),
+    setTheme: (t: Theme) => setPrefs((p) => ({ ...p, themes: { ...p.themes, [t.family]: t.id } })),
+    setLength: (length: StoryLength) => setPrefs((p) => ({ ...p, length })),
+    setMaxHr: (v: number) => validMaxHr(v) && setPrefs((p) => ({ ...p, maxHr: v })),
+
+    /** The favorites that fit this activity. */
+    matches,
+    /** The favorite the story follows now, if any. */
+    favorite,
+    /** The story as it looks now, as a favorite would keep it. */
+    look,
+    /** Whether the story has moved away from its favorite since it was applied. */
+    favoriteChanged:
+      !!favorite && !!look && (Object.keys(look) as (keyof StoryLook)[]).some((k) => favorite.look[k] !== look[k]),
+    applyFavorite: (f: Favorite) => {
+      if (!base || !picked) return;
+      setApplied({ key: picked.key, id: f.id });
+      applyLook(base, f.look, options.routeLeg);
+    },
+    saveFavorite: (name: string) => {
+      if (!base || !picked || !look) return;
+      const f: Favorite = { id: crypto.randomUUID(), name, kind: sessionKind(base), look };
+      setPrefs((p) => ({ ...p, favorites: [...p.favorites, f] }));
+      setApplied({ key: picked.key, id: f.id });
+    },
+    updateFavorite: (id: string) =>
+      look && setPrefs((p) => ({ ...p, favorites: p.favorites.map((f) => (f.id === id ? { ...f, look } : f)) })),
+    removeFavorite: (id: string) => setPrefs((p) => ({ ...p, favorites: p.favorites.filter((f) => f.id !== id) })),
   };
 }
 

@@ -280,14 +280,19 @@ describe('disconnect, deauthorize, delete', () => {
     const { t, as } = setup();
     const ann = as('ann');
     await connect(ann, 'code-athlete-1');
-    await ann.mutation(api.preferences.set, { theme: { run: 'x' }, storyLength: 20, maxHr: 190 });
+    await ann.mutation(api.preferences.set, { theme: { run: 'x' }, storyLength: 20, maxHr: 190, favorites: [] });
     await ann.mutation(api.workouts.set, { activities: '11', roles: ['main'] });
     await ann.action(api.strava.disconnect, {});
     expect(revoked).toEqual(['refresh-1']);
     expect(await connections(t)).toHaveLength(0);
     expect(await workouts(t)).toHaveLength(0);
     expect(await ann.query(api.users.me, {})).toEqual({ name: 'ann', email: 'ann@example.com' });
-    expect(await ann.query(api.preferences.get, {})).toEqual({ theme: { run: 'x' }, storyLength: 20, maxHr: 190 });
+    expect(await ann.query(api.preferences.get, {})).toEqual({
+      theme: { run: 'x' },
+      storyLength: 20,
+      maxHr: 190,
+      favorites: [],
+    });
   });
 
   test("Strava's deauthorize webhook deletes the athlete's connection and lap roles", async () => {
@@ -340,7 +345,7 @@ describe('disconnect, deauthorize, delete', () => {
     const { t, as } = setup();
     const ann = as('ann');
     await connect(ann, 'code-athlete-1');
-    await ann.mutation(api.preferences.set, { theme: {}, storyLength: 30, maxHr: null });
+    await ann.mutation(api.preferences.set, { theme: {}, storyLength: 30, maxHr: null, favorites: [] });
     await ann.mutation(api.workouts.set, { activities: '11', roles: ['main'] });
     await ann.action(api.users.deleteAccount, {});
     expect(revoked).toEqual(['refresh-1']);
@@ -364,7 +369,10 @@ describe('lap roles', () => {
     await bo.mutation(api.users.ensure, {});
     await ann.mutation(api.workouts.set, { activities: '11+12', roles: ['warmup', 'main', 'rest'] });
     await ann.mutation(api.workouts.set, { activities: '11+12', roles: ['warmup', 'main', 'cooldown'] });
-    expect(await ann.query(api.workouts.get, { activities: '11+12' })).toEqual(['warmup', 'main', 'cooldown']);
+    expect(await ann.query(api.workouts.get, { activities: '11+12' })).toEqual({
+      roles: ['warmup', 'main', 'cooldown'],
+      groups: null,
+    });
     expect(await ann.query(api.workouts.get, { activities: '11' })).toBeNull();
     expect(await bo.query(api.workouts.get, { activities: '11+12' })).toBeNull();
   });

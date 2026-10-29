@@ -19,6 +19,7 @@ import { loadSample, pickActivities, SAMPLE_KEY, type ActivityFeed, type Picked 
 import { Icon } from './icons';
 import type { Preferences } from './prefs';
 import { Stage } from './Stage';
+import type { SetPreferences } from './usePreferences';
 import { useStory } from './useStory';
 import { useWorkout } from './useWorkout';
 
@@ -34,15 +35,7 @@ export type Session = {
   actions: AccountActions;
 };
 
-export function App({
-  session,
-  prefs,
-  setPrefs,
-}: {
-  session: Session;
-  prefs: Preferences;
-  setPrefs: (p: Preferences) => void;
-}) {
+export function App({ session, prefs, setPrefs }: { session: Session; prefs: Preferences; setPrefs: SetPreferences }) {
   const [mode, setMode] = useState<Mode>('browse');
   const [picked, setPicked] = useState<Picked | null>(null);
   const [loading, setLoading] = useState(false);

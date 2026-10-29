@@ -2,8 +2,6 @@
 // it keeps playing, dimmed, behind the activity list; in story mode the controls fade while it plays untouched.
 
 import type { PlayerRef } from '@remotion/player';
-import { FAMILY_LABEL } from '@endou/core/story/select';
-import { THEMES, type Theme, type ThemeFamily } from '@endou/core/story/themes';
 import { endFrame, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { checkExportSupport, canShareFile, downloadFile, shareFile } from '@endou/story/export/exportVideo';
 import { loadThemeFonts } from '@endou/story/story/fonts';
@@ -15,10 +13,10 @@ import { Slider } from '@/components/ui/slider';
 import type { Picked } from './feed';
 import { Icon } from './icons';
 import { OptionsSheet } from './OptionsSheet';
-import { ThemeGallery } from './ThemeGallery';
+import { LENGTH_HINT, StoryWizard, type Flow } from './StoryWizard';
+import { ThemePicker } from './ThemeGallery';
 import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
-import { WorkoutSheet } from './WorkoutSheet';
 
 type ExportState =
   | { kind: 'idle' }
@@ -26,15 +24,6 @@ type ExportState =
   | { kind: 'ready'; file: File }
   | { kind: 'done'; message: string }
   | { kind: 'error'; message: string };
-
-/** What each story length leaves in, for the length button's label. */
-const LENGTH_HINT: Record<StoryLength, string> = {
-  30: 'everything plays out',
-  20: 'splits and laps land one by one',
-  15: 'the finished route, then the totals',
-  10: 'just the totals',
-  5: 'the closing card fading in',
-};
 
 export function Stage({
   mode,
@@ -58,7 +47,11 @@ export function Stage({
   const [player, setPlayer] = useState<PlayerRef | null>(null);
   const [playing, setPlaying] = useState(true);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [workoutOpen, setWorkoutOpen] = useState(false);
+  const [wizard, setWizard] = useState<{ flow: Flow; open: boolean }>({ flow: 'setup', open: false });
+  const openWizard = (flow: Flow) => {
+    setOptionsOpen(false);
+    setWizard({ flow, open: true });
+  };
   const [exportState, setExportState] = useState<ExportState>({ kind: 'idle' });
   const abortRef = useRef<AbortController | null>(null);
 
@@ -94,17 +87,20 @@ export function Stage({
   useEffect(() => {
     if (mode !== 'browse') return;
     setOptionsOpen(false);
-    setWorkoutOpen(false);
+    setWizard((w) => ({ ...w, open: false }));
   }, [mode]);
 
-  // A story with laps opens on its workout, once per visit, until the athlete has confirmed the laps.
-  const autoOpened = useRef<string | null>(null);
+  // A new story opens the wizard once per visit: on its favorites when several fit, set up from scratch when none
+  // does. One that fits is already applied, so only laps the athlete hasn't confirmed yet still need the wizard.
+  const handled = useRef<string | null>(null);
   useEffect(() => {
-    if (mode !== 'story' || !picked || picked.ids.length === 0 || picked.activity.laps.length < 2) return;
-    if (workout.labels !== null || autoOpened.current === picked.key) return;
-    autoOpened.current = picked.key;
-    setWorkoutOpen(true);
-  }, [mode, picked, workout.labels]);
+    if (mode !== 'story' || !picked || picked.ids.length === 0 || !s.activity || workout.labels === undefined) return;
+    if (handled.current === picked.key) return;
+    handled.current = picked.key;
+    const lapsToConfirm = picked.activity.laps.length > 1 && workout.labels === null;
+    if (s.matches.length !== 1) setWizard({ flow: s.matches.length > 1 ? 'choose' : 'setup', open: true });
+    else if (lapsToConfirm) setWizard({ flow: 'workout', open: true });
+  }, [mode, picked, s.activity, s.matches, workout.labels]);
 
   const onExport = async () => {
     if (!story || !theme) return;
@@ -162,6 +158,7 @@ export function Stage({
     format === 'video' &&
     playing &&
     !optionsOpen &&
+    !wizard.open &&
     exportState.kind === 'idle' &&
     !status;
 
@@ -231,6 +228,21 @@ export function Stage({
                 </button>
               )}
             </div>
+
+            {/* The favorite the story follows; tapping it picks another or starts over. */}
+            {s.favorite && !status && (
+              <button
+                type="button"
+                className="pointer-events-auto pill absolute top-[calc(58px+env(safe-area-inset-top))] left-1/2 h-8 max-w-[calc(100%-20px)] -translate-x-1/2 gap-1.5 px-3 text-[13px] transition-opacity duration-300"
+                style={{ opacity: asleep ? 0 : 1 }}
+                aria-label={`Using favorite ${s.favorite.name}. Change`}
+                onClick={() => openWizard('choose')}
+              >
+                <Icon name="star" className="size-3.5 flex-none text-swim" />
+                <span className="truncate">{s.favorite.name}</span>
+                <span className="text-white/60">· Change</span>
+              </button>
+            )}
 
             {status && (
               <div className="pointer-events-auto absolute inset-x-2.5 top-[58px] rounded-xl border border-hr/50 bg-[rgba(12,15,22,0.85)] px-3 py-2.5 text-[13px] text-rose-200">
@@ -304,18 +316,18 @@ export function Stage({
                 onOpenChange={setOptionsOpen}
                 picked={picked}
                 s={s}
-                onEditWorkout={() => {
-                  setOptionsOpen(false);
-                  setWorkoutOpen(true);
-                }}
+                onWizard={openWizard}
               />
             )}
-            {picked && s.activity && (
-              <WorkoutSheet
-                open={workoutOpen}
-                onOpenChange={setWorkoutOpen}
-                activity={s.activity}
-                onSave={workout.save}
+            {picked && (
+              <StoryWizard
+                flow={wizard.flow}
+                open={wizard.open}
+                onOpenChange={(open) => setWizard((w) => ({ ...w, open }))}
+                onFlow={(flow) => setWizard({ flow, open: true })}
+                picked={picked}
+                s={s}
+                workout={workout}
               />
             )}
           </div>
@@ -352,65 +364,6 @@ function FormatToggle({ format, onChange }: { format: Format; onChange: (f: Form
         </Toggle>
       ))}
     </ToggleGroup>
-  );
-}
-
-/** The theme name opens the full-screen gallery; the arrows flick through themes while the story plays. */
-function ThemePicker({
-  family,
-  theme,
-  onChange,
-  disabled,
-}: {
-  family: ThemeFamily;
-  theme: Theme;
-  onChange: (t: Theme) => void;
-  disabled: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const list = THEMES[family];
-  const i = list.findIndex((t) => t.id === theme.id);
-  const step = (d: number) => onChange(list[(i + d + list.length) % list.length]);
-  return (
-    <div className="flex min-w-0 flex-1 items-center gap-1">
-      <button
-        type="button"
-        className="pill w-9 flex-none p-0"
-        aria-label="Previous theme"
-        disabled={disabled}
-        onClick={() => step(-1)}
-      >
-        <Icon name="prev" />
-      </button>
-      <button
-        type="button"
-        className="pill min-w-0 flex-1 justify-between"
-        aria-haspopup="dialog"
-        aria-label={`${FAMILY_LABEL[family]} theme: ${theme.name}. Show all themes`}
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-      >
-        <span className="truncate">{theme.name}</span>
-        <Icon name="grid" className="size-3 flex-none" />
-      </button>
-      <button
-        type="button"
-        className="pill w-9 flex-none p-0"
-        aria-label="Next theme"
-        disabled={disabled}
-        onClick={() => step(1)}
-      >
-        <Icon name="next" />
-      </button>
-      <ThemeGallery
-        open={open}
-        onOpenChange={setOpen}
-        family={family}
-        label={FAMILY_LABEL[family]}
-        theme={theme}
-        onPick={onChange}
-      />
-    </div>
   );
 }
 
