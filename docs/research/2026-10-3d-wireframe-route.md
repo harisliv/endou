@@ -1,0 +1,48 @@
+# A 3D wireframe route, within Strava's rules (2026-10-31)
+
+The question: can endou have a 3D view of the route, thin-lined, minimal and futuristic, that is our own and doesn't conflict with Strava? Which libraries fit the stack, given the native Mac and Android apps to come?
+
+## Is it widely used?
+
+- **3D route videos are everywhere:** Strava Flyover (subscriber-only, shareable to Instagram Stories since 2025), Relive, Rumbo, Mapdirector, Travel Animator, MapAnim. They almost all look the same: satellite or terrain ground, with a camera that flies along the route. That look is crowded, and it is exactly Strava's Flyover.
+- **The thin-line wireframe look exists only as static art:** route posters (PeakVisor Track Poster), GPS-art tools, 3D-printed route reliefs, and design components like Framer's "Ridgeline". We found no activity *video* product with it, so it is open ground.
+
+## Where the line with Strava is
+
+`2026-10-strava-limits-and-stack.md` §4 records that we told Strava in writing that we won't offer a 3D terrain or aerial flyover (Policy §5.8 "substantially duplicative", §5.2). The wireframe stays clear of that by being a route **object**, not a 3D **map**:
+
+1. **No terrain:** no elevation tiles, satellite imagery, 3D buildings or basemap. The route floats over a flat, abstract grid.
+2. **Height comes only from the athlete's own altitude stream** (exaggerated and capped), never from a terrain model.
+3. **The camera stays put:** one fixed zoom, a slow turntable turn around the whole route (about 50° over a 30 s story), never zooming, following the athlete or flying along the route.
+4. **The name** is "Wireframe", never "Flyover" or "3D map". Mention it in the Developer Program form alongside the paid-model question.
+
+## Libraries: none
+
+The brief is "as light as possible, and it must carry over to the Mac and Android apps". So the wireframe uses **no 3D engine**:
+
+- `core/story/wire.ts` (plain TypeScript, no DOM or React) lifts the route's projected points into 3D by altitude. It keeps a point every 2.5 route-space pixels, so long rides stay cheap. It projects through the existing pinhole camera in `scenes/perspective.ts` and returns **SVG path strings**.
+- The web story draws those strings as `<path>`s, which the Remotion web renderer exports reliably in every browser. The native app can draw the same strings with `react-native-svg` or Skia (`Skia.Path.MakeFromSVGString`) without porting any maths.
+- Glow is the theme's existing `RouteStroke` (stacked strokes with falling opacity), because the renderer drops SVG filters. Depth comes from fading the far grid lines.
+- The added cost is about 250 lines of code, no dependencies, and no extra network: the wireframe skips the basemap, so it only fetches the nine low-zoom tiles that give the place name.
+
+**Considered and set aside:**
+
+- **three.js through `@remotion/three` `<ThreeCanvas>`** (with React Three Fiber, drei's `Line2`-based `<Line>` and `@react-three/postprocessing` for bloom):
+  - Remotion lists `<ThreeCanvas>` as supported by the client renderer, and it would give real bloom.
+  - But it costs hundreds of KB, its frames must be driven by Remotion's clock, WebGL export in Safari and Firefox is unproven, and none of it carries to native.
+  - Revisit only if a theme truly needs lighting or bloom.
+- **MapLibre or Mapbox with pitch and terrain:** literally a 3D map flyover, plus basemap tiles.
+- **deck.gl, Cesium:** built around maps and globes, heavy, and they run their own render loops.
+- **MeshLine:** a forum answer says it has lacked active maintainers.
+
+## Sources
+
+- [Remotion: client-side rendering limitations](https://www.remotion.dev/docs/client-side-rendering/limitations)
+- [Remotion: @remotion/three](https://remotion.dev/docs/three)
+- [Strava Flyover support page](https://support.strava.com/hc/en-us/articles/19900004650125-Flyover)
+- [Strava revamps Flyovers and adds sharing (endurance.biz)](https://endurance.biz/2025/industry-news/strava-revamps-athlete-intelligence-leaderboards-flyovers-and-progress-analytics)
+- [Strava 3D terrain (Cycling Weekly)](https://cyclingweekly.com/news/strava-unveils-new-3d-terrain-to-help-with-route-planning)
+- [Travel map animation apps in 2026](https://travelmapreel.com/guides/best-travel-map-animation-apps)
+- [PeakVisor Track Poster](https://peakvisor.com/en/news/track-poster.html)
+- [Framer Ridgeline component](https://www.framer.com/marketplace/components/ridgeline/)
+- [three.js forum: Line2](https://discourse.threejs.org/tag/line2/784)

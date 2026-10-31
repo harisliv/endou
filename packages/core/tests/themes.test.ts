@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vite-plus/test';
 import { THEMES, alpha, describeTheme, mix, ramp, themeFor, type ThemeFamily } from '../src/story/themes';
 
 describe('catalogue', () => {
-  test('36 route themes per sport', () => {
-    for (const f of ['run', 'bike', 'swim'] as const) expect(THEMES[f]).toHaveLength(36);
+  test('40 route themes per sport', () => {
+    for (const f of ['run', 'bike', 'swim'] as const) expect(THEMES[f]).toHaveLength(40);
   });
 
   test('every lap view starts with the 14 minimal themes', () => {
