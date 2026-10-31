@@ -1,6 +1,7 @@
 // Story preferences kept in the browser: the signed-out fallback, and a fast first paint when signed in
 // (Convex preferences take over once loaded, see usePreferences).
 
+import { DEFAULT_EFFECTS, validEffects, type StoryEffects } from '@endou/core/story/effects';
 import type { Favorite } from '@endou/core/story/favorites';
 import type { ThemeFamily } from '@endou/core/story/themes';
 import { STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
@@ -12,6 +13,8 @@ export type Preferences = {
   maxHr: number | null;
   /** Story looks saved per kind of session, applied by themselves to the next activity of that kind. */
   favorites: Favorite[];
+  /** Animation effect picked for each story section. */
+  effects: StoryEffects;
 };
 
 const KEYS = {
@@ -19,6 +22,7 @@ const KEYS = {
   length: 'endou.length',
   maxHr: 'endou.maxHr',
   favorites: 'endou.favorites',
+  effects: 'endou.effects',
 } as const;
 
 export const validMaxHr = (v: number) => v >= 100 && v <= 240;
@@ -57,6 +61,7 @@ export function loadLocalPreferences(): Preferences {
     length,
     maxHr: validMaxHr(hr) ? hr : null,
     favorites: Array.isArray(favorites) ? favorites : [],
+    effects: validEffects(readJson(KEYS.effects, DEFAULT_EFFECTS)),
   };
 }
 
@@ -65,4 +70,5 @@ export function saveLocalPreferences(p: Preferences) {
   write(KEYS.length, String(p.length));
   if (p.maxHr !== null) write(KEYS.maxHr, String(p.maxHr));
   write(KEYS.favorites, JSON.stringify(p.favorites));
+  write(KEYS.effects, JSON.stringify(p.effects));
 }

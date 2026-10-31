@@ -1,6 +1,7 @@
 // Story preferences: the browser's copy first (signed out, and a fast first paint), then the account's
 // copy in Convex once signed in. Changes go to both.
 
+import { validEffects } from '@endou/core/story/effects';
 import { STORY_LENGTHS } from '@endou/core/story/timeline';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { useEffect, useRef, useState } from 'react';
@@ -29,6 +30,8 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
       length: STORY_LENGTHS.find((l) => l === remote.storyLength) ?? 30,
       maxHr: remote.maxHr,
       favorites: remote.favorites as Preferences['favorites'],
+      // An account saved before effects existed keeps the browser's pick.
+      effects: remote.effects ? validEffects(remote.effects) : latest.current.effects,
     };
     latest.current = next;
     setPrefsState(next);
@@ -46,6 +49,7 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
         storyLength: p.length,
         maxHr: p.maxHr,
         favorites: p.favorites,
+        effects: p.effects,
       });
   };
   return [prefs, setPrefs];

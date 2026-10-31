@@ -6,6 +6,7 @@ import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
 import { isWorkout, mainSpan, withWorkout, type WorkoutLabels } from '@endou/core/laps';
 import { legActivity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
+import type { EffectSection } from '@endou/core/story/effects';
 import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } from '@endou/core/story/favorites';
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
@@ -145,11 +146,11 @@ export function useStory(
 
   const story: Story | null = useMemo(() => {
     if (!activity || !theme) return null;
-    const o = { theme, length: prefs.length, showHr: options.showHr, maxHr };
+    const o = { theme, length: prefs.length, showHr: options.showHr, maxHr, effects: prefs.effects };
     if (scene) return lapStory(activity, scene, options.poolLength, o);
     if (!routeActivity || !currentMap) return null;
     return routeStory(routeActivity, currentMap, options.splitBy, o);
-  }, [activity, theme, prefs.length, options, maxHr, scene, routeActivity, currentMap]);
+  }, [activity, theme, prefs.length, prefs.effects, options, maxHr, scene, routeActivity, currentMap]);
 
   const look: StoryLook | null = theme && {
     view: scene ?? 'route',
@@ -180,6 +181,9 @@ export function useStory(
     setOption: <K extends keyof StoryOptions>(k: K, v: StoryOptions[K]) => setOptions((o) => ({ ...o, [k]: v })),
     setTheme: (t: Theme) => setPrefs((p) => ({ ...p, themes: { ...p.themes, [t.family]: t.id } })),
     setLength: (length: StoryLength) => setPrefs((p) => ({ ...p, length })),
+    effects: prefs.effects,
+    setEffect: (section: EffectSection, id: string) =>
+      setPrefs((p) => ({ ...p, effects: { ...p.effects, [section]: id } })),
     setMaxHr: (v: number) => validMaxHr(v) && setPrefs((p) => ({ ...p, maxHr: v })),
 
     /** The favorites that fit this activity. */

@@ -292,6 +292,7 @@ describe('disconnect, deauthorize, delete', () => {
       storyLength: 20,
       maxHr: 190,
       favorites: [],
+      effects: null,
     });
   });
 
