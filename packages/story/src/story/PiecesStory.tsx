@@ -83,6 +83,16 @@ const TOTALS_ROWS_HEIGHT = 270;
 
 const stroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
+/** Frame the totals card arrives: a workout's at 6 s, the pieces' at 10 s, or sooner in a shorter story. */
+export function piecesTotalsStart({
+  activity,
+  splitBy,
+  length,
+}: Pick<PiecesStoryProps, 'activity' | 'splitBy' | 'length'>) {
+  const start = splitBy === 'laps' && isWorkout(activity) ? WORKOUT_TOTALS_START : TOTALS_START;
+  return Math.max(0, Math.min(start, pacing(length).outroEnd));
+}
+
 export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, effects, ...props }) => (
   <StoryProviders theme={theme} maxHr={maxHr} effects={effects}>
     {/* A workout split by laps shows its groups of reps, once each, instead of every lap. */}

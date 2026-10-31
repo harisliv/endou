@@ -13,7 +13,7 @@ import { endFrame, FPS, HEIGHT, pacing, WIDTH, type StoryLength } from '@endou/c
 import { renderStory, renderStoryStill, toMp4File, toPngFile } from '../export/exportVideo';
 import { buildStoryMap, type AreaLevel, type StoryMap } from '../map/buildMap';
 import { LapStory, type LapStoryProps } from './LapStory';
-import { PiecesStory, type PiecesStoryProps } from './PiecesStory';
+import { PiecesStory, piecesTotalsStart, type PiecesStoryProps } from './PiecesStory';
 import { SPLITS_LABEL_BOX, SPLITS_ROUTE_BOX, SplitsStory, type SplitsStoryProps } from './SplitsStory';
 
 export type Story =
@@ -77,6 +77,10 @@ export function buildRouteMap(
 
 /** The key that decides whether a theme change needs a new map: its layout and its map colours. */
 export const mapKey = (theme: Theme) => `${theme.layout}:${JSON.stringify(mapColors(theme))}`;
+
+/** Frame the story's totals card arrives, where a change of totals effect shows first. */
+export const totalsFrame = (story: Story) =>
+  story.kind === 'pieces' ? piecesTotalsStart(story.props) : Math.max(0, pacing(story.props.length).outroEnd);
 
 /** Renders the story as an MP4 (video) or its closing card as a PNG (image). */
 export async function exportStory(

@@ -2,10 +2,10 @@
 // it keeps playing, dimmed, behind the activity list; in story mode the controls fade while it plays untouched.
 
 import type { PlayerRef } from '@remotion/player';
-import { endFrame, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
+import { endFrame, FPS, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { checkExportSupport, canShareFile, downloadFile, shareFile } from '@endou/story/export/exportVideo';
 import { loadThemeFonts } from '@endou/story/story/fonts';
-import { exportStory, StoryPreview, type Format } from '@endou/story/story/Story';
+import { exportStory, StoryPreview, totalsFrame, type Format } from '@endou/story/story/Story';
 import { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
 import { Toggle, ToggleGroup } from '@/components/animate-ui/components/base/toggle-group';
 import { Progress } from '@/components/ui/progress';
@@ -77,6 +77,19 @@ export function Stage({
       player.removeEventListener('pause', onPause);
     };
   }, [player]);
+
+  // A new effect plays straight away: a lap effect from the top, a totals effect from just before the totals card.
+  const effects = story?.props.effects;
+  const lastEffects = useRef(effects);
+  useEffect(() => {
+    const was = lastEffects.current;
+    lastEffects.current = effects;
+    if (!player || !story || !was || !effects || format !== 'video') return;
+    if (was.laps === effects.laps && was.totals === effects.totals) return;
+    const from = was.laps !== effects.laps ? 0 : Math.max(0, totalsFrame(story) - FPS);
+    player.seekTo(from);
+    player.play();
+  }, [effects?.laps, effects?.totals]);
 
   // A rendered file goes stale as soon as the story settings change.
   useEffect(() => {
