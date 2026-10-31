@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
 import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
 import type { Activity } from '@endou/core/model';
-import { casing, dim, onColor, type Theme } from '@endou/core/story/themes';
+import { alpha, casing, dim, onColor, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import { computeSplits, elevationProfile, type Split, type SplitBy } from '@endou/core/splits';
 import { formatClock, formatDistance, formatPace, formatReps } from '@endou/core/story/format';
@@ -36,6 +36,8 @@ import {
   wirePointAt,
   wireRoute,
   wireScreen,
+  wireSketch,
+  wireSketchPaths,
   wireView,
   wireYaw,
 } from '@endou/core/story/wire';
@@ -438,6 +440,10 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
   const viewAt = useMemo(() => wireView(model, WIRE_BOX), [model]);
   const v = viewAt(wireYaw(frame, length));
   const grid = useMemo(() => wireGrid(model, v), [model, v]);
+  const sketch = useMemo(() => wireSketch(model, map.sketch), [model, map]);
+  const sketchPaths = wireSketchPaths(v, sketch);
+  // With the streets drawn, the grid steps back to a faint frame of reference.
+  const gridStrength = sketchPaths.street || sketchPaths.major ? 0.5 : 1;
 
   const first = splits[0].firstPoint;
   const last = splits[splits.length - 1].lastPoint;
@@ -470,8 +476,20 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
         <g transform={artTransform} opacity={fadeIn}>
           {/* Far grid lines fade, which is all the depth cue the scene needs. */}
           {grid.map((l, k) => (
-            <path key={`g${k}`} d={l.d} {...stroke} stroke={dim(t, 0.16 * (1 - l.depth * 0.75))} strokeWidth={1.5} />
+            <path
+              key={`g${k}`}
+              d={l.d}
+              {...stroke}
+              stroke={dim(t, 0.16 * gridStrength * (1 - l.depth * 0.75))}
+              strokeWidth={1.5}
+            />
           ))}
+          {/* The map as a sketch on the ground: hairline streets, slightly stronger main roads, water in the accent. */}
+          {sketchPaths.water && (
+            <path d={sketchPaths.water} {...stroke} stroke={alpha(t.accent, 0.4)} strokeWidth={1.5} />
+          )}
+          {sketchPaths.street && <path d={sketchPaths.street} {...stroke} stroke={dim(t, 0.12)} strokeWidth={1} />}
+          {sketchPaths.major && <path d={sketchPaths.major} {...stroke} stroke={dim(t, 0.22)} strokeWidth={1.5} />}
           {lifted && (
             <path d={wireRoute(model, v, first, reach, true)} {...stroke} stroke={dim(t, 0.24)} strokeWidth={2} />
           )}

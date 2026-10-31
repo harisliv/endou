@@ -6,6 +6,7 @@
 // Everything here is plain maths that turns points into SVG path strings, so the same geometry
 // draws in the web story, react-native-svg or Skia, with no 3D engine.
 
+import type { SketchLine } from '../map/types';
 import type { TrackPoint } from '../model';
 import { project, type View } from './scenes/perspective';
 import { endFrame, type StoryLength } from './timeline';
@@ -21,6 +22,8 @@ export type WireModel = {
   ground: { x0: number; y0: number; x1: number; y1: number; step: number };
   /** Height of the highest point above the ground; 0 for a flat route. */
   height: number;
+  /** The route-space point at the world's origin, to place other route-space geometry (the map sketch). */
+  origin: [number, number];
 };
 
 /** Below this much climbing range the route lies flat on the ground. */
@@ -66,7 +69,13 @@ export function wireModel(points: TrackPoint[], xs: (number | null)[], ys: (numb
     prev = k;
   }
   if (!Number.isFinite(x0)) {
-    return { pts: points.map(() => null), kept: [], ground: { x0: 0, y0: 0, x1: 0, y1: 0, step: 1 }, height: 0 };
+    return {
+      pts: points.map(() => null),
+      kept: [],
+      ground: { x0: 0, y0: 0, x1: 0, y1: 0, step: 1 },
+      height: 0,
+      origin: [0, 0],
+    };
   }
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
@@ -115,7 +124,7 @@ export function wireModel(points: TrackPoint[], xs: (number | null)[], ys: (numb
   const step = (span * (1 + GROUND_PAD * 2)) / GRID_LINES;
   const hx = (Math.ceil((x1 - x0 + span * GROUND_PAD * 2) / step) * step) / 2;
   const hy = (Math.ceil((y1 - y0 + span * GROUND_PAD * 2) / step) * step) / 2;
-  return { pts, kept, ground: { x0: -hx, y0: -hy, x1: hx, y1: hy, step }, height };
+  return { pts, kept, ground: { x0: -hx, y0: -hy, x1: hx, y1: hy, step }, height, origin: [cx, cy] };
 }
 
 // ---- the camera ----
@@ -285,3 +294,108 @@ export function wireGrid(model: WireModel, v: View): { d: string; depth: number 
 
 /** Where a point lands on screen, in the air. */
 export const wireScreen = (v: View, p: Vec3): [number, number] => project(v, p[0], p[1], p[2]);
+
+// ---- the map sketch ----
+
+/** The sketch never draws more than this many points a frame; streets give way first, then major roads. */
+const SKETCH_MAX_POINTS = 6000;
+
+/** Sketch lines on the ground, in world x/y, clipped to the grid: flat x, y pairs per line. */
+export type WireSketch = { street: number[][]; major: number[][]; water: number[][] };
+
+/**
+ * The map's streets and water moved onto the wireframe's ground and clipped to its grid, once per story.
+ * Projecting it is then a few thousand points a frame.
+ */
+export function wireSketch(model: WireModel, lines: SketchLine[] | undefined): WireSketch {
+  const out: WireSketch = { street: [], major: [], water: [] };
+  if (!lines?.length || model.kept.length === 0) return out;
+  const [ox, oy] = model.origin;
+  const g = model.ground;
+  for (const { kind, xy } of lines) {
+    const world: number[] = [];
+    for (let k = 0; k < xy.length; k += 2) world.push(xy[k] - ox, oy - xy[k + 1]);
+    for (const part of clipPolyline(world, g)) out[kind].push(part);
+  }
+  // Keep within budget: drop streets, then major roads, never water.
+  const count = (ls: number[][]) => ls.reduce((n, l) => n + l.length / 2, 0);
+  if (count(out.street) + count(out.major) + count(out.water) > SKETCH_MAX_POINTS) out.street = [];
+  if (count(out.major) + count(out.water) > SKETCH_MAX_POINTS) out.major = [];
+  return out;
+}
+
+/** The sketch's three kinds of line as path strings, seen from `v`. */
+export function wireSketchPaths(v: View, sketch: WireSketch): { street: string; major: string; water: string } {
+  const draw = (ls: number[][]) => {
+    let d = '';
+    for (const l of ls) {
+      for (let k = 0; k < l.length; k += 2) {
+        const [sx, sy] = project(v, l[k], l[k + 1], 0);
+        d += `${k ? 'L' : 'M'}${f(sx)} ${f(sy)}`;
+      }
+    }
+    return d;
+  };
+  return { street: draw(sketch.street), major: draw(sketch.major), water: draw(sketch.water) };
+}
+
+type Rect = { x0: number; y0: number; x1: number; y1: number };
+
+/** A polyline (flat x, y pairs) cut to the parts inside a rectangle. */
+export function clipPolyline(xy: number[], r: Rect): number[][] {
+  const parts: number[][] = [];
+  let cur: number[] = [];
+  const end = () => {
+    if (cur.length >= 4) parts.push(cur);
+    cur = [];
+  };
+  for (let k = 0; k + 3 < xy.length; k += 2) {
+    const seg = clipSegment(xy[k], xy[k + 1], xy[k + 2], xy[k + 3], r);
+    if (!seg) {
+      end();
+      continue;
+    }
+    const [ax, ay, bx, by] = seg;
+    const n = cur.length;
+    // A segment that starts where the last one ended continues the line; otherwise one starts afresh.
+    if (n === 0 || cur[n - 2] !== ax || cur[n - 1] !== ay) {
+      end();
+      cur.push(ax, ay);
+    }
+    cur.push(bx, by);
+    // Leaving the rectangle ends the line.
+    if (bx !== xy[k + 2] || by !== xy[k + 3]) end();
+  }
+  end();
+  return parts;
+}
+
+/** Liang–Barsky: the part of a segment inside a rectangle, or null. */
+function clipSegment(ax: number, ay: number, bx: number, by: number, r: Rect): [number, number, number, number] | null {
+  const dx = bx - ax;
+  const dy = by - ay;
+  let t0 = 0;
+  let t1 = 1;
+  const edges: [number, number][] = [
+    [-dx, ax - r.x0],
+    [dx, r.x1 - ax],
+    [-dy, ay - r.y0],
+    [dy, r.y1 - ay],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return null;
+  }
+  return [
+    t0 === 0 ? ax : ax + dx * t0,
+    t0 === 0 ? ay : ay + dy * t0,
+    t1 === 1 ? bx : ax + dx * t1,
+    t1 === 1 ? by : ay + dy * t1,
+  ];
+}

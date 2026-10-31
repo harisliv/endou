@@ -17,6 +17,12 @@ export type Rect = { x: number; y: number; w: number; h: number };
  */
 export type MapLayer = { s: number; rect: Rect; image: string; waterLabel: WaterLabel | null };
 
+/**
+ * A street or a water edge for the wireframe's ground, as a thin route-space polyline:
+ * flat x, y pairs. Major roads draw a little stronger than streets.
+ */
+export type SketchLine = { kind: 'street' | 'major' | 'water'; xy: number[] };
+
 export type StoryMap = {
   /** Sorted from widest (s = 1) to most zoomed in. */
   layers: MapLayer[];
@@ -28,4 +34,6 @@ export type StoryMap = {
   xs: (number | null)[];
   ys: (number | null)[];
   areaName: string | null;
+  /** Streets and water around the route as lines, when the story asked for a sketch (the wireframe). */
+  sketch?: SketchLine[];
 };

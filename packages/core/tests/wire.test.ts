@@ -1,6 +1,16 @@
 import { describe, expect, test } from 'vite-plus/test';
 import { endFrame } from '../src/story/timeline';
-import { wireCurtain, wireGrid, wireModel, wireRoute, wireView, wireYaw } from '../src/story/wire';
+import {
+  clipPolyline,
+  wireCurtain,
+  wireGrid,
+  wireModel,
+  wireRoute,
+  wireSketch,
+  wireSketchPaths,
+  wireView,
+  wireYaw,
+} from '../src/story/wire';
 import { run } from './fixtures';
 
 /** A 2 km out-and-back square loop in route space, 1 px per metre, climbing `climb` metres to the far side. */
@@ -98,5 +108,54 @@ describe('wire camera', () => {
     const depths = wireGrid(m, wireView(m, BOX)(0)).map((l) => l.depth);
     expect(Math.min(...depths)).toBe(0);
     expect(Math.max(...depths)).toBe(1);
+  });
+});
+
+describe('map sketch', () => {
+  const rect = { x0: 0, y0: 0, x1: 10, y1: 10 };
+
+  test('a line is cut to the rectangle, and leaving and re-entering makes two lines', () => {
+    expect(clipPolyline([-5, 5, 5, 5], rect)).toEqual([[0, 5, 5, 5]]);
+    expect(clipPolyline([2, 2, 8, 2], rect)).toEqual([[2, 2, 8, 2]]);
+    expect(clipPolyline([-5, -5, -1, -1], rect)).toEqual([]);
+    expect(clipPolyline([5, 5, 15, 5, 15, 8, 5, 8], rect)).toEqual([
+      [5, 5, 10, 5],
+      [10, 8, 5, 8],
+    ]);
+  });
+
+  test('streets land on the ground grid around the route and stay inside it', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    // A street through the middle of the loop, running far past it on both sides (route space).
+    const sketch = wireSketch(m, [
+      { kind: 'street', xy: [-2000, 250, 2500, 250] },
+      { kind: 'water', xy: [5000, 5000, 6000, 6000] },
+    ]);
+    expect(sketch.water).toEqual([]);
+    expect(sketch.street).toHaveLength(1);
+    const [x0, y0, x1, y1] = sketch.street[0];
+    expect(x0).toBeCloseTo(m.ground.x0);
+    expect(x1).toBeCloseTo(m.ground.x1);
+    expect(y0).toBeCloseTo(0);
+    expect(y1).toBeCloseTo(0);
+    expect(wireSketchPaths(wireView(m, BOX)(0), sketch).street).toMatch(/^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/);
+  });
+
+  test('a busy city drops its streets before its main roads, and keeps its water', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    const busy = (kind: 'street' | 'major' | 'water', n: number) =>
+      Array.from({ length: n }, (_, k) => ({ kind, xy: Array.from({ length: 50 }, (_, j) => (j % 2 ? k : j * 5)) }));
+    const sketch = wireSketch(m, [...busy('street', 400), ...busy('major', 40), ...busy('water', 10)]);
+    expect(sketch.street).toEqual([]);
+    expect(sketch.major.length).toBeGreaterThan(0);
+    expect(sketch.water.length).toBeGreaterThan(0);
+  });
+
+  test('no sketch, nothing to draw', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    expect(wireSketch(m, undefined)).toEqual({ street: [], major: [], water: [] });
   });
 });

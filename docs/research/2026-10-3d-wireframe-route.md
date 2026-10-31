@@ -35,6 +35,15 @@ The brief is "as light as possible, and it must carry over to the Mac and Androi
 - **deck.gl, Cesium:** built around maps and globes, heavy, and they run their own render loops.
 - **MeshLine:** a forum answer says it has lacked active maintainers.
 
+## The map sketch (added the same day)
+
+The ground also carries a sketch of the map: the streets, main roads, rivers and shorelines around the route, drawn flat at z = 0 as hairlines.
+
+- **Rules:** it is still a flat, abstract street map, with no terrain, imagery or buildings. The camera rules above don't change, so it stays a route object.
+- **Data:** the same OpenFreeMap vector tiles the other route themes use, one zoom level coarser, with at most 16 tiles. Paths, tracks, buildings and land cover are skipped, and the tiles are cached and shared with the place-name lookup. The © OpenMapTiles / OpenStreetMap credit stays on the totals card.
+- **Per frame:** `wireSketch` clips the lines to the grid once per story and caps them at 6,000 points, dropping streets before main roads and never water. Projecting the worst case takes about 1.4 ms a frame in Node, roughly 1.3 s on a 30 s export.
+- **Native:** the sketch is the same SVG path strings as the route, so the native app draws it the same way.
+
 ## Sources
 
 - [Remotion: client-side rendering limitations](https://www.remotion.dev/docs/client-side-rendering/limitations)

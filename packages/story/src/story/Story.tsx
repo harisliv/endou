@@ -49,7 +49,7 @@ export const workoutStory = (activity: Activity, theme: Theme, splitBy: SplitBy)
 
 /**
  * Every route theme draws the street map in natural colours; pieces themes fade it out around the route.
- * Wireframe themes draw no map at all: they only need the route's projection and the place name.
+ * Wireframe themes draw no basemap: they take the streets and water around the route as thin lines instead.
  * A workout's map fits its main laps, wider, so a warm-up jog to the track doesn't shrink the track.
  */
 export function buildRouteMap(
@@ -71,6 +71,7 @@ export function buildRouteMap(
     trimMeters,
     fit: workout ? (mainSpan(activity) ?? undefined) : undefined,
     basemap: !wire,
+    sketch: wire,
     colors: mapColors(theme),
     fade: pieces && !wire ? { box, feather: PIECES_MAP_FEATHER } : undefined,
   });
