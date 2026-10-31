@@ -24,7 +24,7 @@ npm run typecheck  # tsc -b over src, server, api, vite.config.ts
 npm run build      # typecheck + vite build
 ```
 
-There is no test runner or linter yet; `npm run typecheck` is the check. `.claude/launch.json` defines the `story` dev server for the preview tools. In dev, open `/?demo` to swap the Strava API for made-up activities (`strava/demo.ts`: run, track intervals, ride, trainer, pool, open water, a triathlon), so every story and theme can be tried without Strava. The same module also serves the sample story behind the start screen in production.
+There is no test runner or linter yet; `npm run typecheck` is the check. `.claude/launch.json` defines the `story` dev server for the preview tools. In dev and on Vercel preview links (`VITE_VERCEL_ENV`, set in `apps/web/vite.config.ts`), open `/?demo` to swap the Strava API for made-up activities (`strava/demo.ts`: run, track intervals, ride, trainer, pool, open water, a triathlon), so every story and theme can be tried without Strava. The same module also serves the sample story behind the start screen in production.
 
 Strava locally needs `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `SESSION_SECRET` in `.env.local` (template: `.env.example`), and the Strava app's callback domain set to `localhost`. Without them `/api/strava/me` returns `{configured: false}` and the Strava panel shows a setup hint in dev (and nothing in production). Restart the dev server after editing `.env.local`. The webhook additionally needs `STRAVA_WEBHOOK_VERIFY_TOKEN` and a one-time subscription to a public URL (command in `.env.example`); Strava cannot reach localhost.
 
