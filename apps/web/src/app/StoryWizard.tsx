@@ -19,7 +19,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import type { Picked } from './feed';
 import { Icon } from './icons';
-import { HeartRateRows, RouteRows } from './OptionsSheet';
+import { AnimationRows, HeartRateRows, RouteRows } from './OptionsSheet';
 import { ThemePicker } from './ThemeGallery';
 import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
@@ -28,7 +28,7 @@ import { labelsOf, WorkoutEditor, type LapLabels } from './WorkoutEditor';
 /** Why the wizard opened: a new story to set up, several favorites to pick from, a save, or just the laps. */
 export type Flow = 'setup' | 'choose' | 'save' | 'workout';
 
-type Step = 'pick' | 'workout' | 'view' | 'details' | 'theme' | 'length' | 'save';
+type Step = 'pick' | 'workout' | 'view' | 'details' | 'theme' | 'length' | 'animation' | 'save';
 
 /** What each story length leaves in. */
 export const LENGTH_HINT: Record<StoryLength, string> = {
@@ -117,6 +117,7 @@ function Steps({
               ...(s.showRoute || s.scene === 'pool' ? (['details'] as const) : []),
               ...(s.theme ? (['theme'] as const) : []),
               'length' as const,
+              'animation' as const,
               'save' as const,
             ];
   const [current, setCurrent] = useState<Step>(steps[0]);
@@ -173,6 +174,7 @@ function Steps({
     details: { title: 'Details', text: 'What the story shows, and what it keeps private.' },
     theme: { title: 'Theme', text: 'Flip through with the arrows, or open them all.' },
     length: { title: 'Length', text: 'Shorter stories leave beats out rather than play faster.' },
+    animation: { title: 'Animation', text: 'How the laps land on the map, and how the totals come in.' },
     save: {
       title: s.favorite && flow === 'save' ? 'Save as a new favorite' : 'Save as a favorite?',
       text: `Whenever you pick ${kindLabel(kind)}, its story opens with this look by itself.`,
@@ -274,6 +276,18 @@ function Steps({
               {s.story.props.length} seconds: {LENGTH_HINT[s.story.props.length]}.
             </p>
             <HeartRateRows s={s} />
+          </>
+        )}
+
+        {step === 'animation' && s.story && (
+          <>
+            <AnimationRows s={s} />
+            {s.story.props.length <= 15 && (
+              <p className="m-0 text-[13px] text-muted-foreground">
+                {s.story.props.length} s stories start with the laps already in place; pick 20 s or 30 s to see them
+                land.
+              </p>
+            )}
           </>
         )}
 
