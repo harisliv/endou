@@ -3,6 +3,9 @@ import { v } from 'convex/values';
 
 export const lapRole = v.union(v.literal('warmup'), v.literal('main'), v.literal('rest'), v.literal('cooldown'));
 
+/** Animation effect ids per story section (`StoryEffects` in @endou/core/story/effects). */
+export const storyEffects = v.object({ laps: v.string(), totals: v.string() });
+
 /** A story look saved for one kind of session (`Favorite` in @endou/core/story/favorites). */
 export const favorite = v.object({
   id: v.string(),
@@ -63,6 +66,8 @@ export default defineSchema({
     storyLength: v.number(),
     maxHr: v.optional(v.number()),
     favorites: v.optional(v.array(favorite)),
+    /** Animation effect ids per story section. */
+    effects: v.optional(storyEffects),
   }).index('by_user', ['userId']),
 
   // Lap roles the athlete confirmed for one story; deleted with the Strava connection or the activity.

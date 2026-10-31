@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
 import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
 import type { Activity } from '@endou/core/model';
+import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
 import { casing, dim, onColor, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import { computeSplits, elevationProfile, type Split, type SplitBy } from '@endou/core/splits';
@@ -21,7 +22,8 @@ import { activityTitle, FPS, HEIGHT, pacing, WIDTH, type Beat, type StoryLength 
 import {
   Backdrop,
   CARD_FADE,
-  cardEntrances,
+  useCardEntrances,
+  useEffects,
   DeviceCredit,
   display,
   RouteStroke,
@@ -44,20 +46,20 @@ export type PiecesStoryProps = {
   theme: Theme;
   /** Max heart rate the Garmin zone colours are drawn from. */
   maxHr: number;
+  /** Animation effects per section; the defaults when left out. */
+  effects?: StoryEffects;
   length: StoryLength;
 };
-/** Frames a piece takes to slide into place. */
-const SLIDE_FRAMES = 22;
 /** Frames between one piece setting off and the next, so they arrive almost together. */
 const STAGGER_FRAMES = 4;
 /** However many pieces there are, the last one sets off within this many frames of the first. */
 const MAX_SPREAD_FRAMES = 48;
-/** Frames it takes to fade in as it starts sliding. */
-const FADE_FRAMES = 10;
-/** In a steps story the pieces fade in where they belong, one after another, this many frames apart. */
+/** In a steps story the pieces land one after another, this many frames apart. */
 const STEP_STAGGER_FRAMES = 8;
 /** However many pieces a steps story has, the last one starts within this many frames of the first. */
 const STEP_SPREAD_FRAMES = 150;
+/** A chained lap effect (relay) lands every piece end to end within this many frames: the route in about 3 s. */
+const CHAIN_SPREAD_FRAMES = 90;
 /** Frames its callout line takes to draw once it has landed. */
 const LEADER_FRAMES = 10;
 const LIVE_TOP = 1440;
@@ -79,11 +81,10 @@ const GROUP_ROWS_TOP = 1440;
 const GROUP_ROWS_HEIGHT = 240;
 const TOTALS_ROWS_HEIGHT = 270;
 
-const slide = Easing.out(Easing.cubic);
 const stroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, ...props }) => (
-  <StoryProviders theme={theme} maxHr={maxHr}>
+export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, effects, ...props }) => (
+  <StoryProviders theme={theme} maxHr={maxHr} effects={effects}>
     {/* A workout split by laps shows its groups of reps, once each, instead of every lap. */}
     {props.splitBy === 'laps' && isWorkout(props.activity) ? <Workout {...props} /> : <Pieces {...props} />}
   </StoryProviders>
@@ -108,6 +109,57 @@ function useOutro(frame: number, beat: Beat, totalsStart: number) {
   return { fadeIn, outro, scale, cy, artTransform };
 }
 
+/**
+ * A piece (or a workout group) `frame` frames into the story, in the picked lap effect: its opacity, an SVG
+ * transform about its own centre, and how much of its line is drawn (trace and relay draw it from its start).
+ */
+function landing(
+  effect: LapEffect,
+  frame: number,
+  start: number,
+  frames: number,
+  from: number,
+  [cx, cy]: [number, number],
+) {
+  const pose = effect.pose(
+    interpolate(frame, [start, start + frames], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+  );
+  const sx = pose.scale;
+  const sy = pose.scale * pose.scaleY;
+  const moved = `translate(${from * pose.slide + pose.x} ${pose.y})`;
+  const scaled =
+    sx === 1 && sy === 1 && pose.rotate === 0
+      ? ''
+      : ` translate(${cx} ${cy}) rotate(${pose.rotate}) scale(${sx} ${sy}) translate(${-cx} ${-cy})`;
+  return { opacity: pose.opacity, transform: moved + scaled, draw: pose.draw };
+}
+
+/** The white flash as a piece lands. */
+const landFlash = (frame: number, landed: number) =>
+  interpolate(frame, [landed - 2, landed + 8], [0.8, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+
+/** Centre of the points of these index ranges that are on the map, which pop and zoom scale about. */
+function rangesCenter(map: StoryMap, ranges: [number, number][]): [number, number] {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const [a, b] of ranges)
+    for (let k = a; k < b; k++) {
+      const x = map.xs[k];
+      const y = map.ys[k];
+      if (x === null || y === null) continue;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  return x0 <= x1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : ART_CENTER;
+}
+
+/** The part of a point range drawn so far: its first `draw` share. */
+const drawnEnd = (a: number, b: number, draw: number) => (draw >= 1 ? b : a + Math.max(2, Math.ceil((b - a) * draw)));
+
 /** The street map moves and shrinks with the artwork; its edges are already faded into the background. */
 function Basemap({ map, scale, cy, opacity }: { map: StoryMap; scale: number; cy: number; opacity: number }) {
   const basemap = map.layers[0];
@@ -130,14 +182,13 @@ function Basemap({ map, scale, cy, opacity }: { map: StoryMap; scale: number; cy
   );
 }
 
-function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr'>) {
+function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
   const steps = p.beat === 'steps';
   const totalsStart = Math.min(TOTALS_START, p.outroEnd);
-  /** Frames a piece takes to land: sliding in, or in a steps story fading in place. */
-  const landFrames = steps ? FADE_FRAMES : SLIDE_FRAMES;
+  const effect = useEffects().laps;
   const splits = useMemo(() => computeSplits(activity, splitBy), [activity, splitBy]);
   // One colour per split, cycled, so neighbouring pieces always contrast.
   const colors = useMemo(() => {
@@ -149,15 +200,19 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
     () => layout.pieces.map((p) => (p.visible ? pathBetween(map, p.firstPoint, p.lastPoint) : '')),
     [layout, map],
   );
-  /** Frame each piece sets off; pieces hidden by trimming keep the previous one's slot. */
-  const starts = useMemo(() => {
-    const shown = layout.pieces.filter((piece) => piece.visible).length;
-    const stagger = steps
+  const centers = useMemo(
+    () => layout.pieces.map((piece) => rangesCenter(map, [[piece.firstPoint, piece.lastPoint]])),
+    [layout, map],
+  );
+  /** Frame each piece sets off, and frames it takes to land; pieces hidden by trimming keep the previous one's slot. */
+  const { starts, frames: landFrames } = useMemo(() => {
+    const visible = layout.pieces.map((piece) => piece.visible);
+    const shown = visible.filter(Boolean).length;
+    const gap = steps
       ? Math.min(STEP_STAGGER_FRAMES, STEP_SPREAD_FRAMES / Math.max(1, shown - 1))
       : Math.min(STAGGER_FRAMES, MAX_SPREAD_FRAMES / Math.max(1, shown - 1));
-    let j = 0;
-    return layout.pieces.map((piece) => p.introEnd + (piece.visible ? j++ : Math.max(0, j - 1)) * stagger);
-  }, [layout, p, steps]);
+    return lapStarts(p.introEnd, visible, effect, gap, steps ? STEP_SPREAD_FRAMES : CHAIN_SPREAD_FRAMES);
+  }, [layout, p, steps, effect]);
   const lastLanding = Math.max(...starts) + landFrames;
   const ghost = useMemo(
     () => pathBetween(map, splits[0].firstPoint, splits[splits.length - 1].lastPoint),
@@ -196,23 +251,17 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
 
           {layout.pieces.map((piece, k) => {
             if (!piece.visible || frame < starts[k]) return null;
-            const f0 = starts[k];
-            const landed = f0 + landFrames;
-            const u = steps
-              ? 1
-              : slide(
-                  interpolate(frame, [f0, landed], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
-                );
-            const fade = interpolate(frame, [f0, f0 + FADE_FRAMES], [0, 1], { extrapolateRight: 'clamp' });
-            const flash = interpolate(frame, [landed - 2, landed + 8], [0.8, 0], {
-              extrapolateLeft: 'clamp',
-              extrapolateRight: 'clamp',
-            });
+            const landed = starts[k] + landFrames;
+            const e = landing(effect, frame, starts[k], landFrames, piece.from, centers[k]);
+            const d =
+              e.draw >= 1
+                ? paths[k]
+                : pathBetween(map, piece.firstPoint, drawnEnd(piece.firstPoint, piece.lastPoint, e.draw));
             return (
-              <g key={`p${k}`} opacity={fade} transform={`translate(${piece.from * (1 - u)} 0)`}>
+              <g key={`p${k}`} opacity={e.opacity} transform={e.transform}>
                 {/* A casing lifts the piece off the street map. */}
-                <path d={paths[k]} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={16} />
-                <RouteStroke d={paths[k]} color={colors[k]} width={10} flash={flash} />
+                <path d={d} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={16} />
+                <RouteStroke d={d} color={colors[k]} width={10} flash={landFlash(frame, landed)} />
               </g>
             );
           })}
@@ -249,13 +298,13 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
  * where it was run (eight laps of a track are one track), with its letter beside it and its averages underneath.
  * It is all done within 10 s at every length.
  */
-function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr'>) {
+function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
   const steps = p.beat === 'steps';
   const totalsStart = Math.min(WORKOUT_TOTALS_START, p.outroEnd);
-  const landFrames = steps ? FADE_FRAMES : SLIDE_FRAMES;
+  const effect = useEffects().laps;
   const groups = useMemo(() => lapGroups(activity), [activity]);
   const colors = useMemo(() => groups.map((_, k) => t.palette[k % t.palette.length]), [groups, t]);
   const pieces = useMemo(() => layoutGroups(map, groups), [map, groups]);
@@ -267,10 +316,18 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
     const span = mainSpan(activity);
     return span ? pathBetween(map, span[0], span[1]) : '';
   }, [activity, map]);
-  const starts = useMemo(() => {
-    let j = 0;
-    return pieces.map((g) => p.introEnd + (g.visible ? j++ : Math.max(0, j - 1)) * GROUP_STAGGER_FRAMES);
-  }, [pieces, p]);
+  const centers = useMemo(() => pieces.map((g) => rangesCenter(map, g.ranges)), [pieces, map]);
+  const { starts, frames: landFrames } = useMemo(
+    () =>
+      lapStarts(
+        p.introEnd,
+        pieces.map((g) => g.visible),
+        effect,
+        GROUP_STAGGER_FRAMES,
+        steps ? STEP_SPREAD_FRAMES : CHAIN_SPREAD_FRAMES,
+      ),
+    [pieces, p, steps, effect],
+  );
   const lastLanding = Math.max(...starts) + landFrames;
   const progress = Easing.out(Easing.cubic)(
     interpolate(frame, [p.introEnd, lastLanding], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
@@ -299,31 +356,25 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
           {(['casing', 'line'] as const).map((pass) =>
             pieces.map((g, k) => {
               if (!g.visible || frame < starts[k]) return null;
-              const f0 = starts[k];
-              const landed = f0 + landFrames;
-              const u = steps
-                ? 1
-                : slide(
-                    interpolate(frame, [f0, landed], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
-                  );
-              const fade = interpolate(frame, [f0, f0 + FADE_FRAMES], [0, 1], { extrapolateRight: 'clamp' });
-              const flash = interpolate(frame, [landed - 2, landed + 8], [0.8, 0], {
-                extrapolateLeft: 'clamp',
-                extrapolateRight: 'clamp',
-              });
+              const landed = starts[k] + landFrames;
+              const e = landing(effect, frame, starts[k], landFrames, g.from, centers[k]);
+              const flash = landFlash(frame, landed);
+              // Trace and relay draw each rep of the group from its start, all reps together.
+              const d =
+                e.draw >= 1 ? paths[k] : g.ranges.map(([a, b]) => pathBetween(map, a, drawnEnd(a, b, e.draw))).join('');
               return (
-                <g key={`${pass}${k}`} opacity={fade} transform={`translate(${g.from * (1 - u)} 0)`}>
+                <g key={`${pass}${k}`} opacity={e.opacity} transform={e.transform}>
                   {pass === 'casing' ? (
-                    <path d={paths[k]} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={width(g) + 6} />
+                    <path d={d} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={width(g) + 6} />
                   ) : banded ? (
                     <>
-                      <path d={paths[k]} {...stroke} stroke={colors[k]} strokeWidth={width(g)} />
+                      <path d={d} {...stroke} stroke={colors[k]} strokeWidth={width(g)} />
                       {flash > 0 && (
-                        <path d={paths[k]} {...stroke} stroke="#ffffff" strokeOpacity={flash} strokeWidth={width(g)} />
+                        <path d={d} {...stroke} stroke="#ffffff" strokeOpacity={flash} strokeWidth={width(g)} />
                       )}
                     </>
                   ) : (
-                    <RouteStroke d={paths[k]} color={colors[k]} width={width(g)} flash={flash} />
+                    <RouteStroke d={d} color={colors[k]} width={width(g)} flash={flash} />
                   )}
                 </g>
               );
@@ -523,7 +574,7 @@ function WorkoutTotals({
   frame: number;
 }) {
   const t = useTheme();
-  const { countUp, appear } = cardEntrances(frame, beat);
+  const { countUp, appear } = useCardEntrances(frame, beat);
   return (
     <AbsoluteFill>
       <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 1010 }}>
@@ -765,7 +816,7 @@ function Totals({
 }) {
   const t = useTheme();
   const elev = useMemo(() => elevationProfile(activity.points), [activity]);
-  const { countUp, appear } = cardEntrances(frame, beat);
+  const { countUp, appear } = useCardEntrances(frame, beat);
   const kind = activity.legs[0].kind;
   const duration = splits[splits.length - 1].end - splits[0].start;
   const distance = splits[splits.length - 1].distEnd - splits[0].distStart;

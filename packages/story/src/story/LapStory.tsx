@@ -4,6 +4,7 @@
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion';
 import type { Activity, Lap } from '@endou/core/model';
+import type { StoryEffects } from '@endou/core/story/effects';
 import { alpha, dim, onColor, type Theme } from '@endou/core/story/themes';
 import { formatClock, formatDistance, formatPace } from '@endou/core/story/format';
 import {
@@ -31,7 +32,7 @@ import { TrackScene, type SceneBox } from './scenes/Track';
 import { FPS, pacing, pointAt, WIDTH, HEIGHT, type Beat, type StoryLength } from '@endou/core/story/timeline';
 import {
   Backdrop,
-  cardEntrances,
+  useCardEntrances,
   DeviceCredit,
   display,
   fade,
@@ -55,6 +56,8 @@ export type LapStoryProps = {
   theme: Theme;
   /** Max heart rate the Garmin zone colours are drawn from. */
   maxHr: number;
+  /** Animation effects per section; the defaults when left out. */
+  effects?: StoryEffects;
   length: StoryLength;
 };
 
@@ -78,13 +81,13 @@ const effortColor = (t: Theme, lap: Lap) =>
   lap.role === 'main' ? t.accent : lap.role === 'rest' ? dim(t, 0.42) : dim(t, 0.75);
 const lapName = (tl: LapTimeline, i: number) => (tl.numbers[i] === null ? 'REST' : `LAP ${tl.numbers[i]}`);
 
-export const LapStory: React.FC<LapStoryProps> = ({ theme, maxHr, ...props }) => (
-  <StoryProviders theme={theme} maxHr={maxHr}>
+export const LapStory: React.FC<LapStoryProps> = ({ theme, maxHr, effects, ...props }) => (
+  <StoryProviders theme={theme} maxHr={maxHr} effects={effects}>
     <Laps {...props} />
   </StoryProviders>
 );
 
-function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProps, 'theme' | 'maxHr'>) {
+function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
@@ -563,7 +566,7 @@ function LapTotals({
 }) {
   const t = useTheme();
   const hrColor = useHrColor();
-  const { cover: bg, countUp, appear } = cardEntrances(frame, beat);
+  const { cover: bg, countUp, appear } = useCardEntrances(frame, beat);
 
   const color = t.accent;
   const numbered = tl.laps

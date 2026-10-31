@@ -7,6 +7,7 @@ import type { SplitBy } from '@endou/core/splits';
 import type { LapScene } from '@endou/core/story/lapTimeline';
 import { isWorkout, mainSpan } from '@endou/core/laps';
 import { PIECES_ROUTE_BOX, WORKOUT_ROUTE_BOX } from '@endou/core/story/piecesLayout';
+import type { StoryEffects } from '@endou/core/story/effects';
 import { mapColors, type Theme } from '@endou/core/story/themes';
 import { endFrame, FPS, HEIGHT, pacing, WIDTH, type StoryLength } from '@endou/core/story/timeline';
 import { renderStory, renderStoryStill, toMp4File, toPngFile } from '../export/exportVideo';
@@ -28,6 +29,8 @@ export type StoryOptions = {
   length: StoryLength;
   showHr: boolean;
   maxHr: number;
+  /** How laps land and the totals card builds; the defaults when left out. */
+  effects?: StoryEffects;
 };
 
 export function lapStory(activity: Activity, scene: LapScene, poolLength: number, o: StoryOptions): Story {

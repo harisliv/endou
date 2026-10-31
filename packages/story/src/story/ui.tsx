@@ -6,6 +6,15 @@ import { garminCredit, type Activity } from '@endou/core/model';
 import { DEFAULT_MAX_HR, hrZoneColor } from '@endou/core/hrZones';
 import { alpha, BODY_FONTS, casing, dim, FONTS, isLight, mix, type Theme } from '@endou/core/story/themes';
 import { HEIGHT, WIDTH, type Beat } from '@endou/core/story/timeline';
+import {
+  DEFAULT_EFFECTS,
+  lapEffect,
+  poseStyle,
+  totalsEffect,
+  type LapEffect,
+  type StoryEffects,
+  type TotalsEffect,
+} from '@endou/core/story/effects';
 
 /** Left and right margin of every panel. */
 export const SIDE = 72;
@@ -29,11 +38,35 @@ export function useHrColor(): (hr: number | null | undefined) => string {
   return (hr) => (hr ? hrZoneColor(hr, maxHr) : t.hr);
 }
 
-/** Every story's providers: its theme and the max heart rate its zones are drawn from. */
-export function StoryProviders({ theme, maxHr, children }: { theme: Theme; maxHr: number; children: React.ReactNode }) {
+const EffectsContext = createContext<{ laps: LapEffect; totals: TotalsEffect }>({
+  laps: lapEffect(DEFAULT_EFFECTS.laps),
+  totals: totalsEffect(DEFAULT_EFFECTS.totals),
+});
+
+/** The animation effects picked for this story: how laps land, how the totals card builds. */
+export const useEffects = () => useContext(EffectsContext);
+
+/** Every story's providers: its theme, the max heart rate its zones are drawn from, and its effects. */
+export function StoryProviders({
+  theme,
+  maxHr,
+  effects = DEFAULT_EFFECTS,
+  children,
+}: {
+  theme: Theme;
+  maxHr: number;
+  effects?: StoryEffects;
+  children: React.ReactNode;
+}) {
+  const picked = useMemo(
+    () => ({ laps: lapEffect(effects.laps), totals: totalsEffect(effects.totals) }),
+    [effects.laps, effects.totals],
+  );
   return (
     <ThemeContext.Provider value={theme}>
-      <MaxHrContext.Provider value={maxHr}>{children}</MaxHrContext.Provider>
+      <MaxHrContext.Provider value={maxHr}>
+        <EffectsContext.Provider value={picked}>{children}</EffectsContext.Provider>
+      </MaxHrContext.Provider>
     </ThemeContext.Provider>
   );
 }
@@ -121,29 +154,37 @@ export const CARD_FADE = 60;
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
+type Entrance = { opacity: number; transform?: string; transformOrigin?: string };
+
 /**
- * Entrances on a totals card, `frame` frames after it arrives: items rise in one after another and
- * numbers count up, or on the 5-second card everything fades in together, slowly, at its final value.
- * `cover` is the card's background over whatever was on screen before it.
+ * Entrances on a totals card, `frame` frames after it arrives, in the picked totals effect: items come in one
+ * after another and numbers count up, or on the 5-second card everything comes in together, slowly, at its
+ * final value. `cover` is the card's background over whatever was on screen before it.
  */
-export function cardEntrances(frame: number, beat: Beat) {
+export function cardEntrances(frame: number, beat: Beat, effect: TotalsEffect = totalsEffect(DEFAULT_EFFECTS.totals)) {
   if (beat === 'card') {
     const v = interpolate(frame, [0, CARD_FADE], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
+    const style = poseStyle(effect.pose(v));
     return {
       cover: 1,
       countUp: (_delay: number) => 1,
-      appear: (_delay: number): { opacity: number; transform?: string } => ({ opacity: v }),
+      appear: (_delay: number): Entrance => style,
     };
   }
   return {
     cover: interpolate(frame, [0, 10], [0, 1], clamp),
     countUp: (delay: number) =>
-      interpolate(frame, [delay, delay + 24], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) }),
-    appear: (delay: number): { opacity: number; transform?: string } => {
-      const v = interpolate(frame, [delay, delay + 8], [0, 1], clamp);
-      return { opacity: v, transform: `translateY(${(1 - v) * 24}px)` };
-    },
+      effect.count > 0
+        ? interpolate(frame, [delay, delay + effect.count], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) })
+        : 1,
+    appear: (delay: number): Entrance =>
+      poseStyle(effect.pose(interpolate(frame, [delay, delay + effect.frames], [0, 1], clamp))),
   };
+}
+
+/** cardEntrances in the story's own totals effect. */
+export function useCardEntrances(frame: number, beat: Beat) {
+  return cardEntrances(frame, beat, useEffects().totals);
 }
 
 /**

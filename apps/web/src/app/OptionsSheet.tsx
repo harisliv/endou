@@ -1,6 +1,8 @@
-// Story options as a bottom sheet over the stage: favorite, view, leg, splits, place name, trimming, heart rate.
+// Story options as a bottom sheet over the stage: favorite, view, leg, splits, place name, trimming, heart rate,
+// and the animation effects.
 
 import { HR_ZONE_COLORS } from '@endou/core/hrZones';
+import { effectSeconds, LAP_EFFECTS, TOTALS_EFFECTS, type Effect } from '@endou/core/story/effects';
 import type { Activity } from '@endou/core/model';
 import { splitUnit, type SplitBy } from '@endou/core/splits';
 import { VIEW_LABEL, type View } from '@endou/core/story/select';
@@ -105,6 +107,7 @@ export function OptionsSheet({
           )}
           <RouteRows s={s} />
           <HeartRateRows s={s} />
+          <AnimationRows s={s} />
           {s.scene && (
             <p className="text-[13px] text-muted-foreground">
               {activity.laps.length > 1
@@ -229,6 +232,24 @@ export function HeartRateRows({ s }: { s: StoryState }) {
           />
         </Row>
       )}
+    </>
+  );
+}
+
+/** One dropdown per story section: how the laps land on the map, and how the totals card builds. */
+export function AnimationRows({ s }: { s: StoryState }) {
+  const items = (effects: Effect[]) => effects.map((e) => ({ value: e.id, label: `${e.label} · ${effectSeconds(e)}` }));
+  return (
+    <>
+      {/* Only the route pieces land one by one; the map and lap stories draw their own way. */}
+      {s.story?.kind === 'pieces' && (
+        <Row label="Laps appear">
+          <Choice value={s.effects.laps} onChange={(v) => s.setEffect('laps', v)} items={items(LAP_EFFECTS)} />
+        </Row>
+      )}
+      <Row label="Totals appear">
+        <Choice value={s.effects.totals} onChange={(v) => s.setEffect('totals', v)} items={items(TOTALS_EFFECTS)} />
+      </Row>
     </>
   );
 }

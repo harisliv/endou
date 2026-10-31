@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
 import type { Activity } from '@endou/core/model';
+import type { StoryEffects } from '@endou/core/story/effects';
 import { alpha, casing, dim, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import {
@@ -17,7 +18,7 @@ import { dotXY, pathBetween } from '@endou/core/story/route';
 import { buildSplitSegments, ROW_DROP_FRAMES, splitFrame, type SplitFrame } from '@endou/core/story/splitsTimeline';
 import { activityTitle, HEIGHT, pacing, pointAt, WIDTH, type Beat, type StoryLength } from '@endou/core/story/timeline';
 import {
-  cardEntrances,
+  useCardEntrances,
   DeviceCredit,
   display,
   fade,
@@ -42,6 +43,8 @@ export type SplitsStoryProps = {
   theme: Theme;
   /** Max heart rate the Garmin zone colours are drawn from. */
   maxHr: number;
+  /** Animation effects per section; the defaults when left out. */
+  effects?: StoryEffects;
   length: StoryLength;
 };
 
@@ -64,13 +67,13 @@ const VISIBLE_ROWS = 4;
 /** The map creeps in this much over the draw phase so the frame never sits still. */
 const PUSH_IN = 0.05;
 
-export const SplitsStory: React.FC<SplitsStoryProps> = ({ theme, maxHr, ...props }) => (
-  <StoryProviders theme={theme} maxHr={maxHr}>
+export const SplitsStory: React.FC<SplitsStoryProps> = ({ theme, maxHr, effects, ...props }) => (
+  <StoryProviders theme={theme} maxHr={maxHr} effects={effects}>
     <Splits {...props} />
   </StoryProviders>
 );
 
-function Splits({ activity, map, splitBy, showHr, length }: Omit<SplitsStoryProps, 'theme' | 'maxHr'>) {
+function Splits({ activity, map, splitBy, showHr, length }: Omit<SplitsStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
@@ -529,7 +532,7 @@ function Totals({
 }) {
   const t = useTheme();
   const hrColor = useHrColor();
-  const { cover: bg, countUp, appear } = cardEntrances(frame, beat);
+  const { cover: bg, countUp, appear } = useCardEntrances(frame, beat);
   const kind = activity.legs[0].kind;
   const duration = splits[splits.length - 1].end - splits[0].start;
   const dist = formatDistance(activity.distance * countUp(12));
