@@ -105,15 +105,14 @@ export function sportIconOf(list: StravaActivity[]): SportIconName {
   return 'other';
 }
 
-/** The sport as a hairline glyph in a tinted circle, the way native fitness apps mark a workout. */
+/** The sport as a hairline glyph in its colour, drawn large: at small sizes the detail runs together. */
 export function SportIcon({ icon, label }: { icon: SportIconName; label: string }) {
   const sport = SPORT_OF[icon];
-  const k = sport ? `var(--${sport})` : 'var(--muted-foreground)';
   const paint = (s = sport) => (s ? `var(--${s}, currentColor)` : 'currentColor');
   return (
     <span
-      className="flex size-9 flex-none items-center justify-center rounded-full"
-      style={{ color: k, background: `color-mix(in srgb, ${k} 22%, transparent)` }}
+      className="flex size-10 flex-none items-center justify-center"
+      style={{ color: sport ? `var(--${sport})` : 'var(--muted-foreground)' }}
       role="img"
       aria-label={label}
       title={label}
@@ -121,7 +120,7 @@ export function SportIcon({ icon, label }: { icon: SportIconName; label: string 
       <svg
         viewBox="0 0 24 24"
         aria-hidden="true"
-        className="size-5"
+        className="size-[34px]"
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
