@@ -44,6 +44,13 @@ The ground also carries a sketch of the map: the streets, main roads, rivers and
 - **Per frame:** `wireSketch` clips the lines to the grid once per story and caps them at 6,000 points, dropping streets before main roads and never water. Projecting the worst case takes about 1.4 ms a frame in Node, roughly 1.3 s on a 30 s export.
 - **Native:** the sketch is the same SVG path strings as the route, so the native app draws it the same way.
 
+## 3D for every theme, and a wider map (2026-11-01)
+
+- **3D switch:** a switch in the story options draws any route theme as the wireframe, in that theme's colours and type. The camera rules don't change.
+- **Wider map:** the map reaches about one grid-width past the route on every side. It is drawn at full strength on the grid where the workout was, then fades in two rings: 35 % of that strength, then 14 % out to the edge.
+- **Tiles:** the outer rings use main roads and water only, from their own coarser tiles, so they don't take detail from the area near the route. Each ring fetches at most 16 tiles.
+- **Points:** the cap is now 9,000. The outer rings give way first.
+
 ## Sources
 
 - [Remotion: client-side rendering limitations](https://www.remotion.dev/docs/client-side-rendering/limitations)

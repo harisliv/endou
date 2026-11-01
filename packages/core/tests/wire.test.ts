@@ -2,7 +2,10 @@ import { describe, expect, test } from 'vite-plus/test';
 import { endFrame } from '../src/story/timeline';
 import {
   clipPolyline,
+  splitPolyline,
   wireCurtain,
+  wireEdgeRect,
+  wireFarRect,
   wireGrid,
   wireModel,
   wireRoute,
@@ -83,7 +86,7 @@ describe('wire camera', () => {
     expect(wireYaw(0, 30)).toBeLessThan(wireYaw(0, 5));
   });
 
-  test('the route and grid stay inside the box all the way round, at one zoom', () => {
+  test('the route and its shadow stay inside the box all the way round, at one zoom', () => {
     const { a, xs, ys } = loop(40);
     const m = wireModel(a.points, xs, ys);
     const at = wireView(m, BOX);
@@ -91,7 +94,7 @@ describe('wire camera', () => {
     for (let frame = 0; frame <= endFrame(30); frame += 60) {
       const v = at(wireYaw(frame, 30));
       expect(v.focal).toBe(focal);
-      const d = [wireRoute(m, v, 0, a.points.length - 1), ...wireGrid(m, v).map((l) => l.d)].join('');
+      const d = [wireRoute(m, v, 0, a.points.length - 1), wireRoute(m, v, 0, a.points.length - 1, true)].join('');
       const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
       for (let k = 0; k < nums.length; k += 2) {
         expect(nums[k]).toBeGreaterThanOrEqual(BOX.x - 1);
@@ -124,38 +127,90 @@ describe('map sketch', () => {
     ]);
   });
 
-  test('streets land on the ground grid around the route and stay inside it', () => {
+  test('a line splits into its parts inside and outside a rectangle', () => {
+    expect(splitPolyline([-5, 5, 15, 5], rect)).toEqual({
+      inside: [[0, 5, 10, 5]],
+      outside: [
+        [-5, 5, 0, 5],
+        [10, 5, 15, 5],
+      ],
+    });
+    expect(splitPolyline([2, 2, 8, 2, 8, 8], rect)).toEqual({ inside: [[2, 2, 8, 2, 8, 8]], outside: [] });
+  });
+
+  test('near streets land on the grid; far ones fill the two rings around it, never the grid', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
-    // A street through the middle of the loop, running far past it on both sides (route space).
+    const far = wireFarRect(m);
+    // The same street, from both sets of tiles, through the loop and far past it on both sides (route space).
+    const street = [-5000, 250, 5500, 250];
     const sketch = wireSketch(m, [
-      { kind: 'street', xy: [-2000, 250, 2500, 250] },
-      { kind: 'water', xy: [5000, 5000, 6000, 6000] },
+      { kind: 'street', zone: 'near', xy: street },
+      { kind: 'street', zone: 'far', xy: street },
+      { kind: 'water', zone: 'far', xy: [50000, 50000, 60000, 60000] },
     ]);
-    expect(sketch.water).toEqual([]);
-    expect(sketch.street).toHaveLength(1);
-    const [x0, y0, x1, y1] = sketch.street[0];
+    expect(sketch.near.street).toHaveLength(1);
+    const [x0, y0, x1, y1] = sketch.near.street[0];
     expect(x0).toBeCloseTo(m.ground.x0);
     expect(x1).toBeCloseTo(m.ground.x1);
     expect(y0).toBeCloseTo(0);
     expect(y1).toBeCloseTo(0);
-    expect(wireSketchPaths(wireView(m, BOX)(0), sketch).street).toMatch(/^M[\d.]+ [\d.]+L[\d.]+ [\d.]+$/);
+    // Far: the two stretches between the grid and the first ring's edge; edge: the two beyond, to the map's end.
+    const edge = wireEdgeRect(m);
+    const ends = (ls: number[][]) => ls.map((l) => [l[0], l[2]]);
+    expect(ends(sketch.far.street)).toEqual([
+      [far.x0, m.ground.x0],
+      [m.ground.x1, far.x1],
+    ]);
+    expect(ends(sketch.edge.street)).toEqual([
+      [edge.x0, far.x0],
+      [far.x1, edge.x1],
+    ]);
+    expect(sketch.far.water).toEqual([]);
+    expect(sketch.edge.water).toEqual([]);
+    expect(wireSketchPaths(wireView(m, BOX)(0), sketch.near).street).toMatch(/^M-?[\d.]+ -?[\d.]+L-?[\d.]+ -?[\d.]+$/);
   });
 
-  test('a busy city drops its streets before its main roads, and keeps its water', () => {
+  test('over budget, the faint ring goes first, then the grid streets; water stays', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
-    const busy = (kind: 'street' | 'major' | 'water', n: number) =>
-      Array.from({ length: n }, (_, k) => ({ kind, xy: Array.from({ length: 50 }, (_, j) => (j % 2 ? k : j * 5)) }));
-    const sketch = wireSketch(m, [...busy('street', 400), ...busy('major', 40), ...busy('water', 10)]);
-    expect(sketch.street).toEqual([]);
-    expect(sketch.major.length).toBeGreaterThan(0);
-    expect(sketch.water.length).toBeGreaterThan(0);
+    // Lines 25 points long across the loop (route space 0..500), or in the ring south of the grid.
+    const busy = (kind: 'street' | 'major' | 'water', zone: 'near' | 'far', n: number, y0: number) =>
+      Array.from({ length: n }, (_, k) => ({
+        kind,
+        zone,
+        xy: Array.from({ length: 50 }, (_, j) => (j % 2 ? y0 + k : 10 + j * 5)),
+      }));
+    const sketch = wireSketch(m, [
+      ...busy('street', 'near', 400, 10),
+      ...busy('major', 'near', 40, 10),
+      ...busy('water', 'near', 10, 10),
+      ...busy('major', 'far', 100, 900),
+    ]);
+    expect(sketch.edge.major).toEqual([]);
+    expect(sketch.near.street).toEqual([]);
+    expect(sketch.near.major.length).toBeGreaterThan(0);
+    expect(sketch.near.water.length).toBeGreaterThan(0);
+  });
+
+  test('the route alone sets the zoom, so it fills the box', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    const v = wireView(m, BOX);
+    const nums = (d: string) => d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    let wide = 0;
+    for (let frame = 0; frame <= endFrame(30); frame += 90) {
+      const p = nums(wireRoute(m, v(wireYaw(frame, 30)), 0, a.points.length - 1));
+      const x = p.filter((_, k) => k % 2 === 0);
+      wide = Math.max(wide, Math.max(...x) - Math.min(...x));
+    }
+    expect(wide).toBeGreaterThan(BOX.w * 0.85);
   });
 
   test('no sketch, nothing to draw', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
-    expect(wireSketch(m, undefined)).toEqual({ street: [], major: [], water: [] });
+    const none = { street: [], major: [], water: [] };
+    expect(wireSketch(m, undefined)).toEqual({ near: none, far: none, edge: none });
   });
 });

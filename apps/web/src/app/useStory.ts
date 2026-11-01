@@ -25,6 +25,8 @@ export type StoryOptions = {
   trimMeters: number;
   showHr: boolean;
   poolLength: number;
+  /** Draw the route story as the 3D wireframe in the theme's own colours and type. */
+  threeD: boolean;
 };
 
 const DEFAULT_OPTIONS: StoryOptions = {
@@ -35,6 +37,7 @@ const DEFAULT_OPTIONS: StoryOptions = {
   trimMeters: 200,
   showHr: true,
   poolLength: 25,
+  threeD: false,
 };
 
 export function useStory(
@@ -105,7 +108,15 @@ export function useStory(
   );
 
   const family = familyFor(scene, routeActivity?.legs[0].kind ?? null);
-  const theme: Theme | null = family ? themeFor(family, prefs.themes[family]) : null;
+  const pickedTheme: Theme | null = family ? themeFor(family, prefs.themes[family]) : null;
+  // 3D draws any route theme as the wireframe; the Wireframe themes always are.
+  const theme: Theme | null = useMemo(
+    () =>
+      pickedTheme && options.threeD && !scene && pickedTheme.layout !== 'wire'
+        ? { ...pickedTheme, layout: 'wire' }
+        : pickedTheme,
+    [pickedTheme, options.threeD, scene],
+  );
   const themeMapKey = theme ? mapKey(theme) : '';
 
   useEffect(() => {
@@ -167,6 +178,8 @@ export function useStory(
     activity,
     story,
     theme,
+    /** The theme as picked, before 3D turns it into the wireframe. */
+    pickedTheme,
     family,
     scene,
     showRoute,

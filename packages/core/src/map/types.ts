@@ -19,9 +19,10 @@ export type MapLayer = { s: number; rect: Rect; image: string; waterLabel: Water
 
 /**
  * A street or a water edge for the wireframe's ground, as a thin route-space polyline:
- * flat x, y pairs. Major roads draw a little stronger than streets.
+ * flat x, y pairs. Major roads draw a little stronger than streets. `near` lines come from detailed
+ * tiles around the route and draw on its grid; `far` ones from coarser tiles around that, drawn faintly.
  */
-export type SketchLine = { kind: 'street' | 'major' | 'water'; xy: number[] };
+export type SketchLine = { kind: 'street' | 'major' | 'water'; zone: 'near' | 'far'; xy: number[] };
 
 export type StoryMap = {
   /** Sorted from widest (s = 1) to most zoomed in. */

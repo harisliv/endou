@@ -280,18 +280,23 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
   };
 }
 
-/** Most tiles a sketch fetches: it only needs streets, so it reads one zoom level coarser than the basemap. */
+/** Most tiles each ring of the sketch fetches. */
 const SKETCH_MAX_TILES = 16;
 /** Sketch lines keep a point at most this often, in route-space pixels. */
 const SKETCH_KEEP_PX = 3;
-/** How far past the route the sketch reaches, as a share of its footprint (the wireframe clips it to its grid). */
-const SKETCH_PAD = 0.2;
+/**
+ * How far past the route each ring reaches, as a share of its footprint: the near ring covers the
+ * wireframe's grid in detail, the far ring the faint map around it (the wireframe clips both exactly).
+ */
+const SKETCH_NEAR_PAD = 0.2;
+const SKETCH_FAR_PAD = 1.25;
 const SKETCH_MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary']);
 const SKETCH_STREETS = new Set(['tertiary', 'minor']);
 const SKETCH_WATERWAYS = new Set(['river', 'canal', 'stream']);
 
 /**
- * The streets and water around the route as route-space polylines, thinned to a point every few pixels.
+ * The streets and water around the route as route-space polylines, thinned to a point every few pixels:
+ * in detail near the route, and main roads and water only, from coarser tiles, in a wide ring around it.
  * No paths, tracks, buildings or land cover: only what reads as a sketch at hairline weight.
  */
 async function sketchLines(
@@ -312,22 +317,35 @@ async function sketchLines(
     y1 = Math.max(y1, y);
   });
   if (!Number.isFinite(x0)) return [];
-  const pad = Math.max(x1 - x0, y1 - y0) * SKETCH_PAD;
-  const [west, north] = master.invert!([x0 - pad, y0 - pad])!;
-  const [east, south] = master.invert!([x1 + pad, y1 + pad])!;
-  const bbox: BBox = { west, south, east, north };
+  const span = Math.max(x1 - x0, y1 - y0);
   const zoom = Math.log2((2 * Math.PI * master.scale()) / 512) - 0.5;
-  const z = pickZoom(bbox, zoom, SKETCH_MAX_TILES);
-  const features = await fetchTiles(tilesForBBox(bbox, z));
-  const streets = zoom >= 12;
+  const ring = (zone: SketchLine['zone'], padShare: number) => {
+    const pad = span * padShare;
+    const [west, north] = master.invert!([x0 - pad, y0 - pad])!;
+    const [east, south] = master.invert!([x1 + pad, y1 + pad])!;
+    const bbox: BBox = { west, south, east, north };
+    // The far ring is three times as wide, so it reads coarser tiles for the same count.
+    return sketchRing(master, bbox, pickZoom(bbox, zoom, SKETCH_MAX_TILES), zone, zone === 'near' && zoom >= 12);
+  };
+  const [near, far] = await Promise.all([ring('near', SKETCH_NEAR_PAD), ring('far', SKETCH_FAR_PAD)]);
+  return [...near, ...far];
+}
 
+async function sketchRing(
+  master: ReturnType<typeof geoMercator>,
+  bbox: BBox,
+  z: number,
+  zone: SketchLine['zone'],
+  streets: boolean,
+): Promise<SketchLine[]> {
+  const features = await fetchTiles(tilesForBBox(bbox, z));
   const lines: SketchLine[] = [];
   const push = (kind: SketchLine['kind'], ring: LonLat[], polygon: boolean) => {
     let xy: number[] = [];
     let lx = NaN;
     let ly = NaN;
     const flush = () => {
-      if (xy.length >= 4) lines.push({ kind, xy });
+      if (xy.length >= 4) lines.push({ kind, zone, xy });
       xy = [];
     };
     ring.forEach((c, i) => {

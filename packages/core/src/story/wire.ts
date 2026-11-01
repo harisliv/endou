@@ -149,19 +149,19 @@ export const wireYaw = (frame: number, length: StoryLength) => END_YAW - (endFra
 export type Box = { x: number; y: number; w: number; h: number };
 
 /**
- * One focal length and centre that keep the route and the ground grid inside `box` all the way
- * round the turntable, so the camera never zooms.
+ * One focal length and centre that keep the route, and its shadow on the ground, inside `box` all the
+ * way round the turntable, so the camera never zooms. The grid and the map around it may run past the
+ * box: they are only the setting, and they fade.
  */
 export function wireView(model: WireModel, box: Box): (yaw: number) => View {
   const { x0, y0, x1, y1 } = model.ground;
   const camera = { pitch: PITCH, dist: Math.max(x1 - x0, y1 - y0) * DISTANCE };
-  const outline: Vec3[] = [
-    [x0, y0, 0],
-    [x1, y0, 0],
-    [x1, y1, 0],
-    [x0, y1, 0],
-  ];
-  for (let k = 0; k < model.kept.length; k += 8) outline.push(model.pts[model.kept[k]]!);
+  const outline: Vec3[] = [];
+  for (let k = 0; k < model.kept.length; k += 4) {
+    const p = model.pts[model.kept[k]]!;
+    outline.push(p, [p[0], p[1], 0]);
+  }
+  if (!outline.length) outline.push([x0, y0, 0], [x1, y1, 0]);
   const yaws: number[] = [];
   const first = wireYaw(0, LONGEST);
   const last = wireYaw(endFrame(LONGEST), LONGEST);
@@ -297,35 +297,83 @@ export const wireScreen = (v: View, p: Vec3): [number, number] => project(v, p[0
 
 // ---- the map sketch ----
 
-/** The sketch never draws more than this many points a frame; streets give way first, then major roads. */
-const SKETCH_MAX_POINTS = 6000;
+/** The sketch never draws more than this many points a frame; the faint ring gives way first, then streets. */
+const SKETCH_MAX_POINTS = 9000;
+/**
+ * The map around the grid fades in two steps: `far` reaches this far past the grid on every side, as a
+ * share of the grid's size, and `edge` beyond it to EDGE_REACH.
+ */
+const FAR_REACH = 0.35;
+const EDGE_REACH = 1;
 
-/** Sketch lines on the ground, in world x/y, clipped to the grid: flat x, y pairs per line. */
-export type WireSketch = { street: number[][]; major: number[][]; water: number[][] };
+/** One ring of the sketch: lines on the ground in world x/y, flat x, y pairs per line. */
+export type SketchLayer = { street: number[][]; major: number[][]; water: number[][] };
 
 /**
- * The map's streets and water moved onto the wireframe's ground and clipped to its grid, once per story.
- * Projecting it is then a few thousand points a frame.
+ * The map on the ground: `near` is clipped to the grid around the route and drawn at full strength,
+ * `far` is the ring around the grid, drawn faintly, and `edge` the ring beyond that, fainter still,
+ * so the workout's own area stands out and the map fades away from it.
+ */
+export type WireSketch = { near: SketchLayer; far: SketchLayer; edge: SketchLayer };
+
+const emptyLayer = (): SketchLayer => ({ street: [], major: [], water: [] });
+
+/** The grid grown by `reach` of its size on every side. */
+function grown(model: WireModel, reach: number): Rect {
+  const g = model.ground;
+  const rx = (g.x1 - g.x0) * reach;
+  const ry = (g.y1 - g.y0) * reach;
+  return { x0: g.x0 - rx, y0: g.y0 - ry, x1: g.x1 + rx, y1: g.y1 + ry };
+}
+
+/** Where the first, fainter ring of the map ends. */
+export const wireFarRect = (model: WireModel) => grown(model, FAR_REACH);
+/** Where the map ends altogether. */
+export const wireEdgeRect = (model: WireModel) => grown(model, EDGE_REACH);
+
+/**
+ * The map's streets and water moved onto the wireframe's ground, once per story: detailed lines inside
+ * the grid, coarse ones in the ring around it. Projecting it is then a few thousand points a frame.
  */
 export function wireSketch(model: WireModel, lines: SketchLine[] | undefined): WireSketch {
-  const out: WireSketch = { street: [], major: [], water: [] };
+  const out: WireSketch = { near: emptyLayer(), far: emptyLayer(), edge: emptyLayer() };
   if (!lines?.length || model.kept.length === 0) return out;
   const [ox, oy] = model.origin;
-  const g = model.ground;
-  for (const { kind, xy } of lines) {
+  const grid = model.ground;
+  const far = wireFarRect(model);
+  const edge = wireEdgeRect(model);
+  for (const { kind, zone, xy } of lines) {
     const world: number[] = [];
     for (let k = 0; k < xy.length; k += 2) world.push(xy[k] - ox, oy - xy[k + 1]);
-    for (const part of clipPolyline(world, g)) out[kind].push(part);
+    for (const part of clipPolyline(world, zone === 'near' ? grid : edge)) {
+      // Each ring takes its own tiles' lines, so a road in both sets of tiles is drawn once.
+      if (zone === 'near') {
+        out.near[kind].push(part);
+        continue;
+      }
+      const ring = splitPolyline(part, far);
+      out.edge[kind].push(...ring.outside);
+      for (const inFar of ring.inside) out.far[kind].push(...splitPolyline(inFar, grid).outside);
+    }
   }
-  // Keep within budget: drop streets, then major roads, never water.
-  const count = (ls: number[][]) => ls.reduce((n, l) => n + l.length / 2, 0);
-  if (count(out.street) + count(out.major) + count(out.water) > SKETCH_MAX_POINTS) out.street = [];
-  if (count(out.major) + count(out.water) > SKETCH_MAX_POINTS) out.major = [];
+  // Keep within budget: the outer rings' streets and roads first, then the grid's streets, then its roads.
+  const count = (l: SketchLayer) =>
+    [l.street, l.major, l.water].reduce((n, ls) => n + ls.reduce((m, x) => m + x.length / 2, 0), 0);
+  const total = () => count(out.near) + count(out.far) + count(out.edge);
+  const drops: [SketchLayer, keyof SketchLayer][] = [
+    [out.edge, 'street'],
+    [out.edge, 'major'],
+    [out.far, 'street'],
+    [out.far, 'major'],
+    [out.near, 'street'],
+    [out.near, 'major'],
+  ];
+  for (const [layer, kind] of drops) if (total() > SKETCH_MAX_POINTS) layer[kind] = [];
   return out;
 }
 
-/** The sketch's three kinds of line as path strings, seen from `v`. */
-export function wireSketchPaths(v: View, sketch: WireSketch): { street: string; major: string; water: string } {
+/** One ring's three kinds of line as path strings, seen from `v`. */
+export function wireSketchPaths(v: View, layer: SketchLayer): { street: string; major: string; water: string } {
   const draw = (ls: number[][]) => {
     let d = '';
     for (const l of ls) {
@@ -336,10 +384,10 @@ export function wireSketchPaths(v: View, sketch: WireSketch): { street: string; 
     }
     return d;
   };
-  return { street: draw(sketch.street), major: draw(sketch.major), water: draw(sketch.water) };
+  return { street: draw(layer.street), major: draw(layer.major), water: draw(layer.water) };
 }
 
-type Rect = { x0: number; y0: number; x1: number; y1: number };
+export type Rect = { x0: number; y0: number; x1: number; y1: number };
 
 /** A polyline (flat x, y pairs) cut to the parts inside a rectangle. */
 export function clipPolyline(xy: number[], r: Rect): number[][] {
@@ -370,8 +418,8 @@ export function clipPolyline(xy: number[], r: Rect): number[][] {
   return parts;
 }
 
-/** Liang–Barsky: the part of a segment inside a rectangle, or null. */
-function clipSegment(ax: number, ay: number, bx: number, by: number, r: Rect): [number, number, number, number] | null {
+/** Liang–Barsky: the stretch [t0, t1] of a segment inside a rectangle, or null. */
+function clipRange(ax: number, ay: number, bx: number, by: number, r: Rect): [number, number] | null {
   const dx = bx - ax;
   const dy = by - ay;
   let t0 = 0;
@@ -392,10 +440,54 @@ function clipSegment(ax: number, ay: number, bx: number, by: number, r: Rect): [
     else t1 = Math.min(t1, t);
     if (t0 > t1) return null;
   }
+  return [t0, t1];
+}
+
+/** The part of a segment inside a rectangle, or null. */
+function clipSegment(ax: number, ay: number, bx: number, by: number, r: Rect): [number, number, number, number] | null {
+  const t = clipRange(ax, ay, bx, by, r);
+  if (!t) return null;
+  const [t0, t1] = t;
+  const dx = bx - ax;
+  const dy = by - ay;
   return [
     t0 === 0 ? ax : ax + dx * t0,
     t0 === 0 ? ay : ay + dy * t0,
     t1 === 1 ? bx : ax + dx * t1,
     t1 === 1 ? by : ay + dy * t1,
   ];
+}
+
+/** A polyline (flat x, y pairs) split into its parts inside and outside a rectangle. */
+export function splitPolyline(xy: number[], r: Rect): { inside: number[][]; outside: number[][] } {
+  const inside: number[][] = [];
+  const outside: number[][] = [];
+  let run: number[] = [];
+  let runIn: boolean | null = null;
+  const add = (isIn: boolean, ax: number, ay: number, bx: number, by: number) => {
+    if (ax === bx && ay === by) return;
+    const n = run.length;
+    if (runIn !== isIn || n === 0 || run[n - 2] !== ax || run[n - 1] !== ay) {
+      if (run.length >= 4) (runIn ? inside : outside).push(run);
+      run = [ax, ay];
+      runIn = isIn;
+    }
+    run.push(bx, by);
+  };
+  for (let k = 0; k + 3 < xy.length; k += 2) {
+    const [ax, ay, bx, by] = [xy[k], xy[k + 1], xy[k + 2], xy[k + 3]];
+    const t = clipRange(ax, ay, bx, by, r);
+    const at = (u: number): [number, number] => [ax + (bx - ax) * u, ay + (by - ay) * u];
+    if (!t) {
+      add(false, ax, ay, bx, by);
+      continue;
+    }
+    const [p0x, p0y] = t[0] === 0 ? [ax, ay] : at(t[0]);
+    const [p1x, p1y] = t[1] === 1 ? [bx, by] : at(t[1]);
+    if (t[0] > 0) add(false, ax, ay, p0x, p0y);
+    add(true, p0x, p0y, p1x, p1y);
+    if (t[1] < 1) add(false, p1x, p1y, bx, by);
+  }
+  if (run.length >= 4) (runIn ? inside : outside).push(run);
+  return { inside, outside };
 }

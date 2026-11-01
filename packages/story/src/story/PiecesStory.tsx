@@ -412,8 +412,11 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
   );
 }
 
-/** Where the wireframe and its ground grid fit, all the way round the turntable. */
-const WIRE_BOX = { x: 70, y: 500, w: 940, h: 880 };
+/** Where the wireframe route fits, all the way round the turntable; the grid and map around it may run past. */
+const WIRE_BOX = { x: 90, y: 500, w: 900, h: 880 };
+/** The map around the grid draws at these shares of the strength it has on the grid: the near ring, then the edge. */
+const FAR_SKETCH = 0.35;
+const EDGE_SKETCH = 0.14;
 /** Frames the wireframe takes to draw in a full story. */
 const WIRE_DRAW_FRAMES = Math.round(5 * FPS);
 /** Route-space pixels between the curtain's drop lines. */
@@ -441,9 +444,11 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
   const v = viewAt(wireYaw(frame, length));
   const grid = useMemo(() => wireGrid(model, v), [model, v]);
   const sketch = useMemo(() => wireSketch(model, map.sketch), [model, map]);
-  const sketchPaths = wireSketchPaths(v, sketch);
+  const near = wireSketchPaths(v, sketch.near);
+  const far = wireSketchPaths(v, sketch.far);
+  const edge = wireSketchPaths(v, sketch.edge);
   // With the streets drawn, the grid steps back to a faint frame of reference.
-  const gridStrength = sketchPaths.street || sketchPaths.major ? 0.5 : 1;
+  const gridStrength = near.street || near.major ? 0.5 : 1;
 
   const first = splits[0].firstPoint;
   const last = splits[splits.length - 1].lastPoint;
@@ -484,12 +489,25 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
               strokeWidth={1.5}
             />
           ))}
-          {/* The map as a sketch on the ground: hairline streets, slightly stronger main roads, water in the accent. */}
-          {sketchPaths.water && (
-            <path d={sketchPaths.water} {...stroke} stroke={alpha(t.accent, 0.4)} strokeWidth={1.5} />
-          )}
-          {sketchPaths.street && <path d={sketchPaths.street} {...stroke} stroke={dim(t, 0.12)} strokeWidth={1} />}
-          {sketchPaths.major && <path d={sketchPaths.major} {...stroke} stroke={dim(t, 0.22)} strokeWidth={1.5} />}
+          {/*
+            The map as a sketch on the ground: hairline streets, slightly stronger main roads, water in the accent.
+            Full strength on the grid where the workout was, faint in the wide ring around it.
+          */}
+          {(
+            [
+              [edge, EDGE_SKETCH],
+              [far, FAR_SKETCH],
+              [near, 1],
+            ] as const
+          ).map(([m, a], k) => {
+            return (
+              <g key={`s${k}`}>
+                {m.water && <path d={m.water} {...stroke} stroke={alpha(t.accent, 0.4 * a)} strokeWidth={1.5} />}
+                {m.street && <path d={m.street} {...stroke} stroke={dim(t, 0.2 * a)} strokeWidth={1} />}
+                {m.major && <path d={m.major} {...stroke} stroke={dim(t, 0.34 * a)} strokeWidth={1.5} />}
+              </g>
+            );
+          })}
           {lifted && (
             <path d={wireRoute(model, v, first, reach, true)} {...stroke} stroke={dim(t, 0.24)} strokeWidth={2} />
           )}
