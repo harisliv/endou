@@ -132,8 +132,11 @@ export type Theme = {
   id: string;
   name: string;
   family: ThemeFamily;
-  /** Route families: pieces flying together over the map, or the route drawn split by split on it. */
-  layout: 'pieces' | 'map';
+  /**
+   * Route families: pieces flying together over the map, the route drawn split by split on it,
+   * or the wireframe: the route lifted into 3D by its altitude over a ground grid, with no map.
+   */
+  layout: 'pieces' | 'map' | 'wire';
   /** Lap views: flat line figures, the cartoon scenes, or the original chart and stadium views. */
   scene: 'minimal' | 'cartoon' | 'classic';
   /** Flat line figures: stroke weight and how the ground or lane line is drawn. */
@@ -308,6 +311,14 @@ function make(family: ThemeFamily, specs: Spec[]): Theme[] {
   }));
 }
 
+/** Wireframe themes, the same in every route family: thin lines on dark or paper, nothing else. */
+const WIRE: Spec[] = [
+  { name: 'Wireframe', layout: 'wire', bg: '#04060b', ink: '#e6f1ff', palette: ['#00e5ff', '#7df9ff', '#a78bfa', '#ff4fd8'], font: 'orbitron', body: 'grotesk', pattern: 'plain', route: 'glow' },
+  { name: 'Hologram', layout: 'wire', bg: '#01080a', bg2: '#06262c', ink: '#d7fff9', palette: P.aurora, font: 'chakra', body: 'grotesk', pattern: 'plain', route: 'glow', glow: true },
+  { name: 'Vector', layout: 'wire', bg: '#0a0a0a', ink: '#f5f5f5', palette: ['#ffffff', '#ff3b30'], font: 'jetbrains', body: 'mono', pattern: 'plain', route: 'solid' },
+  { name: 'Drafting Table', layout: 'wire', bg: '#f3f1ec', ink: '#141414', palette: ['#141414', '#ff4f00'], font: 'grotesk', body: 'grotesk', pattern: 'plain', route: 'solid' },
+];
+
 const RUN = make('run', [
   { name: 'Afterglow', bg: '#0b0f17', ink: '#ffffff', accent: '#a78bfa', palette: P.spectrum, font: 'barlow', pattern: 'dots', route: 'solid' },
   { name: 'Street Map', layout: 'map', bg: '#0b0f17', ink: '#ffffff', accent: '#a78bfa', palette: P.speed, font: 'barlow', pattern: 'plain', route: 'solid' },
@@ -345,6 +356,7 @@ const RUN = make('run', [
   { name: 'Deep Space', bg: '#000010', ink: '#ffffff', palette: P.spectrum, font: 'rajdhani', pattern: 'stars', route: 'glow' },
   { name: 'Ink & Gold', bg: '#0e0e0e', ink: '#f6e7c1', palette: P.gold, font: 'playfair', body: 'serif', pattern: 'frame', route: 'double' },
   { name: 'Citrus Splash', bg: '#fffbe6', ink: '#1d1d1b', palette: ['#ff8800', '#9ccc00', '#ff4400', '#ffb000', '#00a6a6'], font: 'oswald', pattern: 'confetti', route: 'chunky' },
+  ...WIRE,
 ]);
 
 const BIKE = make('bike', [
@@ -384,6 +396,7 @@ const BIKE = make('bike', [
   { name: 'Tangerine', bg: '#ff7b00', ink: '#1a0a00', palette: ['#1a0a00', '#ffffff', '#ffd000', '#7a1f00'], font: 'archivo', pattern: 'diagonal', route: 'outline' },
   { name: 'Borealis', bg: '#021014', bg2: '#06303a', ink: '#ffffff', palette: P.aurora, font: 'unbounded', pattern: 'stars', route: 'glow', glow: true },
   { name: 'Infrared', layout: 'map', bg: '#0b0000', ink: '#fff0ea', palette: ['#ffd000', '#ffa600', '#ff6a00', '#ff2a00', '#ff3d6e'], font: 'anton', pattern: 'scanlines', route: 'glow' },
+  ...WIRE,
 ]);
 
 const SWIM = make('swim', [
@@ -423,6 +436,7 @@ const SWIM = make('swim', [
   { name: 'Coral Pop', bg: '#ff8a7a', ink: '#2b0a05', palette: ['#2b0a05', '#ffffff', '#ffe066', '#00a6a6'], font: 'archivo', pattern: 'halftone', route: 'outline' },
   { name: 'Glacier', layout: 'map', bg: '#e8f1f5', ink: '#0b2545', palette: ['#81a4cd', '#3e7cb1', '#13315c', '#0b2545'], font: 'oswald', pattern: 'plain', route: 'solid' },
   { name: 'Wave Riders', bg: '#006494', ink: '#ffffff', palette: ['#ffffff', '#13293d', '#ffd166', '#e8f1f2'], font: 'teko', pattern: 'waves', route: 'chunky' },
+  ...WIRE,
 ]);
 
 const room = (r: Partial<RoomDecor> & Pick<RoomDecor, 'wall' | 'floor' | 'window' | 'wallArt'>): RoomDecor => ({
@@ -545,7 +559,7 @@ const ROUTE_FAMILIES: ThemeFamily[] = ['run', 'bike', 'swim'];
 export function describeTheme(t: Theme): { look: string; type: string } {
   let look: string;
   if (ROUTE_FAMILIES.includes(t.family)) {
-    const base = t.layout === 'map' ? 'Street map' : 'Route pieces';
+    const base = { map: 'Street map', pieces: 'Route pieces', wire: 'Wireframe 3D' }[t.layout];
     look = `${base} · ${t.pattern === 'plain' ? ROUTE_LABEL[t.route] : `${PATTERN_LABEL[t.pattern]}, ${ROUTE_LABEL[t.route]}`}`;
   } else if (t.scene === 'minimal') {
     look = `Line figures · ${{ solid: 'solid', dashed: 'dashed', dots: 'dotted' }[t.line?.ground ?? 'solid']} lane`;

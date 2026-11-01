@@ -28,14 +28,16 @@ export type MapOptions = {
   fit?: [number, number];
   /** False skips drawing the street map; only the route projection and place name are built. */
   basemap?: boolean;
+  /** Also collect the streets and water around the route as thin lines (`StoryMap.sketch`), for the wireframe. */
+  sketch?: boolean;
   colors?: MapColors;
   /** Fades the map out beyond this rectangle, over `feather` pixels, so it can float on the background. */
   fade?: { box: [[number, number], [number, number]]; feather: number };
 };
 
 // The shapes live in core so the story layout code there can read them.
-export type { Camera, MapLayer, Rect, StoryMap, WaterLabel } from '@endou/core/map/types';
-import type { Camera, MapLayer, Rect, StoryMap, WaterLabel } from '@endou/core/map/types';
+export type { Camera, MapLayer, Rect, SketchLine, StoryMap, WaterLabel } from '@endou/core/map/types';
+import type { Camera, MapLayer, Rect, SketchLine, StoryMap, WaterLabel } from '@endou/core/map/types';
 
 const DEFAULT_COLORS: MapColors = {
   land: '#1a1e25',
@@ -274,7 +276,114 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     xs,
     ys,
     areaName: opts.areaLevel === 'hidden' ? null : pickArea(allLabels, center, opts.areaLevel),
+    sketch: opts.sketch ? await sketchLines(master, xs, ys) : undefined,
   };
+}
+
+/** Most tiles each ring of the sketch fetches. */
+const SKETCH_MAX_TILES = 16;
+/** Sketch lines keep a point at most this often, in route-space pixels. */
+const SKETCH_KEEP_PX = 3;
+/**
+ * How far past the route each ring reaches, as a share of its footprint: the near ring covers the
+ * wireframe's grid in detail, the far ring the faint map around it (the wireframe clips both exactly).
+ */
+const SKETCH_NEAR_PAD = 0.2;
+const SKETCH_FAR_PAD = 1.25;
+const SKETCH_MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary']);
+const SKETCH_STREETS = new Set(['tertiary', 'minor']);
+const SKETCH_WATERWAYS = new Set(['river', 'canal', 'stream']);
+
+/**
+ * The streets and water around the route as route-space polylines, thinned to a point every few pixels:
+ * in detail near the route, and main roads and water only, from coarser tiles, in a wide ring around it.
+ * No paths, tracks, buildings or land cover: only what reads as a sketch at hairline weight.
+ */
+async function sketchLines(
+  master: ReturnType<typeof geoMercator>,
+  xs: (number | null)[],
+  ys: (number | null)[],
+): Promise<SketchLine[]> {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  xs.forEach((x, i) => {
+    const y = ys[i];
+    if (x === null || y === null) return;
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+  });
+  if (!Number.isFinite(x0)) return [];
+  const span = Math.max(x1 - x0, y1 - y0);
+  const zoom = Math.log2((2 * Math.PI * master.scale()) / 512) - 0.5;
+  const ring = (zone: SketchLine['zone'], padShare: number) => {
+    const pad = span * padShare;
+    const [west, north] = master.invert!([x0 - pad, y0 - pad])!;
+    const [east, south] = master.invert!([x1 + pad, y1 + pad])!;
+    const bbox: BBox = { west, south, east, north };
+    // The far ring is three times as wide, so it reads coarser tiles for the same count.
+    return sketchRing(master, bbox, pickZoom(bbox, zoom, SKETCH_MAX_TILES), zone, zone === 'near' && zoom >= 12);
+  };
+  const [near, far] = await Promise.all([ring('near', SKETCH_NEAR_PAD), ring('far', SKETCH_FAR_PAD)]);
+  return [...near, ...far];
+}
+
+async function sketchRing(
+  master: ReturnType<typeof geoMercator>,
+  bbox: BBox,
+  z: number,
+  zone: SketchLine['zone'],
+  streets: boolean,
+): Promise<SketchLine[]> {
+  const features = await fetchTiles(tilesForBBox(bbox, z));
+  const lines: SketchLine[] = [];
+  const push = (kind: SketchLine['kind'], ring: LonLat[], polygon: boolean) => {
+    let xy: number[] = [];
+    let lx = NaN;
+    let ly = NaN;
+    const flush = () => {
+      if (xy.length >= 4) lines.push({ kind, zone, xy });
+      xy = [];
+    };
+    ring.forEach((c, i) => {
+      // A water polygon is cut at tile edges; those straight cuts aren't shore, so the pen lifts over them.
+      if (polygon && i > 0 && onTileEdge(ring[i - 1], c, z)) {
+        flush();
+        lx = NaN;
+      }
+      const [x, y] = master(c) as [number, number];
+      const last = i === ring.length - 1;
+      if (xy.length && !last && Math.hypot(x - lx, y - ly) < SKETCH_KEEP_PX) return;
+      xy.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+      lx = x;
+      ly = y;
+    });
+    flush();
+  };
+  for (const f of features) {
+    const cls = String(f.props.class);
+    if (f.layer === 'water' && f.type === 3) for (const ring of f.geometry) push('water', ring, true);
+    else if (f.type !== 2 || f.props.brunnel === 'tunnel') continue;
+    else if (f.layer === 'waterway' && SKETCH_WATERWAYS.has(cls)) for (const l of f.geometry) push('water', l, false);
+    else if (f.layer === 'transportation' && SKETCH_MAJOR.has(cls)) for (const l of f.geometry) push('major', l, false);
+    else if (f.layer === 'transportation' && streets && SKETCH_STREETS.has(cls))
+      for (const l of f.geometry) push('street', l, false);
+  }
+  return lines;
+}
+
+/** Whether a segment runs straight along a tile's edge (or its buffer) at zoom z. */
+function onTileEdge(a: LonLat, b: LonLat, z: number): boolean {
+  const near = (v: number) => Math.abs(v - Math.round(v)) < 0.03;
+  const ax = lonToTileX(a[0], z);
+  const bx = lonToTileX(b[0], z);
+  if (Math.abs(ax - bx) < 1e-7 && near(ax)) return true;
+  const ay = latToTileY(a[1], z);
+  const by = latToTileY(b[1], z);
+  return Math.abs(ay - by) < 1e-7 && near(ay);
 }
 
 /** Route-space area a static camera sees. */
