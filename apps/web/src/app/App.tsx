@@ -18,6 +18,7 @@ import { ActivityList } from './ActivityList';
 import { loadSample, pickActivities, SAMPLE_KEY, type ActivityFeed, type Picked } from './feed';
 import { Icon } from './icons';
 import type { Preferences } from './prefs';
+import { SportIcon } from './SportIcon';
 import { Stage } from './Stage';
 import type { SetPreferences } from './usePreferences';
 import { useStory } from './useStory';
@@ -136,9 +137,10 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
             {picked && !sample && (
               <button
                 type="button"
-                className="glass-strong mx-3 mb-[calc(12px+env(safe-area-inset-bottom))] flex h-16 flex-none items-center gap-3 rounded-[20px] pr-2.5 pl-4 text-left shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
+                className="glass-strong mx-3 mb-[calc(12px+env(safe-area-inset-bottom))] flex h-16 flex-none items-center gap-3 rounded-[20px] pr-2.5 pl-3 text-left shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
                 onClick={() => go('story')}
               >
+                <SportIcon icon={picked.icon} label={picked.title} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <b className="truncate">{picked.title}</b>
                   <small className="text-xs text-soft">

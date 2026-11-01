@@ -3,6 +3,7 @@
 import type { Activity } from '@endou/core/model';
 import { buildActivity, sportLabel } from '@endou/core/strava/group';
 import type { StravaActivity, StravaStreams } from '@endou/core/strava/types';
+import { sportIconOf, type SportIconName } from './SportIcon';
 
 export type ActivityFeed = {
   list(page: number): Promise<{ activities: StravaActivity[]; hasMore: boolean }>;
@@ -10,7 +11,14 @@ export type ActivityFeed = {
 };
 
 /** A story's activity, with what the stage shows about it and the Strava ids it came from (none for the sample). */
-export type Picked = { key: string; activity: Activity; name: string; title: string; ids: number[] };
+export type Picked = {
+  key: string;
+  activity: Activity;
+  name: string;
+  title: string;
+  icon: SportIconName;
+  ids: number[];
+};
 
 export const demoFeed: ActivityFeed = {
   list: async () => (await import('@endou/story/strava/demo')).demoActivities(),
@@ -26,6 +34,7 @@ export async function pickActivities(feed: ActivityFeed, list: StravaActivity[])
     activity,
     name: `strava-${list[0].start.slice(0, 10)}`,
     title: list.length > 1 ? list.map((a) => sportLabel(a.sportType)).join(' → ') : list[0].name,
+    icon: sportIconOf(list),
     ids: list.map((a) => a.id),
   };
 }

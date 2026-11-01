@@ -2,11 +2,12 @@
 // A tap opens one as a story straight away; with Multisport on, back-to-back activities are ticked and joined into one race.
 
 import { formatClock, formatDistance } from '@endou/core/story/format';
-import { byStart, chainProblem, legKindOf, sportLabel } from '@endou/core/strava/group';
+import { byStart, chainProblem, sportLabel } from '@endou/core/strava/group';
 import type { StravaActivity } from '@endou/core/strava/types';
 import { useEffect, useMemo, useState } from 'react';
 import type { ActivityFeed } from './feed';
 import { Icon } from './icons';
+import { SportIcon, sportIconOf } from './SportIcon';
 
 export function ActivityList({
   feed,
@@ -101,7 +102,7 @@ export function ActivityList({
               const playing = !multisport && current === String(a.id);
               const info = (
                 <>
-                  <SportIcon kind={legKindOf(a.sportType)} label={sportLabel(a.sportType)} />
+                  <SportIcon icon={sportIconOf([a])} label={sportLabel(a.sportType)} />
                   <span className="flex min-w-0 flex-1 flex-col gap-px">
                     <b className={`truncate text-base font-semibold ${playing ? 'text-swim' : ''}`}>{a.name}</b>
                     <small className="text-[13px] text-soft tabular-nums">
@@ -223,45 +224,6 @@ function dayLabel(d: Date, now: Date): string {
     month: 'long',
     ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }),
   });
-}
-
-const SPORT_GLYPHS: Record<string, string> = {
-  run: 'M13.5 8L11 13.5l-3.5 1.5-2 4M11 13.5l3 2.5-.5 5M7 10.5l3-2.5h3.5l2.5 3 3 .5',
-  bike: 'M5.5 17.5a3.5 3.5 0 1 0 0-.01M18.5 17.5a3.5 3.5 0 1 0 0-.01M5.5 17.5L9 10h6.5l3 7.5M9 10l3.5 7.5L15.5 10M7.5 7h3',
-  swim: 'M2 18c2.5 0 2.5-1.5 5-1.5s2.5 1.5 5 1.5 2.5-1.5 5-1.5 2.5 1.5 5 1.5M4 13l5.5-3.5 3 2.5 3-1.5',
-  other: 'M3 12h4l3-7 4 14 3-7h4',
-};
-const SPORT_HEADS: Record<string, [number, number]> = { run: [15.5, 4.5], swim: [18, 9] };
-const SPORT_COLOR: Record<string, string> = { run: 'var(--run)', bike: 'var(--bike)', swim: 'var(--swim)' };
-
-/** The sport as a tinted glyph, the way native fitness apps mark a workout. */
-function SportIcon({ kind, label }: { kind: string; label: string }) {
-  const glyph = SPORT_GLYPHS[kind] ?? SPORT_GLYPHS.other;
-  const head = SPORT_HEADS[kind];
-  const k = SPORT_COLOR[kind] ?? 'var(--muted-foreground)';
-  return (
-    <span
-      className="flex size-9 flex-none items-center justify-center rounded-full"
-      style={{ color: k, background: `color-mix(in srgb, ${k} 22%, transparent)` }}
-      role="img"
-      aria-label={label}
-      title={label}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        className="size-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d={glyph} />
-        {head && <circle cx={head[0]} cy={head[1]} r={2} fill="currentColor" stroke="none" />}
-      </svg>
-    </span>
-  );
 }
 
 /** Marks the activity whose story plays behind the list. */
