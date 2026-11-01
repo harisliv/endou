@@ -121,7 +121,7 @@ export function OptionsSheet({
   );
 }
 
-/** Pool length, leg, splits, place name and trimming: whichever the story shows. */
+/** Pool length, leg, splits, 3D, place name and trimming: whichever the story shows. */
 export function RouteRows({ s }: { s: StoryState }) {
   const { activity, options, routeActivity } = s;
   if (!activity) return null;
@@ -160,6 +160,17 @@ export function RouteRows({ s }: { s: StoryState }) {
               { value: 'distance', label: splitUnit(routeActivity.legs[0]) === 5000 ? 'Every 5 km' : 'Every km' },
               { value: 'laps', label: `Watch laps (${routeActivity.laps.length})` },
             ]}
+          />
+        </Row>
+      )}
+      {s.showRoute && s.theme && (
+        <Row label="3D">
+          <Switch
+            // The Wireframe themes are always 3D.
+            checked={options.threeD || s.theme.layout === 'wire'}
+            disabled={s.pickedTheme?.layout === 'wire'}
+            onCheckedChange={(v) => s.setOption('threeD', v)}
+            aria-label="3D wireframe"
           />
         </Row>
       )}

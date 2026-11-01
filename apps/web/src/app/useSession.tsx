@@ -1,5 +1,5 @@
 // Who is here and where their activities come from: signed out (start screen), signed in without Strava
-// (Connect Strava step) or connected (activities through Convex). Dev's ?demo swaps in the made-up activities.
+// (Connect Strava step) or connected (activities through Convex). Dev's ?demo (and a preview link's) swaps in the made-up activities.
 
 import { useAuth } from '@workos/authkit-tanstack-react-start/client';
 import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
@@ -52,8 +52,11 @@ const plain = <T,>(p: Promise<T>): Promise<T> =>
     throw e instanceof ConvexError ? new Error(String(e.data)) : e;
   });
 
+/** ?demo works in dev and on Vercel preview links, so unreleased stories can be tried there; never in production. */
+const DEMO_ALLOWED = import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV === 'preview';
+
 export function useSession(): Session {
-  const demo = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
+  const demo = DEMO_ALLOWED && new URLSearchParams(location.search).has('demo');
   const { user, signOut } = useAuth();
   const { isAuthenticated } = useConvexAuth();
   const ensure = useMutation(api.users.ensure);

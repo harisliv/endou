@@ -48,10 +48,11 @@ const PIECES_MAP_FEATHER = 190;
 
 /** A pieces story of a workout's laps: its groups land on the map, with their averages underneath. */
 export const workoutStory = (activity: Activity, theme: Theme, splitBy: SplitBy) =>
-  theme.layout !== 'map' && splitBy === 'laps' && isWorkout(activity);
+  theme.layout === 'pieces' && splitBy === 'laps' && isWorkout(activity);
 
 /**
  * Every route theme draws the street map in natural colours; pieces themes fade it out around the route.
+ * Wireframe themes draw no basemap: they take the streets and water around the route as thin lines instead.
  * A workout's map fits its main laps, wider, so a warm-up jog to the track doesn't shrink the track.
  */
 export function buildRouteMap(
@@ -60,8 +61,10 @@ export function buildRouteMap(
   { areaLevel, trimMeters, splitBy }: { areaLevel: AreaLevel; trimMeters: number; splitBy: SplitBy },
 ): Promise<StoryMap> {
   const pieces = theme.layout !== 'map';
+  const wire = theme.layout === 'wire';
   const workout = workoutStory(activity, theme, splitBy);
-  const box = workout ? WORKOUT_ROUTE_BOX : PIECES_ROUTE_BOX;
+  // The wireframe refits the route in 3D itself; the wide box only gives its projection more pixels.
+  const box = workout || wire ? WORKOUT_ROUTE_BOX : PIECES_ROUTE_BOX;
   return buildStoryMap(activity, {
     width: WIDTH,
     height: HEIGHT,
@@ -70,8 +73,10 @@ export function buildRouteMap(
     areaLevel,
     trimMeters,
     fit: workout ? (mainSpan(activity) ?? undefined) : undefined,
+    basemap: !wire,
+    sketch: wire,
     colors: mapColors(theme),
-    fade: pieces ? { box, feather: PIECES_MAP_FEATHER } : undefined,
+    fade: pieces && !wire ? { box, feather: PIECES_MAP_FEATHER } : undefined,
   });
 }
 

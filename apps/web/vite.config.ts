@@ -4,6 +4,9 @@ import viteReact from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
 import { defineConfig } from 'vite-plus';
 
+// Vercel's build tells us which environment it is building for; the app reads it to allow ?demo on preview links.
+process.env.VITE_VERCEL_ENV ??= process.env.VERCEL_ENV ?? '';
+
 export default defineConfig({
   server: { port: 3000 },
   resolve: { tsconfigPaths: true },

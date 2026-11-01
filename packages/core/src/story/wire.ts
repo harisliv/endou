@@ -1,0 +1,493 @@
+// The wireframe route: the route lifted into 3D by its own altitude, on a flat ground grid, seen from
+// above at an angle while it slowly turns like an object on a turntable.
+//
+// It is deliberately not a 3D map: there is no terrain, imagery or basemap, and the camera never
+// zooms or follows the athlete (Strava Policy §5.8 and the Flyover we promised not to build).
+// Everything here is plain maths that turns points into SVG path strings, so the same geometry
+// draws in the web story, react-native-svg or Skia, with no 3D engine.
+
+import type { SketchLine } from '../map/types';
+import type { TrackPoint } from '../model';
+import { project, type View } from './scenes/perspective';
+import { endFrame, type StoryLength } from './timeline';
+
+export type Vec3 = [number, number, number];
+
+export type WireModel = {
+  /** World position per activity point, null where the route has no position. x right, y north, z up. */
+  pts: (Vec3 | null)[];
+  /** Point indices kept for drawing: about one per few route-space pixels, so long rides stay light. */
+  kept: number[];
+  /** Ground rectangle the grid covers, and the spacing of its lines. */
+  ground: { x0: number; y0: number; x1: number; y1: number; step: number };
+  /** Height of the highest point above the ground; 0 for a flat route. */
+  height: number;
+  /** The route-space point at the world's origin, to place other route-space geometry (the map sketch). */
+  origin: [number, number];
+};
+
+/** Below this much climbing range the route lies flat on the ground. */
+const MIN_RELIEF_M = 3;
+/** Relief is exaggerated this much, then clamped to a share of the route's footprint. */
+const EXAGGERATION = 10;
+const MIN_HEIGHT = 0.07;
+const MAX_HEIGHT = 0.26;
+/** The ground grid reaches this far past the route, as a share of its footprint. */
+const GROUND_PAD = 0.08;
+/** Grid cells across the route's longer side. */
+const GRID_LINES = 10;
+/** Kept points are at least this far apart in route space. */
+const KEEP_PX = 2.5;
+
+/**
+ * The route's points in 3D: x/y from their route-space position (the 2D map projection, centred),
+ * z from altitude, scaled by the route's own metres-per-pixel so relief keeps its proportions.
+ */
+export function wireModel(points: TrackPoint[], xs: (number | null)[], ys: (number | null)[]): WireModel {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  let px = 0;
+  let metres = 0;
+  let prev = -1;
+  for (let k = 0; k < points.length; k++) {
+    const x = xs[k];
+    const y = ys[k];
+    if (x === null || y === null) {
+      prev = -1;
+      continue;
+    }
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+    if (prev >= 0) {
+      px += Math.hypot(x - xs[prev]!, y - ys[prev]!);
+      metres += Math.max(0, points[k].dist - points[prev].dist);
+    }
+    prev = k;
+  }
+  if (!Number.isFinite(x0)) {
+    return {
+      pts: points.map(() => null),
+      kept: [],
+      ground: { x0: 0, y0: 0, x1: 0, y1: 0, step: 1 },
+      height: 0,
+      origin: [0, 0],
+    };
+  }
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const span = Math.max(x1 - x0, y1 - y0, 1);
+  const pxPerMetre = metres > 0 ? px / metres : 0;
+
+  // Altitude, with gaps carried over from the last reading.
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const p of points) {
+    if (p.alt === null) continue;
+    lo = Math.min(lo, p.alt);
+    hi = Math.max(hi, p.alt);
+  }
+  const relief = hi - lo;
+  const height =
+    relief >= MIN_RELIEF_M && pxPerMetre > 0
+      ? Math.min(span * MAX_HEIGHT, Math.max(span * MIN_HEIGHT, relief * pxPerMetre * EXAGGERATION))
+      : 0;
+  let alt = Number.isFinite(lo) ? (points.find((p) => p.alt !== null)?.alt ?? lo) : 0;
+
+  const pts: (Vec3 | null)[] = [];
+  const kept: number[] = [];
+  let lastKept: [number, number] | null = null;
+  for (let k = 0; k < points.length; k++) {
+    if (points[k].alt !== null) alt = points[k].alt!;
+    const x = xs[k];
+    const y = ys[k];
+    if (x === null || y === null) {
+      pts.push(null);
+      lastKept = null;
+      continue;
+    }
+    const z = height > 0 ? ((alt - lo) / relief) * height : 0;
+    // Route space has y pointing down (south); the world has y pointing away from the camera (north).
+    pts.push([x - cx, cy - y, z]);
+    const gap = !lastKept || pts[k - 1] === null;
+    const last = k === points.length - 1 || xs[k + 1] === null;
+    if (gap || last || Math.hypot(x - lastKept![0], y - lastKept![1]) >= KEEP_PX) {
+      kept.push(k);
+      lastKept = [x, y];
+    }
+  }
+
+  // The grid follows the route's footprint, in whole cells, so a long thin route isn't lost on a square.
+  const step = (span * (1 + GROUND_PAD * 2)) / GRID_LINES;
+  const hx = (Math.ceil((x1 - x0 + span * GROUND_PAD * 2) / step) * step) / 2;
+  const hy = (Math.ceil((y1 - y0 + span * GROUND_PAD * 2) / step) * step) / 2;
+  return { pts, kept, ground: { x0: -hx, y0: -hy, x1: hx, y1: hy, step }, height, origin: [cx, cy] };
+}
+
+// ---- the camera ----
+
+/** Camera elevation above the ground, radians: steep enough to read the route's shape, low enough to show its relief. */
+const PITCH = 0.8;
+/** Camera distance as a multiple of the ground's size: far enough that perspective stays gentle. */
+const DISTANCE = 2.4;
+/** Where the turntable ends, on the closing card, at every story length. */
+const END_YAW = -0.32;
+/** How fast the route turns, radians per frame: about 50° over a 30-second story. */
+const YAW_PER_FRAME = 0.00097;
+/** The longest story's frames, so the fit covers every yaw any length reaches. */
+const LONGEST: StoryLength = 30;
+
+/**
+ * Turntable angle at a frame. It ends at the same angle at every length, so the closing card,
+ * and the image export of it, is the same picture whatever the length.
+ */
+export const wireYaw = (frame: number, length: StoryLength) => END_YAW - (endFrame(length) - frame) * YAW_PER_FRAME;
+
+export type Box = { x: number; y: number; w: number; h: number };
+
+/**
+ * One focal length and centre that keep the route, and its shadow on the ground, inside `box` all the
+ * way round the turntable, so the camera never zooms. The grid and the map around it may run past the
+ * box: they are only the setting, and they fade.
+ */
+export function wireView(model: WireModel, box: Box): (yaw: number) => View {
+  const { x0, y0, x1, y1 } = model.ground;
+  const camera = { pitch: PITCH, dist: Math.max(x1 - x0, y1 - y0) * DISTANCE };
+  const outline: Vec3[] = [];
+  for (let k = 0; k < model.kept.length; k += 4) {
+    const p = model.pts[model.kept[k]]!;
+    outline.push(p, [p[0], p[1], 0]);
+  }
+  if (!outline.length) outline.push([x0, y0, 0], [x1, y1, 0]);
+  const yaws: number[] = [];
+  const first = wireYaw(0, LONGEST);
+  const last = wireYaw(endFrame(LONGEST), LONGEST);
+  for (let s = 0; s <= 12; s++) yaws.push(first + ((last - first) * s) / 12);
+
+  let bx0 = Infinity,
+    by0 = Infinity,
+    bx1 = -Infinity,
+    by1 = -Infinity;
+  for (const yaw of yaws) {
+    const unit: View = { ...camera, yaw, focal: 1, cx: 0, cy: 0 };
+    for (const [x, y, z] of outline) {
+      const [px, py] = project(unit, x, y, z);
+      bx0 = Math.min(bx0, px);
+      bx1 = Math.max(bx1, px);
+      by0 = Math.min(by0, py);
+      by1 = Math.max(by1, py);
+    }
+  }
+  const focal = Math.min(box.w / Math.max(1e-6, bx1 - bx0), box.h / Math.max(1e-6, by1 - by0));
+  const cx = box.x + box.w / 2 - ((bx0 + bx1) / 2) * focal;
+  const cy = box.y + box.h / 2 - ((by0 + by1) / 2) * focal;
+  return (yaw) => ({ ...camera, yaw, focal, cx, cy });
+}
+
+// ---- paths ----
+
+const f = (n: number) => n.toFixed(1);
+
+/** First index in `kept` at or after point `i`. */
+function keptFrom(kept: number[], i: number): number {
+  let lo = 0;
+  let hi = kept.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (kept[mid] < i) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** A point between two activity points, for the drawing head between samples. */
+export function wirePointAt(model: WireModel, at: number): Vec3 | null {
+  const i = Math.max(0, Math.min(model.pts.length - 1, Math.floor(at)));
+  const a = model.pts[i];
+  const b = model.pts[i + 1];
+  if (!a) return null;
+  if (!b) return a;
+  const u = at - i;
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+}
+
+/**
+ * The route from point `from` up to (fractional) point `to`, in the air or (`ground`) as its shadow on the grid.
+ */
+export function wireRoute(model: WireModel, v: View, from: number, to: number, ground = false): string {
+  let d = '';
+  let pen = false;
+  const end = Math.min(to, model.pts.length - 1);
+  let prev = -1;
+  for (let k = keptFrom(model.kept, from); k < model.kept.length && model.kept[k] <= end; k++) {
+    const i = model.kept[k];
+    const p = model.pts[i]!;
+    // A gap in the GPS lifts the pen.
+    if (prev >= 0 && model.pts.slice(prev + 1, i).some((q) => q === null)) pen = false;
+    const [sx, sy] = project(v, p[0], p[1], ground ? 0 : p[2]);
+    d += `${pen ? 'L' : 'M'}${f(sx)} ${f(sy)}`;
+    pen = true;
+    prev = i;
+  }
+  const tail = pen && end > prev ? wirePointAt(model, end) : null;
+  if (tail) {
+    const [sx, sy] = project(v, tail[0], tail[1], ground ? 0 : tail[2]);
+    d += `L${f(sx)} ${f(sy)}`;
+  }
+  return d;
+}
+
+/**
+ * Thin vertical lines from the ground up to the route, one every `every` route-space pixels along it,
+ * between points `from` and `to`: the curtain that shows the climb.
+ */
+export function wireCurtain(model: WireModel, v: View, from: number, to: number, every: number): string {
+  if (model.height <= 0) return '';
+  let d = '';
+  let run = every;
+  let last: Vec3 | null = null;
+  for (let k = keptFrom(model.kept, from); k < model.kept.length && model.kept[k] <= to; k++) {
+    const p = model.pts[model.kept[k]]!;
+    if (last) run += Math.hypot(p[0] - last[0], p[1] - last[1]);
+    last = p;
+    if (run < every) continue;
+    run = 0;
+    d += wireDrop(v, p);
+  }
+  return d;
+}
+
+/** One vertical line from the ground up to a point. */
+export function wireDrop(v: View, p: Vec3): string {
+  const [ax, ay] = project(v, p[0], p[1], 0);
+  const [bx, by] = project(v, p[0], p[1], p[2]);
+  return `M${f(ax)} ${f(ay)}L${f(bx)} ${f(by)}`;
+}
+
+/** The ground grid's lines, each with its depth from 0 (nearest) to 1 (farthest) so far lines can fade. */
+export function wireGrid(model: WireModel, v: View): { d: string; depth: number }[] {
+  const { x0, y0, x1, y1, step } = model.ground;
+  const lines: [Vec3, Vec3][] = [];
+  for (let x = x0; x <= x1 + 1e-6; x += step)
+    lines.push([
+      [x, y0, 0],
+      [x, y1, 0],
+    ]);
+  for (let y = y0; y <= y1 + 1e-6; y += step)
+    lines.push([
+      [x0, y, 0],
+      [x1, y, 0],
+    ]);
+  // Depth is how far into the scene a line's middle is, judged by its height on screen.
+  const projected = lines.map(([a, b]) => {
+    const pa = project(v, a[0], a[1], 0);
+    const pb = project(v, b[0], b[1], 0);
+    return { d: `M${f(pa[0])} ${f(pa[1])}L${f(pb[0])} ${f(pb[1])}`, y: (pa[1] + pb[1]) / 2 };
+  });
+  const top = Math.min(...projected.map((l) => l.y));
+  const bottom = Math.max(...projected.map((l) => l.y));
+  return projected.map(({ d, y }) => ({ d, depth: bottom > top ? (bottom - y) / (bottom - top) : 0 }));
+}
+
+/** Where a point lands on screen, in the air. */
+export const wireScreen = (v: View, p: Vec3): [number, number] => project(v, p[0], p[1], p[2]);
+
+// ---- the map sketch ----
+
+/** The sketch never draws more than this many points a frame; the faint ring gives way first, then streets. */
+const SKETCH_MAX_POINTS = 9000;
+/**
+ * The map around the grid fades in two steps: `far` reaches this far past the grid on every side, as a
+ * share of the grid's size, and `edge` beyond it to EDGE_REACH.
+ */
+const FAR_REACH = 0.35;
+const EDGE_REACH = 1;
+
+/** One ring of the sketch: lines on the ground in world x/y, flat x, y pairs per line. */
+export type SketchLayer = { street: number[][]; major: number[][]; water: number[][] };
+
+/**
+ * The map on the ground: `near` is clipped to the grid around the route and drawn at full strength,
+ * `far` is the ring around the grid, drawn faintly, and `edge` the ring beyond that, fainter still,
+ * so the workout's own area stands out and the map fades away from it.
+ */
+export type WireSketch = { near: SketchLayer; far: SketchLayer; edge: SketchLayer };
+
+const emptyLayer = (): SketchLayer => ({ street: [], major: [], water: [] });
+
+/** The grid grown by `reach` of its size on every side. */
+function grown(model: WireModel, reach: number): Rect {
+  const g = model.ground;
+  const rx = (g.x1 - g.x0) * reach;
+  const ry = (g.y1 - g.y0) * reach;
+  return { x0: g.x0 - rx, y0: g.y0 - ry, x1: g.x1 + rx, y1: g.y1 + ry };
+}
+
+/** Where the first, fainter ring of the map ends. */
+export const wireFarRect = (model: WireModel) => grown(model, FAR_REACH);
+/** Where the map ends altogether. */
+export const wireEdgeRect = (model: WireModel) => grown(model, EDGE_REACH);
+
+/**
+ * The map's streets and water moved onto the wireframe's ground, once per story: detailed lines inside
+ * the grid, coarse ones in the ring around it. Projecting it is then a few thousand points a frame.
+ */
+export function wireSketch(model: WireModel, lines: SketchLine[] | undefined): WireSketch {
+  const out: WireSketch = { near: emptyLayer(), far: emptyLayer(), edge: emptyLayer() };
+  if (!lines?.length || model.kept.length === 0) return out;
+  const [ox, oy] = model.origin;
+  const grid = model.ground;
+  const far = wireFarRect(model);
+  const edge = wireEdgeRect(model);
+  for (const { kind, zone, xy } of lines) {
+    const world: number[] = [];
+    for (let k = 0; k < xy.length; k += 2) world.push(xy[k] - ox, oy - xy[k + 1]);
+    for (const part of clipPolyline(world, zone === 'near' ? grid : edge)) {
+      // Each ring takes its own tiles' lines, so a road in both sets of tiles is drawn once.
+      if (zone === 'near') {
+        out.near[kind].push(part);
+        continue;
+      }
+      const ring = splitPolyline(part, far);
+      out.edge[kind].push(...ring.outside);
+      for (const inFar of ring.inside) out.far[kind].push(...splitPolyline(inFar, grid).outside);
+    }
+  }
+  // Keep within budget: the outer rings' streets and roads first, then the grid's streets, then its roads.
+  const count = (l: SketchLayer) =>
+    [l.street, l.major, l.water].reduce((n, ls) => n + ls.reduce((m, x) => m + x.length / 2, 0), 0);
+  const total = () => count(out.near) + count(out.far) + count(out.edge);
+  const drops: [SketchLayer, keyof SketchLayer][] = [
+    [out.edge, 'street'],
+    [out.edge, 'major'],
+    [out.far, 'street'],
+    [out.far, 'major'],
+    [out.near, 'street'],
+    [out.near, 'major'],
+  ];
+  for (const [layer, kind] of drops) if (total() > SKETCH_MAX_POINTS) layer[kind] = [];
+  return out;
+}
+
+/** One ring's three kinds of line as path strings, seen from `v`. */
+export function wireSketchPaths(v: View, layer: SketchLayer): { street: string; major: string; water: string } {
+  const draw = (ls: number[][]) => {
+    let d = '';
+    for (const l of ls) {
+      for (let k = 0; k < l.length; k += 2) {
+        const [sx, sy] = project(v, l[k], l[k + 1], 0);
+        d += `${k ? 'L' : 'M'}${f(sx)} ${f(sy)}`;
+      }
+    }
+    return d;
+  };
+  return { street: draw(layer.street), major: draw(layer.major), water: draw(layer.water) };
+}
+
+export type Rect = { x0: number; y0: number; x1: number; y1: number };
+
+/** A polyline (flat x, y pairs) cut to the parts inside a rectangle. */
+export function clipPolyline(xy: number[], r: Rect): number[][] {
+  const parts: number[][] = [];
+  let cur: number[] = [];
+  const end = () => {
+    if (cur.length >= 4) parts.push(cur);
+    cur = [];
+  };
+  for (let k = 0; k + 3 < xy.length; k += 2) {
+    const seg = clipSegment(xy[k], xy[k + 1], xy[k + 2], xy[k + 3], r);
+    if (!seg) {
+      end();
+      continue;
+    }
+    const [ax, ay, bx, by] = seg;
+    const n = cur.length;
+    // A segment that starts where the last one ended continues the line; otherwise one starts afresh.
+    if (n === 0 || cur[n - 2] !== ax || cur[n - 1] !== ay) {
+      end();
+      cur.push(ax, ay);
+    }
+    cur.push(bx, by);
+    // Leaving the rectangle ends the line.
+    if (bx !== xy[k + 2] || by !== xy[k + 3]) end();
+  }
+  end();
+  return parts;
+}
+
+/** Liang–Barsky: the stretch [t0, t1] of a segment inside a rectangle, or null. */
+function clipRange(ax: number, ay: number, bx: number, by: number, r: Rect): [number, number] | null {
+  const dx = bx - ax;
+  const dy = by - ay;
+  let t0 = 0;
+  let t1 = 1;
+  const edges: [number, number][] = [
+    [-dx, ax - r.x0],
+    [dx, r.x1 - ax],
+    [-dy, ay - r.y0],
+    [dy, r.y1 - ay],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return null;
+  }
+  return [t0, t1];
+}
+
+/** The part of a segment inside a rectangle, or null. */
+function clipSegment(ax: number, ay: number, bx: number, by: number, r: Rect): [number, number, number, number] | null {
+  const t = clipRange(ax, ay, bx, by, r);
+  if (!t) return null;
+  const [t0, t1] = t;
+  const dx = bx - ax;
+  const dy = by - ay;
+  return [
+    t0 === 0 ? ax : ax + dx * t0,
+    t0 === 0 ? ay : ay + dy * t0,
+    t1 === 1 ? bx : ax + dx * t1,
+    t1 === 1 ? by : ay + dy * t1,
+  ];
+}
+
+/** A polyline (flat x, y pairs) split into its parts inside and outside a rectangle. */
+export function splitPolyline(xy: number[], r: Rect): { inside: number[][]; outside: number[][] } {
+  const inside: number[][] = [];
+  const outside: number[][] = [];
+  let run: number[] = [];
+  let runIn: boolean | null = null;
+  const add = (isIn: boolean, ax: number, ay: number, bx: number, by: number) => {
+    if (ax === bx && ay === by) return;
+    const n = run.length;
+    if (runIn !== isIn || n === 0 || run[n - 2] !== ax || run[n - 1] !== ay) {
+      if (run.length >= 4) (runIn ? inside : outside).push(run);
+      run = [ax, ay];
+      runIn = isIn;
+    }
+    run.push(bx, by);
+  };
+  for (let k = 0; k + 3 < xy.length; k += 2) {
+    const [ax, ay, bx, by] = [xy[k], xy[k + 1], xy[k + 2], xy[k + 3]];
+    const t = clipRange(ax, ay, bx, by, r);
+    const at = (u: number): [number, number] => [ax + (bx - ax) * u, ay + (by - ay) * u];
+    if (!t) {
+      add(false, ax, ay, bx, by);
+      continue;
+    }
+    const [p0x, p0y] = t[0] === 0 ? [ax, ay] : at(t[0]);
+    const [p1x, p1y] = t[1] === 1 ? [bx, by] : at(t[1]);
+    if (t[0] > 0) add(false, ax, ay, p0x, p0y);
+    add(true, p0x, p0y, p1x, p1y);
+    if (t[1] < 1) add(false, p1x, p1y, bx, by);
+  }
+  if (run.length >= 4) (runIn ? inside : outside).push(run);
+  return { inside, outside };
+}
