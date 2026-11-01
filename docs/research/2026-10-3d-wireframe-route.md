@@ -51,6 +51,17 @@ The ground also carries a sketch of the map: the streets, main roads, rivers and
 - **Tiles:** the outer rings use main roads and water only, from their own coarser tiles, so they don't take detail from the area near the route. Each ring fetches at most 16 tiles.
 - **Points:** the cap is now 9,000. The outer rings give way first.
 
+## A richer sketch: green, buildings, names and peaks (2026-11-01)
+
+The ground now carries more of the map, still as a flat, theme-coloured sketch:
+
+- **Green:** parks, woods and grass, as a faint tint of the theme's park colour with a hairline edge. Farmland and nature reserves are left out, because they can cover the whole map.
+- **Buildings:** flat outlines in dim ink, only on the grid. They appear only when the route is compact enough that its area needs at most 12 zoom-14 tiles. `sketchMap` keeps the biggest buildings, up to 8,000 points, so a city's few hundred thousand points never reach the story.
+- **Names:** up to five places (towns and villages; suburbs and neighbourhoods only for compact routes) and three peaks with their height. They are upright text pinned to a point on the ground, faded with their ring. Names that sit on the route, behind the panels, off screen at the closing view, or that repeat the header's area name are skipped. Peaks come from the tiles' `mountain_peak` layer.
+- **Points:** the cap is now 15,000. Points are dropped in this order: streets in the outer rings, then the outer rings' green and main roads, then the smallest buildings, then the grid's own streets, green and main roads. Water is never dropped.
+- **Cost:** Chrome on a Mac, 30 s export, timed against the same story with only today's lines. The run took 12.6 s before and 15.0 s now. The ride took 13.5 s before and 15.4 s now. Building the sketch once per story takes about 7 ms. Safari was not timed.
+- **Rules:** these changes add no terrain, contours, elevation tiles, imagery or extruded buildings, and the camera rules are the same. The wireframe is still a route object.
+
 ## Sources
 
 - [Remotion: client-side rendering limitations](https://www.remotion.dev/docs/client-side-rendering/limitations)

@@ -3,7 +3,7 @@ import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotio
 import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
 import type { Activity } from '@endou/core/model';
 import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
-import { alpha, casing, dim, onColor, type Theme } from '@endou/core/story/themes';
+import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import { computeSplits, elevationProfile, type Split, type SplitBy } from '@endou/core/splits';
 import { formatClock, formatDistance, formatPace, formatReps } from '@endou/core/story/format';
@@ -20,6 +20,7 @@ import {
 import { pathBetween } from '@endou/core/story/route';
 import {
   activityTitle,
+  endFrame,
   FPS,
   HEIGHT,
   pacing,
@@ -33,6 +34,7 @@ import {
   wireCurtain,
   wireDrop,
   wireGrid,
+  wireLabels,
   wireModel,
   wirePointAt,
   wireRoute,
@@ -44,6 +46,7 @@ import {
 } from '@endou/core/story/wire';
 import {
   Backdrop,
+  bodyFamily,
   CARD_FADE,
   useCardEntrances,
   useEffects,
@@ -485,6 +488,20 @@ const WIRE_STEP_FADE = 10;
 /** Route-space pixels between the curtain's drop lines. */
 const CURTAIN_EVERY = 14;
 const WIRE_ROUTE_WIDTH = 4;
+/** Names on the map draw at these strengths in the grid, the near ring and the edge ring: gentler than the lines, so they stay readable. */
+const NAME_STRENGTH = { near: 1, far: 0.75, edge: 0.5 } as const;
+/** Names fade out over this many pixels as they turn toward the header, the live stats or the sides. */
+const NAME_FADE = 70;
+const NAME_TOP = 470;
+const NAME_BOTTOM = LIVE_TOP - 40;
+const NAME_SIDE = 150;
+/** Where names may sit on the closing card, so they are picked from what is on screen. */
+const NAME_BOX = {
+  x: NAME_SIDE + 60,
+  y: NAME_TOP + 20,
+  w: WIDTH - 2 * NAME_SIDE - 120,
+  h: NAME_BOTTOM - NAME_TOP - 40,
+};
 
 /**
  * The wireframe: no map. The route stands up in 3D by its own altitude over a ground grid, drawing split
@@ -510,6 +527,11 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
   const near = wireSketchPaths(v, sketch.near);
   const far = wireSketchPaths(v, sketch.far);
   const edge = wireSketchPaths(v, sketch.edge);
+  const names = useMemo(
+    () => wireLabels(model, map.sketch, map.areaName, viewAt(wireYaw(endFrame(length), length)), NAME_BOX),
+    [model, map, viewAt, length],
+  );
+  const parkTint = useMemo(() => mapColors(t).park, [t]);
   // With the streets drawn, the grid steps back to a faint frame of reference.
   const gridStrength = near.street || near.major ? 0.5 : 1;
 
@@ -565,10 +587,43 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
           ).map(([m, a], k) => {
             return (
               <g key={`s${k}`}>
+                {/* Parks and woods: one path, so pieces that overlap across tiles tint once. */}
+                {m.area && <path d={m.area} fill={parkTint} fillOpacity={0.85 * a} />}
+                {m.green && <path d={m.green} {...stroke} stroke={dim(t, 0.14 * a)} strokeWidth={1} />}
+                {m.building && <path d={m.building} {...stroke} stroke={dim(t, 0.16 * a)} strokeWidth={1} />}
                 {m.water && <path d={m.water} {...stroke} stroke={alpha(t.accent, 0.4 * a)} strokeWidth={1.5} />}
                 {m.street && <path d={m.street} {...stroke} stroke={dim(t, 0.2 * a)} strokeWidth={1} />}
                 {m.major && <path d={m.major} {...stroke} stroke={dim(t, 0.34 * a)} strokeWidth={1.5} />}
               </g>
+            );
+          })}
+          {/* Names stay upright, pinned to their spot on the ground as it turns. */}
+          {names.map((n) => {
+            const [x, y] = wireScreen(v, [n.at[0], n.at[1], 0]);
+            const room = Math.min(y - NAME_TOP, NAME_BOTTOM - y, x - NAME_SIDE, WIDTH - NAME_SIDE - x);
+            const a = NAME_STRENGTH[n.ring] * Math.max(0, Math.min(1, room / NAME_FADE + 1));
+            if (a <= 0) return null;
+            const text = {
+              fontFamily: bodyFamily(t),
+              fontWeight: BODY_FONTS[t.body].strong,
+              fontSize: 22,
+              letterSpacing: '0.16em',
+              textAnchor: 'middle',
+            } as const;
+            return n.kind === 'peak' ? (
+              <g key={`n${n.text}`} opacity={a}>
+                <path d={`M${x - 7} ${y + 4}L${x} ${y - 7}L${x + 7} ${y + 4}Z`} fill={dim(t, 0.5)} />
+                <text x={x} y={y - 18} {...text} fill={dim(t, 0.6)}>
+                  {n.text.toUpperCase()}
+                  <tspan dx={8} fontWeight={BODY_FONTS[t.body].regular} fill={dim(t, 0.45)}>
+                    {n.ele} m
+                  </tspan>
+                </text>
+              </g>
+            ) : (
+              <text key={`n${n.text}`} x={x} y={y + 8} {...text} fill={dim(t, 0.55 * a)}>
+                {n.text.toUpperCase()}
+              </text>
             );
           })}
           {lifted && (

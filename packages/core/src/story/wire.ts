@@ -6,7 +6,7 @@
 // Everything here is plain maths that turns points into SVG path strings, so the same geometry
 // draws in the web story, react-native-svg or Skia, with no 3D engine.
 
-import type { SketchLine } from '../map/types';
+import type { Sketch, SketchLabel } from '../map/types';
 import type { TrackPoint } from '../model';
 import { project, type View } from './scenes/perspective';
 import { endFrame, type StoryLength } from './timeline';
@@ -297,8 +297,8 @@ export const wireScreen = (v: View, p: Vec3): [number, number] => project(v, p[0
 
 // ---- the map sketch ----
 
-/** The sketch never draws more than this many points a frame; the faint ring gives way first, then streets. */
-const SKETCH_MAX_POINTS = 9000;
+/** The sketch never draws more than this many points a frame; the faint rings give way first, then buildings, then streets. */
+const SKETCH_MAX_POINTS = 15000;
 /**
  * The map around the grid fades in two steps: `far` reaches this far past the grid on every side, as a
  * share of the grid's size, and `edge` beyond it to EDGE_REACH.
@@ -306,8 +306,18 @@ const SKETCH_MAX_POINTS = 9000;
 const FAR_REACH = 0.35;
 const EDGE_REACH = 1;
 
-/** One ring of the sketch: lines on the ground in world x/y, flat x, y pairs per line. */
-export type SketchLayer = { street: number[][]; major: number[][]; water: number[][] };
+/**
+ * One ring of the sketch on the ground, in world x/y, flat x, y pairs per line: streets, roads, water,
+ * the edges of parks and woods, building outlines, and (`area`) the parks and woods as closed rings to tint.
+ */
+export type SketchLayer = {
+  street: number[][];
+  major: number[][];
+  water: number[][];
+  green: number[][];
+  building: number[][];
+  area: number[][];
+};
 
 /**
  * The map on the ground: `near` is clipped to the grid around the route and drawn at full strength,
@@ -316,7 +326,7 @@ export type SketchLayer = { street: number[][]; major: number[][]; water: number
  */
 export type WireSketch = { near: SketchLayer; far: SketchLayer; edge: SketchLayer };
 
-const emptyLayer = (): SketchLayer => ({ street: [], major: [], water: [] });
+const emptyLayer = (): SketchLayer => ({ street: [], major: [], water: [], green: [], building: [], area: [] });
 
 /** The grid grown by `reach` of its size on every side. */
 function grown(model: WireModel, reach: number): Rect {
@@ -331,21 +341,26 @@ export const wireFarRect = (model: WireModel) => grown(model, FAR_REACH);
 /** Where the map ends altogether. */
 export const wireEdgeRect = (model: WireModel) => grown(model, EDGE_REACH);
 
-/**
- * The map's streets and water moved onto the wireframe's ground, once per story: detailed lines inside
- * the grid, coarse ones in the ring around it. Projecting it is then a few thousand points a frame.
- */
-export function wireSketch(model: WireModel, lines: SketchLine[] | undefined): WireSketch {
-  const out: WireSketch = { near: emptyLayer(), far: emptyLayer(), edge: emptyLayer() };
-  if (!lines?.length || model.kept.length === 0) return out;
+/** Route space to the wireframe's ground: x right, y north. */
+const toWorld = (model: WireModel, xy: number[]) => {
   const [ox, oy] = model.origin;
+  const world: number[] = [];
+  for (let k = 0; k < xy.length; k += 2) world.push(xy[k] - ox, oy - xy[k + 1]);
+  return world;
+};
+
+/**
+ * The map's lines and areas moved onto the wireframe's ground, once per story: detailed ones inside the
+ * grid, coarse ones in the rings around it. Projecting it is then a few thousand points a frame.
+ */
+export function wireSketch(model: WireModel, sketch: Sketch | undefined): WireSketch {
+  const out: WireSketch = { near: emptyLayer(), far: emptyLayer(), edge: emptyLayer() };
+  if (!sketch || model.kept.length === 0) return out;
   const grid = model.ground;
   const far = wireFarRect(model);
   const edge = wireEdgeRect(model);
-  for (const { kind, zone, xy } of lines) {
-    const world: number[] = [];
-    for (let k = 0; k < xy.length; k += 2) world.push(xy[k] - ox, oy - xy[k + 1]);
-    for (const part of clipPolyline(world, zone === 'near' ? grid : edge)) {
+  for (const { kind, zone, xy } of sketch.lines) {
+    for (const part of clipPolyline(toWorld(model, xy), zone === 'near' ? grid : edge)) {
       // Each ring takes its own tiles' lines, so a road in both sets of tiles is drawn once.
       if (zone === 'near') {
         out.near[kind].push(part);
@@ -356,35 +371,146 @@ export function wireSketch(model: WireModel, lines: SketchLine[] | undefined): W
       for (const inFar of ring.inside) out.far[kind].push(...splitPolyline(inFar, grid).outside);
     }
   }
-  // Keep within budget: the outer rings' streets and roads first, then the grid's streets, then its roads.
-  const count = (l: SketchLayer) =>
-    [l.street, l.major, l.water].reduce((n, ls) => n + ls.reduce((m, x) => m + x.length / 2, 0), 0);
-  const total = () => count(out.near) + count(out.far) + count(out.edge);
+  for (const { zone, xy } of sketch.areas) {
+    const world = toWorld(model, xy);
+    if (zone === 'near') {
+      const ring = clipRing(world, grid);
+      if (ring.length) out.near.area.push(ring);
+      continue;
+    }
+    out.far.area.push(...clipRingToBand(world, far, grid));
+    out.edge.area.push(...clipRingToBand(world, edge, far));
+  }
+  // Keep within budget. Streets far out go first, then the green and roads of the outer rings, then the smallest
+  // buildings, so a dense city keeps the main roads just around the grid; the grid's own streets, green and roads go last.
+  // Water always stays.
+  const count = (ls: number[][]) => ls.reduce((m, x) => m + x.length / 2, 0);
+  const layerCount = (l: SketchLayer) =>
+    count(l.street) + count(l.major) + count(l.water) + count(l.green) + count(l.building) + count(l.area);
+  const total = () => layerCount(out.near) + layerCount(out.far) + layerCount(out.edge);
   const drops: [SketchLayer, keyof SketchLayer][] = [
     [out.edge, 'street'],
-    [out.edge, 'major'],
     [out.far, 'street'],
+    [out.edge, 'green'],
+    [out.edge, 'area'],
+    [out.far, 'green'],
+    [out.far, 'area'],
+    [out.edge, 'major'],
+    [out.near, 'building'],
     [out.far, 'major'],
     [out.near, 'street'],
+    [out.near, 'green'],
+    [out.near, 'area'],
     [out.near, 'major'],
   ];
-  for (const [layer, kind] of drops) if (total() > SKETCH_MAX_POINTS) layer[kind] = [];
+  for (const [layer, kind] of drops) {
+    let over = total() - SKETCH_MAX_POINTS;
+    if (over <= 0) break;
+    if (kind !== 'building') {
+      layer[kind] = [];
+      continue;
+    }
+    // The smallest buildings give way first, so landmarks stay.
+    const bySize = layer.building.map((b) => ({ b, size: perimeter(b) })).sort((a, b) => a.size - b.size);
+    let k = 0;
+    while (over > 0 && k < bySize.length) over -= bySize[k++].b.length / 2;
+    layer.building = bySize.slice(k).map((x) => x.b);
+  }
   return out;
 }
 
-/** One ring's three kinds of line as path strings, seen from `v`. */
-export function wireSketchPaths(v: View, layer: SketchLayer): { street: string; major: string; water: string } {
-  const draw = (ls: number[][]) => {
+function perimeter(xy: number[]): number {
+  let d = 0;
+  for (let k = 2; k < xy.length; k += 2) d += Math.hypot(xy[k] - xy[k - 2], xy[k + 1] - xy[k - 1]);
+  return d;
+}
+
+/** One ring's lines as path strings, seen from `v`; areas come closed, to fill. */
+export function wireSketchPaths(v: View, layer: SketchLayer): Record<keyof SketchLayer, string> {
+  const draw = (ls: number[][], close = false) => {
     let d = '';
     for (const l of ls) {
       for (let k = 0; k < l.length; k += 2) {
         const [sx, sy] = project(v, l[k], l[k + 1], 0);
         d += `${k ? 'L' : 'M'}${f(sx)} ${f(sy)}`;
       }
+      if (close) d += 'Z';
     }
     return d;
   };
-  return { street: draw(layer.street), major: draw(layer.major), water: draw(layer.water) };
+  return {
+    street: draw(layer.street),
+    major: draw(layer.major),
+    water: draw(layer.water),
+    green: draw(layer.green),
+    building: draw(layer.building),
+    area: draw(layer.area, true),
+  };
+}
+
+// ---- names on the map ----
+
+/** Most place names and peaks on the map, beside the area name the header already shows. */
+const MAX_PLACES = 5;
+const MAX_PEAKS = 3;
+/** Names keep at least this far apart, and this far from the route, as shares of the grid's size. */
+const LABEL_GAP = 0.2;
+const ROUTE_CLEARANCE = 0.03;
+
+/** A name on the ground in world x/y, and the ring it sits in, which sets how strongly it is drawn. */
+export type WireLabel = {
+  kind: SketchLabel['kind'];
+  text: string;
+  ele?: number;
+  at: [number, number];
+  ring: keyof WireSketch;
+};
+
+/**
+ * The few names worth showing, once per story: the most important places and the highest peaks that are on
+ * screen (inside `frame`) on the closing card, seen from `end`; spaced apart, off the route, and never the
+ * area name the header shows (`skip`).
+ */
+export function wireLabels(
+  model: WireModel,
+  sketch: Sketch | undefined,
+  skip: string | null,
+  end: View,
+  frame: Box,
+): WireLabel[] {
+  if (!sketch?.labels.length || model.kept.length === 0) return [];
+  const g = model.ground;
+  const size = Math.max(g.x1 - g.x0, g.y1 - g.y0);
+  const far = wireFarRect(model);
+  const edge = wireEdgeRect(model);
+  const inside = (r: Rect, x: number, y: number) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+  const onScreen = (x: number, y: number) => {
+    const [sx, sy] = project(end, x, y, 0);
+    return sx >= frame.x && sx <= frame.x + frame.w && sy >= frame.y && sy <= frame.y + frame.h;
+  };
+  const route = model.kept.filter((_, k) => k % 3 === 0).map((i) => model.pts[i]!);
+  const clear = size * ROUTE_CLEARANCE;
+  const picked: WireLabel[] = [];
+  const counts = { place: 0, peak: 0 };
+  const max = { place: MAX_PLACES, peak: MAX_PEAKS };
+  // Places claim their spots before peaks.
+  const order = [...sketch.labels].sort(
+    (a, b) => Number(a.kind === 'peak') - Number(b.kind === 'peak') || a.rank - b.rank,
+  );
+  for (const l of order) {
+    // "Kypseli, Athens" reads as "Kypseli": the header already says where.
+    const text = l.text.split(', ')[0];
+    if (counts[l.kind] >= max[l.kind]) continue;
+    if (skip && text.toLowerCase() === skip.toLowerCase()) continue;
+    const [x, y] = toWorld(model, [l.x, l.y]);
+    if (!inside(edge, x, y) || !onScreen(x, y)) continue;
+    if (route.some((p) => Math.hypot(p[0] - x, p[1] - y) < clear)) continue;
+    if (picked.some((p) => Math.hypot(p.at[0] - x, p.at[1] - y) < size * LABEL_GAP)) continue;
+    const ring = inside(g, x, y) ? 'near' : inside(far, x, y) ? 'far' : 'edge';
+    picked.push({ kind: l.kind, text, ele: l.ele, at: [x, y], ring });
+    counts[l.kind]++;
+  }
+  return picked;
 }
 
 export type Rect = { x0: number; y0: number; x1: number; y1: number };
@@ -490,4 +616,50 @@ export function splitPolyline(xy: number[], r: Rect): { inside: number[][]; outs
   }
   if (run.length >= 4) (runIn ? inside : outside).push(run);
   return { inside, outside };
+}
+
+/**
+ * A closed ring (flat x, y pairs) cut to a rectangle, Sutherland–Hodgman, so it stays one closed ring to
+ * fill. Empty when nothing is left.
+ */
+export function clipRing(xy: number[], r: Rect): number[] {
+  let pts = xy;
+  const sides: [axis: 0 | 1, bound: number, keepAbove: boolean][] = [
+    [0, r.x0, true],
+    [0, r.x1, false],
+    [1, r.y0, true],
+    [1, r.y1, false],
+  ];
+  for (const [axis, bound, keepAbove] of sides) {
+    const n = pts.length / 2;
+    if (n < 3) return [];
+    const inside = (k: number) => (keepAbove ? pts[k * 2 + axis] >= bound : pts[k * 2 + axis] <= bound);
+    const next: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const j = (k + n - 1) % n;
+      const [ax, ay, bx, by] = [pts[j * 2], pts[j * 2 + 1], pts[k * 2], pts[k * 2 + 1]];
+      const inA = inside(j);
+      const inB = inside(k);
+      if (inA !== inB) {
+        const a = axis === 0 ? ax : ay;
+        const b = axis === 0 ? bx : by;
+        const t = (bound - a) / (b - a);
+        next.push(ax + (bx - ax) * t, ay + (by - ay) * t);
+      }
+      if (inB) next.push(bx, by);
+    }
+    pts = next;
+  }
+  return pts.length >= 6 ? pts : [];
+}
+
+/** A closed ring cut to the band between an outer rectangle and the inner one it holds, as up to four rings. */
+export function clipRingToBand(xy: number[], outer: Rect, inner: Rect): number[][] {
+  const strips: Rect[] = [
+    { x0: outer.x0, y0: outer.y0, x1: outer.x1, y1: inner.y0 },
+    { x0: outer.x0, y0: inner.y1, x1: outer.x1, y1: outer.y1 },
+    { x0: outer.x0, y0: inner.y0, x1: inner.x0, y1: inner.y1 },
+    { x0: inner.x1, y0: inner.y0, x1: outer.x1, y1: inner.y1 },
+  ];
+  return strips.map((r) => clipRing(xy, r)).filter((ring) => ring.length > 0);
 }
