@@ -25,8 +25,11 @@ import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
 import { labelsOf, WorkoutEditor, type LapLabels } from './WorkoutEditor';
 
-/** Why the wizard opened: a new story to set up, several favorites to pick from, a save, or just the laps. */
-export type Flow = 'setup' | 'choose' | 'save' | 'workout';
+/**
+ * Why the wizard opened: a new story to set up, several favorites to pick from, a save, just the laps, or a
+ * favorite to edit (the one the story follows).
+ */
+export type Flow = 'setup' | 'choose' | 'save' | 'workout' | 'edit';
 
 type Step = 'pick' | 'workout' | 'view' | 'details' | 'theme' | 'length' | 'animation' | 'save';
 
@@ -104,6 +107,7 @@ function Steps({
   const base = picked.activity;
   const views = viewsFor(base);
   const hasLaps = picked.ids.length > 0 && base.laps.length > 1;
+  const editing = flow === 'edit' ? s.favorite : null;
   const steps: Step[] =
     flow === 'choose'
       ? ['pick']
@@ -112,7 +116,8 @@ function Steps({
         : flow === 'workout'
           ? ['workout']
           : [
-              ...(hasLaps ? (['workout'] as const) : []),
+              // A favorite keeps the look, not the laps, so editing one leaves them out.
+              ...(hasLaps && !editing ? (['workout'] as const) : []),
               ...(views.length > 1 ? (['view'] as const) : []),
               ...(s.showRoute || s.scene === 'pool' ? (['details'] as const) : []),
               ...(s.theme ? (['theme'] as const) : []),
@@ -141,11 +146,22 @@ function Steps({
   };
 
   const kind = sessionKind(base);
-  // The suggested name follows the view until the athlete types their own.
+  // The suggested name follows the view until the athlete types their own; an edited favorite starts from its own.
   const [typed, setTyped] = useState<string | null>(null);
-  const name = typed ?? suggestName(kind, s.scene ?? 'route');
+  const name = typed ?? editing?.name ?? suggestName(kind, s.scene ?? 'route');
+  // A favorite brings the look, not the laps: those still need confirming once per story.
+  const done = () => {
+    if (hasLaps && workout.labels === null) onFlow('workout');
+    else onClose();
+  };
   const save = () => {
-    const n = name.trim() || suggestName(kind, s.scene ?? 'route');
+    const n = name.trim() || editing?.name || suggestName(kind, s.scene ?? 'route');
+    if (editing) {
+      s.updateFavorite(editing.id, n);
+      toast.success(`Updated "${n}".`);
+      done();
+      return;
+    }
     s.saveFavorite(n);
     toast.success(`Saved "${n}" for every ${kindLabel(kind).replace(/^an? /, '')}.`);
     onClose();
@@ -153,9 +169,11 @@ function Steps({
 
   const pick = (f: Favorite) => {
     s.applyFavorite(f);
-    // A favorite brings the look, not the laps: those still need confirming once per story.
-    if (hasLaps && workout.labels === null) onFlow('workout');
-    else onClose();
+    done();
+  };
+  const edit = (f: Favorite) => {
+    s.applyFavorite(f);
+    onFlow('edit');
   };
 
   const head: Record<Step, { title: string; text: ReactNode }> = {
@@ -175,10 +193,12 @@ function Steps({
     theme: { title: 'Theme', text: 'Flip through with the arrows, or open them all.' },
     length: { title: 'Length', text: 'Shorter stories leave beats out rather than play faster.' },
     animation: { title: 'Animation', text: 'How the laps land on the map, and how the totals come in.' },
-    save: {
-      title: s.favorite && flow === 'save' ? 'Save as a new favorite' : 'Save as a favorite?',
-      text: `Whenever you pick ${kindLabel(kind)}, its story opens with this look by itself.`,
-    },
+    save: editing
+      ? { title: 'Save your favorite', text: `Every ${kindLabel(kind).replace(/^an? /, '')} opens with this look now.` }
+      : {
+          title: s.favorite && flow === 'save' ? 'Save as a new favorite' : 'Save as a favorite?',
+          text: `Whenever you pick ${kindLabel(kind)}, its story opens with this look by itself.`,
+        },
   };
 
   return (
@@ -214,6 +234,14 @@ function Steps({
                       <b className="truncate">{f.name}</b>
                       <small className="truncate text-xs text-muted-foreground">{describe(f, s)}</small>
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="pill w-9 flex-none p-0"
+                    aria-label={`Edit favorite ${f.name}`}
+                    onClick={() => edit(f)}
+                  >
+                    <Icon name="pencil" />
                   </button>
                   <button
                     type="button"
@@ -317,7 +345,7 @@ function Steps({
                 Not now
               </button>
               <button type="button" className="pill border-transparent bg-swim text-primary-foreground" onClick={save}>
-                Save favorite
+                {editing ? 'Save changes' : 'Save favorite'}
               </button>
             </>
           ) : (

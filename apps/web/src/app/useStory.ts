@@ -219,8 +219,13 @@ export function useStory(
       setPrefs((p) => ({ ...p, favorites: [...p.favorites, f] }));
       setApplied({ key: picked.key, id: f.id });
     },
-    updateFavorite: (id: string) =>
-      look && setPrefs((p) => ({ ...p, favorites: p.favorites.map((f) => (f.id === id ? { ...f, look } : f)) })),
+    /** Keeps the story's look in a favorite, and a new name when one is given. */
+    updateFavorite: (id: string, name?: string) =>
+      look &&
+      setPrefs((p) => ({
+        ...p,
+        favorites: p.favorites.map((f) => (f.id === id ? { ...f, look, name: name ?? f.name } : f)),
+      })),
     removeFavorite: (id: string) => setPrefs((p) => ({ ...p, favorites: p.favorites.filter((f) => f.id !== id) })),
   };
 }

@@ -12,6 +12,7 @@ const ICONS = {
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7',
+  pencil: 'M5 19l.8-3.8L15.5 5.5a2 2 0 0 1 3 3L8.8 18.2zM13.5 7.5l3 3',
   close: 'M6 6l12 12M18 6L6 18',
 } as const;
 
