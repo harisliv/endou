@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'vite-plus/test';
 import { endFrame } from '../src/story/timeline';
+import type { SketchLine } from '../src/map/types';
 import {
   clipPolyline,
+  clipRing,
+  clipRingToBand,
   splitPolyline,
   wireCurtain,
   wireEdgeRect,
   wireFarRect,
   wireGrid,
+  wireLabels,
   wireModel,
   wireRoute,
   wireSketch,
@@ -114,6 +118,9 @@ describe('wire camera', () => {
   });
 });
 
+/** A sketch of just these lines. */
+const lines = (ls: SketchLine[]) => ({ lines: ls, areas: [], labels: [] });
+
 describe('map sketch', () => {
   const rect = { x0: 0, y0: 0, x1: 10, y1: 10 };
 
@@ -144,11 +151,14 @@ describe('map sketch', () => {
     const far = wireFarRect(m);
     // The same street, from both sets of tiles, through the loop and far past it on both sides (route space).
     const street = [-5000, 250, 5500, 250];
-    const sketch = wireSketch(m, [
-      { kind: 'street', zone: 'near', xy: street },
-      { kind: 'street', zone: 'far', xy: street },
-      { kind: 'water', zone: 'far', xy: [50000, 50000, 60000, 60000] },
-    ]);
+    const sketch = wireSketch(
+      m,
+      lines([
+        { kind: 'street', zone: 'near', xy: street },
+        { kind: 'street', zone: 'far', xy: street },
+        { kind: 'water', zone: 'far', xy: [50000, 50000, 60000, 60000] },
+      ]),
+    );
     expect(sketch.near.street).toHaveLength(1);
     const [x0, y0, x1, y1] = sketch.near.street[0];
     expect(x0).toBeCloseTo(m.ground.x0);
@@ -175,22 +185,121 @@ describe('map sketch', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
     // Lines 25 points long across the loop (route space 0..500), or in the ring south of the grid.
-    const busy = (kind: 'street' | 'major' | 'water', zone: 'near' | 'far', n: number, y0: number) =>
+    const busy = (kind: SketchLine['kind'], zone: SketchLine['zone'], n: number, y0: number) =>
       Array.from({ length: n }, (_, k) => ({
         kind,
         zone,
-        xy: Array.from({ length: 50 }, (_, j) => (j % 2 ? y0 + k : 10 + j * 5)),
+        xy: Array.from({ length: 50 }, (_, j) => (j % 2 ? y0 + (k % 400) : 10 + j * 5)),
       }));
-    const sketch = wireSketch(m, [
-      ...busy('street', 'near', 400, 10),
-      ...busy('major', 'near', 40, 10),
-      ...busy('water', 'near', 10, 10),
-      ...busy('major', 'far', 100, 900),
-    ]);
+    const sketch = wireSketch(
+      m,
+      lines([
+        ...busy('street', 'near', 600, 10),
+        ...busy('major', 'near', 40, 10),
+        ...busy('water', 'near', 10, 10),
+        ...busy('major', 'far', 100, 900),
+      ]),
+    );
     expect(sketch.edge.major).toEqual([]);
     expect(sketch.near.street).toEqual([]);
     expect(sketch.near.major.length).toBeGreaterThan(0);
     expect(sketch.near.water.length).toBeGreaterThan(0);
+  });
+
+  test('over budget, the smallest buildings give way first and the streets stay', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    // 15,000 points of small buildings, one big one, and a street: 50 points over.
+    const small = Array.from({ length: 3000 }, (_, k) => ({
+      kind: 'building' as const,
+      zone: 'near' as const,
+      xy: [
+        100,
+        100 + (k % 300),
+        101,
+        100 + (k % 300),
+        101,
+        101 + (k % 300),
+        100,
+        100 + (k % 300),
+        100,
+        100 + (k % 300),
+      ],
+    }));
+    const big: SketchLine = { kind: 'building', zone: 'near', xy: [200, 200, 300, 200, 300, 300, 200, 300, 200, 200] };
+    const street: SketchLine = {
+      kind: 'street',
+      zone: 'near',
+      xy: Array.from({ length: 90 }, (_, j) => (j % 2 ? 50 : 10 + j)),
+    };
+    const sketch = wireSketch(m, lines([...small, big, street]));
+    expect(sketch.near.street).toHaveLength(1);
+    expect(sketch.near.building.length).toBe(3000 - 10 + 1);
+    expect(sketch.near.building.at(-1)![2]).toBeCloseTo(big.xy[2] - m.origin[0]);
+  });
+
+  test('a ring is cut to a rectangle and stays closed; a band cuts it into strips around the hole', () => {
+    // A square from 5 to 15 over the 0..10 rectangle keeps its corner from 5 to 10.
+    const square = [5, 5, 15, 5, 15, 15, 5, 15];
+    const cut = clipRing(square, rect);
+    const xs = cut.filter((_, k) => k % 2 === 0);
+    const ys = cut.filter((_, k) => k % 2 === 1);
+    expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([5, 10, 5, 10]);
+    expect(clipRing([20, 20, 30, 20, 30, 30], rect)).toEqual([]);
+    // A square over the whole band between -10..20 and 0..10 is cut to four strips, none in the hole.
+    const strips = clipRingToBand([-10, -10, 20, -10, 20, 20, -10, 20], { x0: -10, y0: -10, x1: 20, y1: 20 }, rect);
+    expect(strips).toHaveLength(4);
+    for (const ring of strips)
+      for (let k = 0; k < ring.length; k += 2) {
+        const inHole = ring[k] > 0 && ring[k] < 10 && ring[k + 1] > 0 && ring[k + 1] < 10;
+        expect(inHole).toBe(false);
+      }
+  });
+
+  test('parks are tinted on the grid and in the rings, and their paths come closed', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    const park = [100, 100, 400, 100, 400, 400, 100, 400, 100, 100];
+    const sketch = wireSketch(m, {
+      lines: [],
+      areas: [
+        { zone: 'near', xy: park },
+        { zone: 'far', xy: [-3000, -3000, 3000, -3000, 3000, 3000, -3000, 3000] },
+      ],
+      labels: [],
+    });
+    expect(sketch.near.area).toHaveLength(1);
+    expect(sketch.far.area).toHaveLength(4);
+    expect(sketch.edge.area).toHaveLength(4);
+    expect(wireSketchPaths(wireView(m, BOX)(0), sketch.near).area).toMatch(/Z$/);
+  });
+
+  test('names: the most important first, spaced apart, off the route, never the header area', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    const place = (text: string, rank: number, x: number, y: number) => ({ kind: 'place' as const, text, rank, x, y });
+    const labels = wireLabels(
+      m,
+      {
+        lines: [],
+        areas: [],
+        labels: [
+          place('Kifisia', 300, 250, 250),
+          place('Athens', 0, 260, 260),
+          place('Marousi', 100, 250, 254),
+          place('On the route', 50, 250, 0),
+          place('Far away', 10, 90000, 90000),
+          place('Glyfada', 200, 700, 250),
+          { kind: 'peak', text: 'Hymettus', rank: -1026, x: 250, y: -500, ele: 1026 },
+        ],
+      },
+      'athens',
+      wireView(m, BOX)(0),
+      { x: -1e5, y: -1e5, w: 2e5, h: 2e5 },
+    );
+    expect(labels.map((l) => l.text)).toEqual(['Marousi', 'Glyfada', 'Hymettus']);
+    expect(labels.map((l) => l.ring)).toEqual(['near', 'far', 'edge']);
+    expect(labels[2].ele).toBe(1026);
   });
 
   test('the route alone sets the zoom, so it fills the box', () => {
@@ -210,7 +319,8 @@ describe('map sketch', () => {
   test('no sketch, nothing to draw', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
-    const none = { street: [], major: [], water: [] };
+    const none = { street: [], major: [], water: [], green: [], building: [], area: [] };
     expect(wireSketch(m, undefined)).toEqual({ near: none, far: none, edge: none });
+    expect(wireLabels(m, undefined, null, wireView(m, BOX)(0), BOX)).toEqual([]);
   });
 });

@@ -18,11 +18,28 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type MapLayer = { s: number; rect: Rect; image: string; waterLabel: WaterLabel | null };
 
 /**
- * A street or a water edge for the wireframe's ground, as a thin route-space polyline:
- * flat x, y pairs. Major roads draw a little stronger than streets. `near` lines come from detailed
- * tiles around the route and draw on its grid; `far` ones from coarser tiles around that, drawn faintly.
+ * A line for the wireframe's ground, as a thin route-space polyline: flat x, y pairs. Major roads draw a
+ * little stronger than streets; `green` is the edge of a park or wood, `building` a building's outline.
+ * `near` lines come from detailed tiles around the route and draw on its grid; `far` ones from coarser
+ * tiles around that, drawn faintly.
  */
-export type SketchLine = { kind: 'street' | 'major' | 'water'; zone: 'near' | 'far'; xy: number[] };
+export type SketchLine = {
+  kind: 'street' | 'major' | 'water' | 'green' | 'building';
+  zone: 'near' | 'far';
+  xy: number[];
+};
+
+/** A park or wood to tint on the wireframe's ground: one closed route-space ring, flat x, y pairs. */
+export type SketchArea = { zone: 'near' | 'far'; xy: number[] };
+
+/**
+ * A name on the wireframe's ground at a route-space point: a town or neighbourhood, or a peak with its
+ * height in metres. Lower `rank` is more important.
+ */
+export type SketchLabel = { kind: 'place' | 'peak'; text: string; rank: number; x: number; y: number; ele?: number };
+
+/** The map around the route for the wireframe: lines, tinted areas and names. */
+export type Sketch = { lines: SketchLine[]; areas: SketchArea[]; labels: SketchLabel[] };
 
 export type StoryMap = {
   /** Sorted from widest (s = 1) to most zoomed in. */
@@ -35,6 +52,6 @@ export type StoryMap = {
   xs: (number | null)[];
   ys: (number | null)[];
   areaName: string | null;
-  /** Streets and water around the route as lines, when the story asked for a sketch (the wireframe). */
-  sketch?: SketchLine[];
+  /** Streets, water, green, buildings and names around the route, when the story asked for a sketch (the wireframe). */
+  sketch?: Sketch;
 };
