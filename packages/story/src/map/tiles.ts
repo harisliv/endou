@@ -36,9 +36,9 @@ export const WANTED_LAYERS = [
   'aeroway',
   'building',
   'transportation',
+  'transportation_name',
   'place',
   'water_name',
-  'mountain_peak',
 ] as const;
 
 export function lonToTileX(lon: number, z: number) {

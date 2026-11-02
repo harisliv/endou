@@ -450,25 +450,27 @@ export function wireSketchPaths(v: View, layer: SketchLayer): Record<keyof Sketc
 
 // ---- names on the map ----
 
-/** Most place names and peaks on the map, beside the area name the header already shows. */
-const MAX_PLACES = 5;
-const MAX_PEAKS = 3;
-/** Names keep at least this far apart, and this far from the route, as shares of the grid's size. */
+/** Most names on the map. */
+const MAX_LABELS = 4;
+/** Names keep at least this far apart, as a share of the grid's size. */
 const LABEL_GAP = 0.2;
-const ROUTE_CLEARANCE = 0.03;
+/** Names are drawn this big, upright and spaced out, centred over their spot; the route keeps this far off them. */
+export const WIRE_LABEL_SIZE = 22;
+const LABEL_CHAR = WIRE_LABEL_SIZE * 0.85;
+const LABEL_PAD = 12;
 
 /** A name on the ground in world x/y, and the ring it sits in, which sets how strongly it is drawn. */
 export type WireLabel = {
   kind: SketchLabel['kind'];
   text: string;
-  ele?: number;
   at: [number, number];
   ring: keyof WireSketch;
 };
 
 /**
- * The few names worth showing, once per story: the most important places and the highest peaks that are on
- * screen (inside `frame`) on the closing card, seen from `end`; spaced apart, off the route, and never the
+ * The few names worth showing, once per story: the parks, water and main roads the sketch draws, closest
+ * to the route first, each once, at its spot nearest the route that is on screen (inside `frame`) on the
+ * closing card, seen from `end`; spaced apart, with the text clear of the route on that card, and never the
  * area name the header shows (`skip`).
  */
 export function wireLabels(
@@ -489,26 +491,32 @@ export function wireLabels(
     return sx >= frame.x && sx <= frame.x + frame.w && sy >= frame.y && sy <= frame.y + frame.h;
   };
   const route = model.kept.filter((_, k) => k % 3 === 0).map((i) => model.pts[i]!);
-  const clear = size * ROUTE_CLEARANCE;
+  // The route on the closing card: the line itself, its shadow and the curtain between them.
+  const onCard = model.kept.flatMap((i) => {
+    const p = model.pts[i]!;
+    return [project(end, p[0], p[1], p[2]), project(end, p[0], p[1], p[2] / 2), project(end, p[0], p[1], 0)];
+  });
+  const clearOfRoute = (text: string, x: number, y: number) => {
+    const [sx, sy] = project(end, x, y, 0);
+    const half = (text.length * LABEL_CHAR) / 2 + LABEL_PAD;
+    return !onCard.some(([px, py]) => Math.abs(px - sx) < half && py > sy - 8 - LABEL_PAD && py < sy + 10 + LABEL_PAD);
+  };
+  const spots = sketch.labels
+    .filter((l) => !skip || l.text.toLowerCase() !== skip.toLowerCase())
+    .map((l) => {
+      const [x, y] = toWorld(model, [l.x, l.y]);
+      return { l, x, y, d: Math.min(...route.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
+    })
+    .filter(({ x, y }) => inside(edge, x, y) && onScreen(x, y))
+    .sort((a, b) => a.d - b.d);
   const picked: WireLabel[] = [];
-  const counts = { place: 0, peak: 0 };
-  const max = { place: MAX_PLACES, peak: MAX_PEAKS };
-  // Places claim their spots before peaks.
-  const order = [...sketch.labels].sort(
-    (a, b) => Number(a.kind === 'peak') - Number(b.kind === 'peak') || a.rank - b.rank,
-  );
-  for (const l of order) {
-    // "Kypseli, Athens" reads as "Kypseli": the header already says where.
-    const text = l.text.split(', ')[0];
-    if (counts[l.kind] >= max[l.kind]) continue;
-    if (skip && text.toLowerCase() === skip.toLowerCase()) continue;
-    const [x, y] = toWorld(model, [l.x, l.y]);
-    if (!inside(edge, x, y) || !onScreen(x, y)) continue;
-    if (route.some((p) => Math.hypot(p[0] - x, p[1] - y) < clear)) continue;
+  for (const { l, x, y } of spots) {
+    if (picked.length >= MAX_LABELS) break;
+    if (picked.some((p) => p.text === l.text)) continue;
     if (picked.some((p) => Math.hypot(p.at[0] - x, p.at[1] - y) < size * LABEL_GAP)) continue;
+    if (!clearOfRoute(l.text, x, y)) continue;
     const ring = inside(g, x, y) ? 'near' : inside(far, x, y) ? 'far' : 'edge';
-    picked.push({ kind: l.kind, text, ele: l.ele, at: [x, y], ring });
-    counts[l.kind]++;
+    picked.push({ kind: l.kind, text: l.text, at: [x, y], ring });
   }
   return picked;
 }

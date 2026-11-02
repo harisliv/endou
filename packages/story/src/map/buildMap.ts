@@ -316,15 +316,15 @@ const SKETCH_BUILDING_TILES = 12;
 const SKETCH_BUILDING_POINTS = 8000;
 /** The wireframe's grid reaches about this share of the route's size past it (`GROUND_PAD` in core/story/wire.ts, rounded up to a grid line). */
 const SKETCH_BUILDING_PAD = 0.12;
-/** Place names by importance; the local ones only for a route compact enough to draw its streets. */
-const SKETCH_PLACES: Record<string, number> = { city: 0, town: 1, village: 2, suburb: 3, quarter: 4, neighbourhood: 5 };
-const SKETCH_LOCAL_PLACES = new Set(['suburb', 'quarter', 'neighbourhood']);
+/** A road's or river's name gets a spot along it this often, in route-space pixels. */
+const SKETCH_LABEL_EVERY_PX = 40;
 
 /**
  * The map around the route for the wireframe, in route space: streets and water as lines thinned to a
  * point every few pixels, parks and woods as tinted areas, building outlines when the route is compact,
- * and the names of places and peaks. In detail near the route; main roads, water, green and names only,
- * from coarser tiles, in a wide ring around it. No paths, tracks or land use: only what reads as a sketch.
+ * and the names of the parks, water and main roads it draws. In detail near the route; main roads, water,
+ * green and names only, from coarser tiles, in a wide ring around it. No paths, tracks or land use: only
+ * what reads as a sketch.
  */
 async function sketchMap(
   master: ReturnType<typeof geoMercator>,
@@ -389,7 +389,7 @@ async function sketchMap(
     if (points > SKETCH_BUILDING_POINTS) break;
     sketch.lines.push({ kind: 'building', zone: 'near', xy });
   }
-  sketch.labels = sketchLabels(master, [...nearFeatures, ...farFeatures, ...labelFeatures], local);
+  sketch.labels = sketchLabels(master, [...nearFeatures, ...farFeatures, ...labelFeatures]);
   return sketch;
 }
 
@@ -462,24 +462,38 @@ function thinLines(
   return out;
 }
 
-/** Towns, villages and (for a compact route) neighbourhoods, and named peaks with their height, once each. */
-function sketchLabels(master: ReturnType<typeof geoMercator>, features: TileFeature[], local: boolean): SketchLabel[] {
+/**
+ * The names of what the sketch draws, where the tiles put them: parks at their label point, lakes and seas
+ * at theirs, and rivers and main roads at a spot every so often along them. Nothing the sketch doesn't draw.
+ */
+function sketchLabels(master: ReturnType<typeof geoMercator>, features: TileFeature[]): SketchLabel[] {
   const seen = new Set<string>();
   const labels: SketchLabel[] = [];
   for (const f of features) {
-    const at = f.geometry[0]?.[0];
-    if (f.type !== 1 || !at) continue;
-    const text = nameOf(f);
     const cls = String(f.props.class);
-    let label: Omit<SketchLabel, 'x' | 'y'> | null = null;
-    if (f.layer === 'place' && cls in SKETCH_PLACES && (local || !SKETCH_LOCAL_PLACES.has(cls)))
-      label = { kind: 'place', text, rank: SKETCH_PLACES[cls] * 100 + Number(f.props.rank ?? 50) };
-    else if (f.layer === 'mountain_peak' && Number(f.props.ele) > 0)
-      label = { kind: 'peak', text, rank: -Number(f.props.ele), ele: Math.round(Number(f.props.ele)) };
-    if (!label || !text || seen.has(`${label.kind}:${text}`)) continue;
-    seen.add(`${label.kind}:${text}`);
-    const [x, y] = master(at) as [number, number];
-    labels.push({ ...label, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+    const kind: SketchLabel['kind'] | null =
+      f.layer === 'park' && f.type === 1 && SKETCH_GREEN.park.has(cls)
+        ? 'park'
+        : f.layer === 'water_name' || (f.layer === 'waterway' && f.type === 2 && SKETCH_WATERWAYS.has(cls))
+          ? 'water'
+          : f.layer === 'transportation_name' && f.type === 2 && SKETCH_MAJOR.has(cls)
+            ? 'road'
+            : null;
+    const text = kind && (nameOf(f) || (kind === 'road' ? String(f.props.ref ?? '').trim() : ''));
+    if (!kind || !text) continue;
+    for (const line of f.geometry) {
+      let last: [number, number] | null = null;
+      for (const c of line) {
+        const [x, y] = master(c) as [number, number];
+        if (last && Math.hypot(x - last[0], y - last[1]) < SKETCH_LABEL_EVERY_PX) continue;
+        last = [x, y];
+        // The same spot comes again from each ring's tiles.
+        const key = `${kind}:${text}:${Math.round(x / SKETCH_LABEL_EVERY_PX)}:${Math.round(y / SKETCH_LABEL_EVERY_PX)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        labels.push({ kind, text, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+      }
+    }
   }
   return labels;
 }

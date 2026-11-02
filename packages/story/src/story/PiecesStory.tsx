@@ -35,6 +35,7 @@ import {
   wireDrop,
   wireGrid,
   wireLabels,
+  WIRE_LABEL_SIZE,
   wireModel,
   wirePointAt,
   wireRoute,
@@ -606,22 +607,14 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
             const text = {
               fontFamily: bodyFamily(t),
               fontWeight: BODY_FONTS[t.body].strong,
-              fontSize: 22,
+              fontSize: WIRE_LABEL_SIZE,
               letterSpacing: '0.16em',
               textAnchor: 'middle',
             } as const;
-            return n.kind === 'peak' ? (
-              <g key={`n${n.text}`} opacity={a}>
-                <path d={`M${x - 7} ${y + 4}L${x} ${y - 7}L${x + 7} ${y + 4}Z`} fill={dim(t, 0.5)} />
-                <text x={x} y={y - 18} {...text} fill={dim(t, 0.6)}>
-                  {n.text.toUpperCase()}
-                  <tspan dx={8} fontWeight={BODY_FONTS[t.body].regular} fill={dim(t, 0.45)}>
-                    {n.ele} m
-                  </tspan>
-                </text>
-              </g>
-            ) : (
-              <text key={`n${n.text}`} x={x} y={y + 8} {...text} fill={dim(t, 0.55 * a)}>
+            // Water names take the water's colour.
+            const fill = n.kind === 'water' ? alpha(t.accent, 0.7 * a) : dim(t, 0.55 * a);
+            return (
+              <text key={`n${n.text}`} x={x} y={y + 8} {...text} fill={fill}>
                 {n.text.toUpperCase()}
               </text>
             );

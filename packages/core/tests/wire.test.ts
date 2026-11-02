@@ -274,32 +274,34 @@ describe('map sketch', () => {
     expect(wireSketchPaths(wireView(m, BOX)(0), sketch.near).area).toMatch(/Z$/);
   });
 
-  test('names: the most important first, spaced apart, off the route, never the header area', () => {
+  test('names: closest to the route first, once each, spaced apart, off the route, never the header area', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
-    const place = (text: string, rank: number, x: number, y: number) => ({ kind: 'place' as const, text, rank, x, y });
+    const road = (text: string, x: number, y: number) => ({ kind: 'road' as const, text, x, y });
     const labels = wireLabels(
       m,
       {
         lines: [],
         areas: [],
         labels: [
-          place('Kifisia', 300, 250, 250),
-          place('Athens', 0, 260, 260),
-          place('Marousi', 100, 250, 254),
-          place('On the route', 50, 250, 0),
-          place('Far away', 10, 90000, 90000),
-          place('Glyfada', 200, 700, 250),
-          { kind: 'peak', text: 'Hymettus', rank: -1026, x: 250, y: -500, ele: 1026 },
+          { kind: 'park', text: 'National Garden', x: 250, y: 250 },
+          { kind: 'water', text: 'Athens', x: 260, y: 260 },
+          road('Kifisias', 250, 254),
+          road('Kifisias', 700, 250),
+          road('On the route', 250, 0),
+          road('Far away', 90000, 90000),
+          { kind: 'water', text: 'Ilisos', x: 700, y: 250 },
+          road('Vouliagmenis', 250, -500),
         ],
       },
       'athens',
       wireView(m, BOX)(0),
       { x: -1e5, y: -1e5, w: 2e5, h: 2e5 },
     );
-    expect(labels.map((l) => l.text)).toEqual(['Marousi', 'Glyfada', 'Hymettus']);
-    expect(labels.map((l) => l.ring)).toEqual(['near', 'far', 'edge']);
-    expect(labels[2].ele).toBe(1026);
+    // Kifisias once, at its spot nearest the route; Ilisos sits on that spot, so it gives way.
+    expect(labels.map((l) => l.text)).toEqual(['Kifisias', 'National Garden', 'Vouliagmenis']);
+    expect(labels.map((l) => l.ring)).toEqual(['far', 'near', 'edge']);
+    expect(labels.map((l) => l.kind)).toEqual(['road', 'park', 'road']);
   });
 
   test('the route alone sets the zoom, so it fills the box', () => {
