@@ -19,6 +19,8 @@ export type StravaActivity = {
   distance: number;
   startLatLng: [number, number] | null;
   endLatLng: [number, number] | null;
+  /** Recorded with GPS. The start and end points can be blank even then, inside a privacy zone. */
+  hasGps: boolean;
   avgHr: number | null;
   /** Recorded on a trainer or treadmill. */
   trainer: boolean;

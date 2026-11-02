@@ -11,6 +11,7 @@ export function summary(over: Partial<StravaActivity> & Pick<StravaActivity, 'st
     distance: 0,
     startLatLng: null,
     endLatLng: null,
+    hasGps: false,
     avgHr: null,
     trainer: false,
     device: null,

@@ -98,10 +98,10 @@ export function sportIconOf(list: StravaActivity[]): SportIconName {
   const kinds = list.map((a) => legKindOf(a.sportType));
   if (list.length > 1) return kinds.includes('swim') ? 'triathlon' : 'duathlon';
   const [a] = list;
-  const indoor = a.trainer || a.sportType.startsWith('Virtual') || !a.startLatLng;
+  const indoor = a.trainer || a.sportType.startsWith('Virtual') || !a.hasGps;
   if (kinds[0] === 'run') return indoor ? 'track-run' : 'run';
   if (kinds[0] === 'bike') return indoor ? 'bike-indoor' : 'bike';
-  if (kinds[0] === 'swim') return a.startLatLng ? 'swim' : 'pool-swim';
+  if (kinds[0] === 'swim') return a.hasGps ? 'swim' : 'pool-swim';
   return 'other';
 }
 

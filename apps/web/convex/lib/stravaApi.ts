@@ -86,6 +86,7 @@ type RawActivity = {
   distance: number;
   start_latlng?: number[];
   end_latlng?: number[];
+  map?: { summary_polyline?: string | null };
   average_heartrate?: number;
   manual?: boolean;
   trainer?: boolean;
@@ -123,6 +124,8 @@ export async function listActivities(
       distance: a.distance,
       startLatLng: latLng(a.start_latlng),
       endLatLng: latLng(a.end_latlng),
+      // start_latlng is blank when the start is in a privacy zone; the route is trimmed instead.
+      hasGps: !!a.map?.summary_polyline,
       avgHr: a.average_heartrate ?? null,
       trainer: a.trainer ?? false,
       device: a.device_name ?? null,

@@ -132,6 +132,7 @@ function summary(
     distance: Math.round(streams.distance?.[streams.distance.length - 1] ?? 0),
     startLatLng: ll ? ll[0] : null,
     endLatLng: ll ? ll[ll.length - 1] : null,
+    hasGps: !!ll,
     avgHr: streams.heartrate ? streams.heartrate.reduce((a, b) => a + b, 0) / streams.heartrate.length : null,
     trainer,
     device: 'Garmin Forerunner 965',

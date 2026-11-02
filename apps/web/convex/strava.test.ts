@@ -62,6 +62,7 @@ function mockApis() {
           distance: 200,
           start_latlng: [1, 2],
           end_latlng: [],
+          map: { summary_polyline: 'abc' },
           trainer: false,
         },
         {
@@ -231,6 +232,7 @@ describe('Strava reads', () => {
         distance: 200,
         startLatLng: [1, 2],
         endLatLng: null,
+        hasGps: true,
         avgHr: null,
         trainer: false,
         device: null,
