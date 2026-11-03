@@ -16,6 +16,11 @@ export const WORKOUT_ROUTE_BOX: [[number, number], [number, number]] = [
   [110, 540],
   [970, 1330],
 ];
+/** A route drawn whole, as one line, fills the width above the splits chart. */
+export const WHOLE_ROUTE_BOX: [[number, number], [number, number]] = [
+  [110, 500],
+  [970, 1110],
+];
 /** Group letter badges: their radius, and how far out from the route they sit. */
 export const GROUP_BADGE_R = 36;
 const BADGE_OFFSET = 78;

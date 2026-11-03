@@ -1,5 +1,5 @@
-// Story options as a bottom sheet over the stage: favorite, view, leg, splits, place name, trimming, heart rate,
-// and the animation effects.
+// Story options as a bottom sheet over the stage: favorite, view, leg, splits, how the route draws, place name,
+// trimming, heart rate and the animation effects.
 
 import { HR_ZONE_COLORS } from '@endou/core/hrZones';
 import { effectSeconds, LAP_EFFECTS, TOTALS_EFFECTS, type Effect } from '@endou/core/story/effects';
@@ -8,6 +8,7 @@ import { splitUnit, type SplitBy } from '@endou/core/splits';
 import { VIEW_LABEL, type View } from '@endou/core/story/select';
 import { formatClock, formatDistance } from '@endou/core/story/format';
 import type { AreaLevel } from '@endou/story/map/buildMap';
+import type { RouteDraw } from '@endou/story/story/PiecesStory';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/animate-ui/components/base/switch';
@@ -121,7 +122,7 @@ export function OptionsSheet({
   );
 }
 
-/** Pool length, leg, splits, 3D, place name and trimming: whichever the story shows. */
+/** Pool length, leg, splits, 3D, how the route draws, place name and trimming: whichever the story shows. */
 export function RouteRows({ s }: { s: StoryState }) {
   const { activity, options, routeActivity } = s;
   if (!activity) return null;
@@ -171,6 +172,18 @@ export function RouteRows({ s }: { s: StoryState }) {
             disabled={s.pickedTheme?.layout === 'wire'}
             onCheckedChange={(v) => s.setOption('threeD', v)}
             aria-label="3D wireframe"
+          />
+        </Row>
+      )}
+      {s.showRoute && s.theme && s.theme.layout !== 'map' && (
+        <Row label="Draw route">
+          <Choice
+            value={options.routeDraw}
+            onChange={(v) => s.setOption('routeDraw', v as RouteDraw)}
+            items={[
+              { value: 'splits', label: options.splitBy === 'laps' ? 'Lap by lap' : 'Split by split' },
+              { value: 'whole', label: 'Whole, splits below' },
+            ]}
           />
         </Row>
       )}
@@ -252,8 +265,8 @@ export function AnimationRows({ s }: { s: StoryState }) {
   const items = (effects: Effect[]) => effects.map((e) => ({ value: e.id, label: `${e.label} · ${effectSeconds(e)}` }));
   return (
     <>
-      {/* Only the route pieces land one by one; the map and lap stories draw their own way. */}
-      {s.story?.kind === 'pieces' && (
+      {/* Only the route pieces land one by one; the map, wireframe, whole route and lap stories draw their own way. */}
+      {s.story?.kind === 'pieces' && s.theme?.layout === 'pieces' && s.options.routeDraw === 'splits' && (
         <Row label="Laps appear">
           <Choice value={s.effects.laps} onChange={(v) => s.setEffect('laps', v)} items={items(LAP_EFFECTS)} />
         </Row>

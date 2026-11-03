@@ -14,6 +14,7 @@ import type { StoryLength } from '@endou/core/story/timeline';
 import type { AreaLevel, StoryMap } from '@endou/story/map/buildMap';
 import { loadThemeFonts } from '@endou/story/story/fonts';
 import { buildRouteMap, lapStory, mapKey, routeStory, workoutStory, type Story } from '@endou/story/story/Story';
+import type { RouteDraw } from '@endou/story/story/PiecesStory';
 import { SAMPLE_KEY, type Picked } from './feed';
 import { validMaxHr, type Preferences } from './prefs';
 import type { SetPreferences } from './usePreferences';
@@ -28,6 +29,8 @@ export type StoryOptions = {
   poolLength: number;
   /** Draw the route story as the 3D wireframe in the theme's own colours and type. */
   threeD: boolean;
+  /** Draw the route split by split, or whole as one line with its splits charted under it. */
+  routeDraw: RouteDraw;
 };
 
 const DEFAULT_OPTIONS: StoryOptions = {
@@ -39,6 +42,7 @@ const DEFAULT_OPTIONS: StoryOptions = {
   showHr: true,
   poolLength: 25,
   threeD: false,
+  routeDraw: 'splits',
 };
 
 export function useStory(
@@ -126,11 +130,15 @@ export function useStory(
 
   // A workout's map fits its main laps, so it follows the roles and the split.
   const fit =
-    routeActivity && theme && workoutStory(routeActivity, theme, options.splitBy) ? mainSpan(routeActivity) : null;
+    routeActivity && theme && workoutStory(routeActivity, theme, options.splitBy, options.routeDraw)
+      ? mainSpan(routeActivity)
+      : null;
+  // A route drawn whole fits above its splits chart; the street-map story draws one way only.
+  const draw = theme?.layout === 'map' ? null : options.routeDraw;
   // The lap views draw their own venue; only route stories need a map.
   const wantedMap =
     routeActivity && theme
-      ? JSON.stringify([picked?.key, options.routeLeg, options.areaLevel, options.trimMeters, themeMapKey, fit])
+      ? JSON.stringify([picked?.key, options.routeLeg, options.areaLevel, options.trimMeters, themeMapKey, fit, draw])
       : null;
   const requested = useRef<string | null>(null);
   useEffect(() => {
@@ -142,6 +150,7 @@ export function useStory(
       areaLevel: options.areaLevel,
       trimMeters: options.trimMeters,
       splitBy: options.splitBy,
+      draw: options.routeDraw,
     })
       .then((m) => requested.current === wantedMap && setMap({ key: wantedMap, map: m }))
       .catch((e) => {
@@ -149,7 +158,7 @@ export function useStory(
         requested.current = null;
         setMapError(`Map failed: ${e instanceof Error ? e.message : String(e)}`);
       });
-  }, [wantedMap, routeActivity, theme, options.areaLevel, options.trimMeters, options.splitBy]);
+  }, [wantedMap, routeActivity, theme, options.areaLevel, options.trimMeters, options.splitBy, options.routeDraw]);
   const currentMap = map && map.key === wantedMap ? map.map : null;
 
   // Zones need the athlete's max heart rate; until they enter it, never assume one below what this activity reached.
@@ -160,7 +169,7 @@ export function useStory(
     const o = { theme, length: prefs.length, showHr: options.showHr, maxHr, effects: prefs.effects };
     if (scene) return lapStory(activity, scene, options.poolLength, o);
     if (!routeActivity || !currentMap) return null;
-    return routeStory(routeActivity, currentMap, options.splitBy, o);
+    return routeStory(routeActivity, currentMap, options.splitBy, o, options.routeDraw);
   }, [activity, theme, prefs.length, prefs.effects, options, maxHr, scene, routeActivity, currentMap]);
 
   const look: StoryLook | null = theme && {

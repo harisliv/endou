@@ -6,14 +6,14 @@ import type { Activity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { LapScene } from '@endou/core/story/lapTimeline';
 import { isWorkout, mainSpan } from '@endou/core/laps';
-import { PIECES_ROUTE_BOX, WORKOUT_ROUTE_BOX } from '@endou/core/story/piecesLayout';
+import { PIECES_ROUTE_BOX, WHOLE_ROUTE_BOX, WORKOUT_ROUTE_BOX } from '@endou/core/story/piecesLayout';
 import type { StoryEffects } from '@endou/core/story/effects';
 import { mapColors, type Theme } from '@endou/core/story/themes';
 import { endFrame, FPS, HEIGHT, pacing, WIDTH, type StoryLength } from '@endou/core/story/timeline';
 import { renderStory, renderStoryStill, toMp4File, toPngFile } from '../export/exportVideo';
 import { buildStoryMap, type AreaLevel, type StoryMap } from '../map/buildMap';
 import { LapStory, type LapStoryProps } from './LapStory';
-import { PiecesStory, piecesTotalsStart, wireMapCover, type PiecesStoryProps } from './PiecesStory';
+import { PiecesStory, piecesTotalsStart, wireMapCover, type PiecesStoryProps, type RouteDraw } from './PiecesStory';
 import { SPLITS_LABEL_BOX, SPLITS_ROUTE_BOX, SplitsStory, type SplitsStoryProps } from './SplitsStory';
 
 export type Story =
@@ -38,33 +38,45 @@ export function lapStory(activity: Activity, scene: LapScene, poolLength: number
 }
 
 /** A route story for one leg (already cut out with legActivity) on its map. */
-export function routeStory(activity: Activity, map: StoryMap, splitBy: SplitBy, o: StoryOptions): Story {
+export function routeStory(
+  activity: Activity,
+  map: StoryMap,
+  splitBy: SplitBy,
+  o: StoryOptions,
+  draw: RouteDraw = 'splits',
+): Story {
   const props = { activity, map, splitBy, ...o };
-  return o.theme.layout === 'map' ? { kind: 'splits', props } : { kind: 'pieces', props };
+  return o.theme.layout === 'map' ? { kind: 'splits', props } : { kind: 'pieces', props: { ...props, draw } };
 }
 
 /** Pieces fade the map out around the route so it floats on the theme's background. */
 const PIECES_MAP_FEATHER = 190;
 
 /** A pieces story of a workout's laps: its groups land on the map, with their averages underneath. */
-export const workoutStory = (activity: Activity, theme: Theme, splitBy: SplitBy) =>
-  theme.layout === 'pieces' && splitBy === 'laps' && isWorkout(activity);
+export const workoutStory = (activity: Activity, theme: Theme, splitBy: SplitBy, draw: RouteDraw = 'splits') =>
+  theme.layout === 'pieces' && draw === 'splits' && splitBy === 'laps' && isWorkout(activity);
 
 /**
  * Every route theme draws the street map in natural colours; pieces themes fade it out around the route.
  * Wireframe themes draw no basemap: they take the streets and water around the route as thin lines instead.
  * A workout's map fits its main laps, wider, so a warm-up jog to the track doesn't shrink the track.
+ * A route drawn whole fits above its splits chart.
  */
 export function buildRouteMap(
   activity: Activity,
   theme: Theme,
-  { areaLevel, trimMeters, splitBy }: { areaLevel: AreaLevel; trimMeters: number; splitBy: SplitBy },
+  {
+    areaLevel,
+    trimMeters,
+    splitBy,
+    draw = 'splits',
+  }: { areaLevel: AreaLevel; trimMeters: number; splitBy: SplitBy; draw?: RouteDraw },
 ): Promise<StoryMap> {
   const pieces = theme.layout !== 'map';
   const wire = theme.layout === 'wire';
-  const workout = workoutStory(activity, theme, splitBy);
+  const workout = workoutStory(activity, theme, splitBy, draw);
   // The wireframe refits the route in 3D itself; the wide box only gives its projection more pixels.
-  const box = workout || wire ? WORKOUT_ROUTE_BOX : PIECES_ROUTE_BOX;
+  const box = workout || wire ? WORKOUT_ROUTE_BOX : draw === 'whole' ? WHOLE_ROUTE_BOX : PIECES_ROUTE_BOX;
   return buildStoryMap(activity, {
     width: WIDTH,
     height: HEIGHT,
@@ -74,7 +86,7 @@ export function buildRouteMap(
     trimMeters,
     fit: workout ? (mainSpan(activity) ?? undefined) : undefined,
     basemap: !wire,
-    sketch: wire ? { cover: (xs, ys) => wireMapCover(activity, xs, ys) } : undefined,
+    sketch: wire ? { cover: (xs, ys) => wireMapCover(activity, xs, ys, draw) } : undefined,
     colors: mapColors(theme),
     fade: pieces && !wire ? { box, feather: PIECES_MAP_FEATHER } : undefined,
   });

@@ -3,9 +3,9 @@ import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotio
 import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
 import { movingAt, type Activity } from '@endou/core/model';
 import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
-import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, type Theme } from '@endou/core/story/themes';
+import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
-import { computeSplits, elevationProfile, type Split, type SplitBy } from '@endou/core/splits';
+import { computeSplits, elevationProfile, relativeSpeeds, type Split, type SplitBy } from '@endou/core/splits';
 import { formatClock, formatDistance, formatPace, formatReps } from '@endou/core/story/format';
 import {
   GROUP_BADGE_R,
@@ -14,10 +14,11 @@ import {
   LEFT_BADGE_X,
   partialPolyline,
   RIGHT_BADGE_X,
+  WHOLE_ROUTE_BOX,
   type GroupPiece,
   type Piece,
 } from '@endou/core/story/piecesLayout';
-import { pathBetween } from '@endou/core/story/route';
+import { dotXY, pathBetween } from '@endou/core/story/route';
 import {
   activityTitle,
   endFrame,
@@ -28,6 +29,7 @@ import {
   stepProgress,
   WIDTH,
   type Beat,
+  type Pacing,
   type StoryLength,
 } from '@endou/core/story/timeline';
 import {
@@ -80,7 +82,10 @@ export type PiecesStoryProps = {
   /** Animation effects per section; the defaults when left out. */
   effects?: StoryEffects;
   length: StoryLength;
+  /** Split by split in the palette (the default), or the whole route as one line with its splits charted under it. */
+  draw?: RouteDraw;
 };
+export type RouteDraw = 'splits' | 'whole';
 /** Frames between one piece setting off and the next, so they arrive almost together. */
 const STAGGER_FRAMES = 4;
 /** However many pieces there are, the last one sets off within this many frames of the first. */
@@ -114,22 +119,28 @@ const TOTALS_ROWS_HEIGHT = 270;
 
 const stroke = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-/** Frame the totals card arrives: a workout's at 6 s, the pieces' at 10 s, or sooner in a shorter story. */
-export function piecesTotalsStart({
+/** Whether the story shows a workout's groups of reps, once each, instead of every lap. */
+const showsGroups = ({
   activity,
   splitBy,
-  length,
-}: Pick<PiecesStoryProps, 'activity' | 'splitBy' | 'length'>) {
-  const start = splitBy === 'laps' && isWorkout(activity) ? WORKOUT_TOTALS_START : TOTALS_START;
-  return Math.max(0, Math.min(start, pacing(length).outroEnd));
+  theme,
+  draw,
+}: Pick<PiecesStoryProps, 'activity' | 'splitBy' | 'theme' | 'draw'>) =>
+  theme.layout === 'pieces' && draw !== 'whole' && splitBy === 'laps' && isWorkout(activity);
+
+/** Frame the totals card arrives: a workout's at 6 s, the others' at 10 s, or sooner in a shorter story. */
+export function piecesTotalsStart(props: Pick<PiecesStoryProps, 'activity' | 'splitBy' | 'theme' | 'draw' | 'length'>) {
+  const start = showsGroups(props) ? WORKOUT_TOTALS_START : TOTALS_START;
+  return Math.max(0, Math.min(start, pacing(props.length).outroEnd));
 }
 
 export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, effects, ...props }) => (
   <StoryProviders theme={theme} maxHr={maxHr} effects={effects}>
-    {/* A workout split by laps shows its groups of reps, once each, instead of every lap. */}
     {theme.layout === 'wire' ? (
       <Wire {...props} />
-    ) : props.splitBy === 'laps' && isWorkout(props.activity) ? (
+    ) : props.draw === 'whole' ? (
+      <Whole {...props} />
+    ) : showsGroups({ ...props, theme }) ? (
       <Workout {...props} />
     ) : (
       <Pieces {...props} />
@@ -138,7 +149,12 @@ export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, effects,
 );
 
 /** The fade-in, and the finished artwork shrinking up to make room for the totals. */
-function useOutro(frame: number, beat: Beat, totalsStart: number) {
+function useOutro(
+  frame: number,
+  beat: Beat,
+  totalsStart: number,
+  { center = ART_CENTER, to = OUTRO_SCALE, toY = OUTRO_CENTER_Y } = {},
+) {
   // The 5-second card fades in slowly, all at once.
   const fadeIn = interpolate(frame, [0, beat === 'card' ? CARD_FADE : 18], [0, 1], { extrapolateRight: 'clamp' });
   // Without a journey the totals arrive with the artwork already in its place above them.
@@ -150,9 +166,9 @@ function useOutro(frame: number, beat: Beat, totalsStart: number) {
           extrapolateRight: 'clamp',
           easing: Easing.inOut(Easing.cubic),
         });
-  const scale = 1 - (1 - OUTRO_SCALE) * outro;
-  const cy = ART_CENTER[1] + (OUTRO_CENTER_Y - ART_CENTER[1]) * outro;
-  const artTransform = `translate(${ART_CENTER[0]} ${cy}) scale(${scale}) translate(${-ART_CENTER[0]} ${-ART_CENTER[1]})`;
+  const scale = 1 - (1 - to) * outro;
+  const cy = center[1] + (toY - center[1]) * outro;
+  const artTransform = `translate(${center[0]} ${cy}) scale(${scale}) translate(${-center[0]} ${-center[1]})`;
   return { fadeIn, outro, scale, cy, artTransform };
 }
 
@@ -208,7 +224,19 @@ function rangesCenter(map: StoryMap, ranges: [number, number][]): [number, numbe
 const drawnEnd = (a: number, b: number, draw: number) => (draw >= 1 ? b : a + Math.max(2, Math.ceil((b - a) * draw)));
 
 /** The street map moves and shrinks with the artwork; its edges are already faded into the background. */
-function Basemap({ map, scale, cy, opacity }: { map: StoryMap; scale: number; cy: number; opacity: number }) {
+function Basemap({
+  map,
+  scale,
+  cy,
+  opacity,
+  center = ART_CENTER,
+}: {
+  map: StoryMap;
+  scale: number;
+  cy: number;
+  opacity: number;
+  center?: [number, number];
+}) {
   const basemap = map.layers[0];
   if (!basemap) return null;
   return (
@@ -220,7 +248,7 @@ function Basemap({ map, scale, cy, opacity }: { map: StoryMap; scale: number; cy
         width: basemap.rect.w,
         height: basemap.rect.h,
         transformOrigin: '0 0',
-        transform: `translate(${ART_CENTER[0]}px, ${cy}px) scale(${scale}) translate(${basemap.rect.x - ART_CENTER[0]}px, ${basemap.rect.y - ART_CENTER[1]}px)`,
+        transform: `translate(${center[0]}px, ${cy}px) scale(${scale}) translate(${basemap.rect.x - center[0]}px, ${basemap.rect.y - center[1]}px)`,
         opacity,
       }}
     >
@@ -481,8 +509,283 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
   );
 }
 
+/** Frames the route takes to draw in a full story when it is drawn whole, as one line. */
+const WHOLE_DRAW_FRAMES = Math.round(7 * FPS);
+/** The route drawn whole is centred in its box, and on the closing card shrinks less than the pieces do. */
+const WHOLE_OUTRO = {
+  center: [WIDTH / 2, (WHOLE_ROUTE_BOX[0][1] + WHOLE_ROUTE_BOX[1][1]) / 2] as [number, number],
+  to: 0.72,
+  toY: 720,
+};
+
+/**
+ * How far a route drawn as one line has got. A full story draws it in by time over `frames`, a steps story
+ * lands each split whole, one after another, and the shorter stories start with it finished.
+ */
+function useRouteDraw(activity: Activity, splits: Split[], frame: number, p: Pacing, frames: number) {
+  const steps = p.beat === 'steps';
+  const first = splits[0].firstPoint;
+  const last = splits[splits.length - 1].lastPoint;
+  const startT = splits[0].start;
+  const duration = splits[splits.length - 1].end - startT;
+  const stagger = Math.min(STEP_STAGGER_FRAMES, STEP_SPREAD_FRAMES / Math.max(1, splits.length - 1));
+  const stepIn = (k: number) => (steps ? stepProgress(frame - (p.introEnd + k * stagger), stagger) : 1);
+  const drawEnd = steps ? p.introEnd + (splits.length - 1) * stagger + WIRE_STEP_FADE : p.introEnd + frames;
+  const progress = Easing.inOut(Easing.cubic)(
+    interpolate(frame, [p.introEnd, drawEnd], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+  );
+  /** How far the route has drawn, as a fractional point index. */
+  const reach = useMemo(() => {
+    if (steps || progress >= 1) return last;
+    if (progress <= 0) return first;
+    const { i, frac } = pointAt(activity, startT + duration * progress);
+    return Math.max(first, Math.min(last, i + frac));
+  }, [steps, progress, activity, first, last, startT, duration]);
+  /** How much of split `k` is done: as the line runs through it, or as it lands in a steps story. */
+  const ran = (k: number) => {
+    if (steps) return stepIn(k);
+    const s = splits[k];
+    return Math.max(0, Math.min(1, (startT + duration * progress - s.start) / Math.max(1e-6, s.end - s.start)));
+  };
+  return {
+    steps,
+    first,
+    last,
+    duration,
+    progress,
+    reach,
+    stepIn,
+    ran,
+    drawing: !steps && progress > 0 && progress < 1,
+  };
+}
+
+/** The splits chart's bars run along the palette from slow to fast; rests are dimmed. */
+function useChartColors(splits: Split[]) {
+  const t = useTheme();
+  return useMemo(() => relativeSpeeds(splits).map((rel) => (rel === null ? dim(t, 0.45) : ramp(t, rel))), [splits, t]);
+}
+
+/**
+ * The route drawn whole: one line in the theme's accent, drawing in as it was covered, with nothing flying
+ * in to land on it, so a route that crosses itself stays readable. The splits are charted under it instead.
+ */
+function Whole({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
+  const frame = useCurrentFrame();
+  const t = useTheme();
+  const p = pacing(length);
+  const totalsStart = Math.min(TOTALS_START, p.outroEnd);
+  const splits = useMemo(() => computeSplits(activity, splitBy), [activity, splitBy]);
+  const colors = useChartColors(splits);
+  const d = useRouteDraw(activity, splits, frame, p, WHOLE_DRAW_FRAMES);
+  const ghost = useMemo(() => pathBetween(map, d.first, d.last), [map, d.first, d.last]);
+  const { fadeIn, outro, scale, cy, artTransform } = useOutro(frame, p.beat, totalsStart, WHOLE_OUTRO);
+  const started = frame >= p.introEnd;
+  const head = d.drawing ? dotXY(map, Math.floor(d.reach), d.reach % 1) : null;
+  /**
+   * The line as stretches: neighbouring splits of one colour that are fully in join into one path, so its
+   * casing never cuts across the line where they meet. It is drawn up to the head.
+   */
+  const stretches: { from: number; to: number; color: string; opacity: number }[] = [];
+  splits.forEach((s, k) => {
+    const opacity = d.stepIn(k);
+    if (opacity <= 0 || d.reach <= s.firstPoint) return;
+    const color = s.rest ? dim(t, 0.4) : t.accent;
+    // Each stretch reaches into the next split, so the line has no gaps.
+    const to = Math.min(map.xs.length, Math.min(s.lastPoint, Math.floor(d.reach)) + 1);
+    const prev = stretches[stretches.length - 1];
+    if (prev && prev.color === color && prev.opacity === 1 && opacity === 1 && prev.to > s.firstPoint) prev.to = to;
+    else stretches.push({ from: s.firstPoint, to, color, opacity });
+  });
+
+  return (
+    <AbsoluteFill style={storyRoot(t)}>
+      <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[WHOLE_OUTRO.center[0], cy]} />
+      <Basemap map={map} scale={scale} cy={cy} opacity={fadeIn} center={WHOLE_OUTRO.center} />
+      <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
+        <g transform={artTransform} opacity={fadeIn}>
+          <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10} />
+          {stretches.map((s) => (
+            <g key={s.from} opacity={s.opacity}>
+              <RouteStroke
+                d={pathBetween(map, s.from, s.to, s.to - 1 === Math.floor(d.reach) ? head : null)}
+                color={s.color}
+                width={10}
+              />
+            </g>
+          ))}
+          {head && (
+            <g>
+              <circle cx={head[0]} cy={head[1]} r={18} fill={t.accent} opacity={0.25} />
+              <circle cx={head[0]} cy={head[1]} r={8} fill={t.ink} />
+            </g>
+          )}
+        </g>
+      </svg>
+
+      <Header
+        activity={activity}
+        map={map}
+        seconds={movingAt(activity, d.duration * d.progress)}
+        fade={1 - outro}
+        labelIn={p.beat === 'card' ? fadeIn : 1}
+      />
+
+      {outro < 1 && (
+        <>
+          <SplitsChart
+            splits={splits}
+            kind={activity.legs[0].kind}
+            colors={colors}
+            ran={d.ran}
+            showHr={showHr}
+            opacity={(started ? 1 : 0) * (1 - outro)}
+          />
+          <LiveStats
+            activity={activity}
+            splits={splits}
+            progress={d.progress}
+            opacity={(started ? 1 : 0) * (1 - outro)}
+          />
+        </>
+      )}
+      {frame >= totalsStart && (
+        <Totals
+          activity={activity}
+          splits={splits}
+          colors={colors}
+          showHr={showHr}
+          beat={p.beat}
+          frame={frame - totalsStart}
+        />
+      )}
+    </AbsoluteFill>
+  );
+}
+
+/** The splits chart under a route drawn whole: its top, the readout line, and the bars' height. */
+const CHART_TOP = 1150;
+const CHART_READOUT = 72;
+const CHART_BARS = 150;
+/** A bar is at least this share of a typical split's width, so a standing rest still shows. */
+const CHART_MIN_SHARE = 0.3;
+/** Past this many splits only every fifth bar is numbered. */
+const CHART_LABEL_ALL = 21;
+
+/**
+ * One bar per split, as wide as it was long and as tall as it was fast. Every bar waits as a faint outline
+ * and fills from the left as the route runs through its split. The line above reads out the split being run,
+ * and the fastest once the route is done.
+ */
+function SplitsChart({
+  splits,
+  kind,
+  colors,
+  ran,
+  showHr,
+  opacity,
+}: {
+  splits: Split[];
+  kind: Activity['legs'][number]['kind'];
+  colors: string[];
+  ran: (k: number) => number;
+  showHr: boolean;
+  opacity: number;
+}) {
+  const t = useTheme();
+  const hrColor = useHrColor();
+  const rel = useMemo(() => relativeSpeeds(splits), [splits]);
+  const width = WIDTH - 2 * SIDE;
+  const gap = splits.length > 30 ? 3 : 6;
+  const bars = useMemo(() => {
+    const sorted = splits.map((s) => s.distance).sort((a, b) => a - b);
+    const typical = sorted[Math.floor(sorted.length / 2)] || 1;
+    const weights = splits.map((s) => Math.max(s.distance, typical * CHART_MIN_SHARE));
+    const total = weights.reduce((a, b) => a + b, 0);
+    const room = width - gap * (splits.length - 1);
+    let x = 0;
+    return weights.map((wt, k) => {
+      const w = (wt / total) * room;
+      const h = (rel[k] === null ? 0.12 : 0.3 + 0.7 * rel[k]!) * CHART_BARS;
+      const bar = { x, w, h };
+      x += w + gap;
+      return bar;
+    });
+  }, [splits, rel, width, gap]);
+  const fills = splits.map((_, k) => ran(k));
+  const done = fills.every((f) => f >= 1);
+  const fastest = splits.reduce((best, s, k) => (!s.rest && s.speed > splits[best].speed ? k : best), 0);
+  let shown = 0;
+  fills.forEach((f, k) => f > 0 && (shown = k));
+  if (done) shown = fastest;
+  const split = splits[shown];
+  const pace = formatPace(kind, split.speed);
+  const hr = showHr ? split.avgHr : null;
+  const labelEvery = splits.length <= CHART_LABEL_ALL ? 1 : 5;
+  const size = 56;
+
+  return (
+    <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: CHART_TOP, opacity }}>
+      <div style={{ height: CHART_READOUT, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <span style={{ display: 'flex', alignItems: 'baseline', gap: 20 }}>
+          <span style={{ ...smallCaps(t), color: colors[shown] }}>
+            {done ? 'FASTEST · ' : ''}
+            {split.label}
+          </span>
+          {split.rest ? (
+            <span style={display(t, 'bold', size)}>{formatClock(split.end - split.start, false)}</span>
+          ) : (
+            <span style={display(t, 'bold', size)}>
+              {pace.value}
+              <span style={{ ...display(t, 'medium', size * 0.46), color: dim(t, 0.6), marginLeft: 6 }}>
+                {pace.unit}
+              </span>
+            </span>
+          )}
+        </span>
+        {hr !== null && (
+          <span style={{ ...display(t, 'bold', size), color: hrColor(hr) }}>
+            {hr}
+            <span style={{ ...display(t, 'medium', size * 0.46), color: dim(t, 0.6), marginLeft: 6 }}>bpm</span>
+          </span>
+        )}
+      </div>
+      <svg width={width} height={CHART_BARS + 44} style={{ display: 'block', overflow: 'visible' }}>
+        {bars.map(({ x, w, h }, k) => {
+          const s = splits[k];
+          const top = CHART_BARS - h;
+          const rx = Math.min(6, w / 3);
+          const filled = w * fills[k];
+          return (
+            <g key={k}>
+              <rect x={x} y={top} width={w} height={h} rx={rx} fill={dim(t, 0.1)} />
+              {filled > 0 && (
+                <rect x={x} y={top} width={filled} height={h} rx={Math.min(rx, filled / 2)} fill={colors[k]} />
+              )}
+              {k === shown && fills[k] > 0 && <circle cx={x + w / 2} cy={top - 14} r={5} fill={t.ink} />}
+              {(k + 1) % labelEvery === 0 && w >= 14 && (
+                <text
+                  x={x + w / 2}
+                  y={CHART_BARS + 34}
+                  textAnchor="middle"
+                  {...svgDisplay(t, 'medium', 24)}
+                  fill={dim(t, k === shown ? 0.9 : 0.5)}
+                >
+                  {s.rest ? 'R' : s.label.replace(/^(KM|LAP) /, '')}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
 /** Where the wireframe route fits, all the way round the turntable; the grid and map around it may run past. */
 const WIRE_BOX = { x: 90, y: 500, w: 900, h: 880 };
+/** Drawn whole, the route fits above its splits chart. */
+const WIRE_WHOLE_BOX = { x: 90, y: 480, w: 900, h: 640 };
 /** Where the route sits on the closing card: the room between the header and the totals. */
 const WIRE_CARD_BOX = { x: 90, y: 480, w: 900, h: 500 };
 /**
@@ -498,9 +801,14 @@ function wireFrame(fit: WireFit) {
 }
 
 /** The route-space area the wireframe's map must cover to fill the screen, for fetching its tiles. */
-export function wireMapCover(activity: Activity, xs: (number | null)[], ys: (number | null)[]) {
+export function wireMapCover(
+  activity: Activity,
+  xs: (number | null)[],
+  ys: (number | null)[],
+  draw: RouteDraw = 'splits',
+) {
   const model = wireModel(activity.points, xs, ys);
-  const viewAt = wireView(model, WIRE_BOX);
+  const viewAt = wireView(model, draw === 'whole' ? WIRE_WHOLE_BOX : WIRE_BOX);
   return wireRouteRect(model, wireCover(viewAt, wireFrame(wireCardFit(model, viewAt, WIRE_CARD_BOX))));
 }
 /** The map around the grid draws at these shares of the strength it has on the grid: the near ring, then the edge. */
@@ -520,22 +828,23 @@ const NAME_FADE = 70;
 const NAME_TOP = 470;
 const NAME_BOTTOM = LIVE_TOP - 40;
 const NAME_SIDE = 150;
-/** Where names may sit on the closing card, so they are picked from what is on screen. */
-const NAME_BOX = {
+/** Where names may sit as the story plays, above `bottom`, so they are picked from what is on screen. */
+const nameRoom = (bottom: number) => ({
   x: NAME_SIDE + 60,
   y: NAME_TOP + 20,
   w: WIDTH - 2 * NAME_SIDE - 120,
-  h: NAME_BOTTOM - NAME_TOP - 40,
-};
+  h: bottom - NAME_TOP - 40,
+});
 /** Where names may sit on the closing card's screen, between the header and the totals. */
 const NAME_CARD = { x: NAME_SIDE, y: 470, w: WIDTH - 2 * NAME_SIDE, h: 500 };
 
-/** Names sit where they are clear as the story plays (`NAME_BOX`) and on the closing card, in the artwork's pixels. */
-function nameBox(fit: WireFit) {
-  const x0 = Math.max(NAME_BOX.x, (NAME_CARD.x - fit.x) / fit.scale);
-  const y0 = Math.max(NAME_BOX.y, (NAME_CARD.y - fit.y) / fit.scale);
-  const x1 = Math.min(NAME_BOX.x + NAME_BOX.w, (NAME_CARD.x + NAME_CARD.w - fit.x) / fit.scale);
-  const y1 = Math.min(NAME_BOX.y + NAME_BOX.h, (NAME_CARD.y + NAME_CARD.h - fit.y) / fit.scale);
+/** Names sit where they are clear as the story plays (`nameRoom`) and on the closing card, in the artwork's pixels. */
+function nameBox(fit: WireFit, bottom: number) {
+  const room = nameRoom(bottom);
+  const x0 = Math.max(room.x, (NAME_CARD.x - fit.x) / fit.scale);
+  const y0 = Math.max(room.y, (NAME_CARD.y - fit.y) / fit.scale);
+  const x1 = Math.min(room.x + room.w, (NAME_CARD.x + NAME_CARD.w - fit.x) / fit.scale);
+  const y1 = Math.min(room.y + room.h, (NAME_CARD.y + NAME_CARD.h - fit.y) / fit.scale);
   return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
 }
 
@@ -543,20 +852,23 @@ function nameBox(fit: WireFit) {
  * The wireframe: no map. The route stands up in 3D by its own altitude over a ground grid, drawing split
  * by split in the theme's palette with thin drop lines under it, while it slowly turns like an object on a
  * turntable. The camera keeps its distance and never follows the route, so it is never a flyover.
+ * Drawn whole, the route is one line in the accent with no split marks, and the splits are charted under it.
  */
-function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
+function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
-  const steps = p.beat === 'steps';
+  const whole = draw === 'whole';
   const totalsStart = Math.min(TOTALS_START, p.outroEnd);
   const splits = useMemo(() => computeSplits(activity, splitBy), [activity, splitBy]);
   const colors = useMemo(() => {
     let n = 0;
-    return splits.map((s) => (s.rest ? dim(t, 0.4) : t.palette[n++ % t.palette.length]));
-  }, [splits, t]);
+    return splits.map((s) => (s.rest ? dim(t, 0.4) : whole ? t.accent : t.palette[n++ % t.palette.length]));
+  }, [splits, t, whole]);
+  const chartColors = useChartColors(splits);
+  const nameBottom = whole ? CHART_TOP - 40 : NAME_BOTTOM;
   const model = useMemo(() => wireModel(activity.points, map.xs, map.ys), [activity, map]);
-  const viewAt = useMemo(() => wireView(model, WIRE_BOX), [model]);
+  const viewAt = useMemo(() => wireView(model, whole ? WIRE_WHOLE_BOX : WIRE_BOX), [model, whole]);
   const v = viewAt(wireYaw(frame, length));
   const grid = useMemo(() => wireGrid(model, v), [model, v]);
   const fit = useMemo(() => wireCardFit(model, viewAt, WIRE_CARD_BOX), [model, viewAt]);
@@ -568,32 +880,22 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
   const far = wireSketchPaths(v, sketch.far);
   const edge = wireSketchPaths(v, sketch.edge);
   const names = useMemo(
-    () => wireLabels(model, map.sketch, map.areaName, viewAt(wireYaw(endFrame(length), length)), nameBox(fit)),
-    [model, map, viewAt, length, fit],
+    () =>
+      wireLabels(model, map.sketch, map.areaName, viewAt(wireYaw(endFrame(length), length)), nameBox(fit, nameBottom)),
+    [model, map, viewAt, length, fit, nameBottom],
   );
   const parkTint = useMemo(() => mapColors(t).park, [t]);
   // With the streets drawn, the grid steps back to a faint frame of reference.
   const gridStrength = near.street || near.major ? 0.5 : 1;
 
-  const first = splits[0].firstPoint;
-  const last = splits[splits.length - 1].lastPoint;
-  const startT = splits[0].start;
-  const duration = splits[splits.length - 1].end - startT;
   // A steps story lands each split whole, one after another; a full one draws the route in.
-  const stagger = Math.min(STEP_STAGGER_FRAMES, STEP_SPREAD_FRAMES / Math.max(1, splits.length - 1));
-  const stepIn = (k: number) => (steps ? stepProgress(frame - (p.introEnd + k * stagger), stagger) : 1);
-  const drawEnd = steps ? p.introEnd + (splits.length - 1) * stagger + WIRE_STEP_FADE : p.introEnd + WIRE_DRAW_FRAMES;
-  const progress = Easing.inOut(Easing.cubic)(
-    interpolate(frame, [p.introEnd, drawEnd], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
+  const { first, duration, progress, reach, stepIn, ran, drawing } = useRouteDraw(
+    activity,
+    splits,
+    frame,
+    p,
+    whole ? WHOLE_DRAW_FRAMES : WIRE_DRAW_FRAMES,
   );
-  /** How far the route has drawn, as a fractional point index. */
-  const reach = useMemo(() => {
-    if (steps || progress >= 1) return last;
-    if (progress <= 0) return first;
-    const { i, frac } = pointAt(activity, startT + duration * progress);
-    return Math.max(first, Math.min(last, i + frac));
-  }, [steps, progress, activity, first, last, startT, duration]);
-  const drawing = !steps && progress > 0 && progress < 1;
   const head = drawing ? wirePointAt(model, reach) : null;
   const started = frame >= p.introEnd;
   const { fadeIn, outro } = useOutro(frame, p.beat, totalsStart);
@@ -642,7 +944,7 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
           {/* Names stay upright, pinned to their spot on the ground as it turns. */}
           {names.map((n) => {
             const [x, y] = wireScreen(v, [n.at[0], n.at[1], 0]);
-            const room = Math.min(y - NAME_TOP, NAME_BOTTOM - y, x - NAME_SIDE, WIDTH - NAME_SIDE - x);
+            const room = Math.min(y - NAME_TOP, nameBottom - y, x - NAME_SIDE, WIDTH - NAME_SIDE - x);
             const a = NAME_STRENGTH[n.ring] * Math.max(0, Math.min(1, room / NAME_FADE + 1));
             if (a <= 0) return null;
             const text = {
@@ -692,7 +994,7 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
           {splits.map((s, k) => {
             const at = model.pts[Math.min(s.lastPoint, model.pts.length - 1)];
             const u = stepIn(k);
-            if (s.rest || !at || reach < s.lastPoint || u <= 0 || k === splits.length - 1) return null;
+            if (whole || s.rest || !at || reach < s.lastPoint || u <= 0 || k === splits.length - 1) return null;
             const [x, y] = wireScreen(v, at);
             const label = s.label.replace(/^(KM|LAP) /, '');
             return (
@@ -724,6 +1026,16 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
         labelIn={p.beat === 'card' ? fadeIn : 1}
       />
 
+      {outro < 1 && whole && (
+        <SplitsChart
+          splits={splits}
+          kind={activity.legs[0].kind}
+          colors={chartColors}
+          ran={ran}
+          showHr={showHr}
+          opacity={(started ? 1 : 0) * (1 - outro)}
+        />
+      )}
       {outro < 1 && (
         <LiveStats activity={activity} splits={splits} progress={progress} opacity={(started ? 1 : 0) * (1 - outro)} />
       )}
@@ -732,7 +1044,7 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
         <Totals
           activity={activity}
           splits={splits}
-          colors={colors}
+          colors={whole ? chartColors : colors}
           showHr={showHr}
           beat={p.beat}
           frame={frame - totalsStart}
