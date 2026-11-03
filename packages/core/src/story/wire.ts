@@ -562,7 +562,7 @@ const MAX_LABELS = 4;
 /** Names keep at least this far apart, as a share of the grid's size. */
 const LABEL_GAP = 0.2;
 /** Names are drawn this big, upright and spaced out, centred over their spot; the route keeps this far off them. */
-export const WIRE_LABEL_SIZE = 22;
+export const WIRE_LABEL_SIZE = 26;
 const LABEL_CHAR = WIRE_LABEL_SIZE * 0.85;
 const LABEL_PAD = 12;
 
@@ -576,7 +576,7 @@ export type WireLabel = {
 
 /**
  * The few names worth showing, once per story: the parks, water and main roads the sketch draws, closest
- * to the route first, each once, at its spot nearest the route that is on screen (inside `frame`) on the
+ * to the route first, then its streets, each once, at its spot nearest the route that is on screen (inside `frame`) on the
  * closing card, seen from `end`; spaced apart, with the text clear of the route on that card, and never the
  * area name the header shows (`skip`).
  */
@@ -615,7 +615,8 @@ export function wireLabels(
       return { l, x, y, d: Math.min(...route.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
     })
     .filter(({ x, y }) => inside(edge, x, y) && onScreen(x, y))
-    .sort((a, b) => a.d - b.d);
+    // Streets only fill in where no park, water or main road fits.
+    .sort((a, b) => Number(a.l.kind === 'street') - Number(b.l.kind === 'street') || a.d - b.d);
   const picked: WireLabel[] = [];
   for (const { l, x, y } of spots) {
     if (picked.length >= MAX_LABELS) break;

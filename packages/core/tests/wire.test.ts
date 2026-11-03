@@ -361,7 +361,7 @@ describe('map sketch', () => {
     expect(wireSketchPaths(wireView(m, BOX)(0), sketch.near).area).toMatch(/Z$/);
   });
 
-  test('names: closest to the route first, once each, spaced apart, off the route, never the header area', () => {
+  test('names: closest to the route first, streets last, once each, spaced apart, off the route, never the header area', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
     const road = (text: string, x: number, y: number) => ({ kind: 'road' as const, text, x, y });
@@ -379,6 +379,7 @@ describe('map sketch', () => {
           road('Far away', 90000, 90000),
           { kind: 'water', text: 'Ilisos', x: 700, y: 250 },
           road('Vouliagmenis', 250, -500),
+          { kind: 'street', text: 'Lofou', x: 250, y: 130 },
         ],
       },
       'athens',
@@ -386,9 +387,10 @@ describe('map sketch', () => {
       { x: -1e5, y: -1e5, w: 2e5, h: 2e5 },
     );
     // Kifisias once, at its spot nearest the route; Ilisos sits on that spot, so it gives way.
-    expect(labels.map((l) => l.text)).toEqual(['Kifisias', 'National Garden', 'Vouliagmenis']);
-    expect(labels.map((l) => l.ring)).toEqual(['far', 'near', 'edge']);
-    expect(labels.map((l) => l.kind)).toEqual(['road', 'park', 'road']);
+    // The street is the closest of all, but waits for the rest.
+    expect(labels.map((l) => l.text)).toEqual(['Kifisias', 'National Garden', 'Vouliagmenis', 'Lofou']);
+    expect(labels.map((l) => l.ring)).toEqual(['far', 'near', 'edge', 'near']);
+    expect(labels.map((l) => l.kind)).toEqual(['road', 'park', 'road', 'street']);
   });
 
   test('the route alone sets the zoom, so it fills the box', () => {

@@ -480,7 +480,7 @@ function thinLines(
 
 /**
  * The names of what the sketch draws, where the tiles put them: parks at their label point, lakes and seas
- * at theirs, and rivers and main roads at a spot every so often along them. Nothing the sketch doesn't draw.
+ * at theirs, and rivers, main roads and streets at a spot every so often along them. Nothing the sketch doesn't draw.
  */
 function sketchLabels(master: ReturnType<typeof geoMercator>, features: TileFeature[]): SketchLabel[] {
   const seen = new Set<string>();
@@ -494,7 +494,9 @@ function sketchLabels(master: ReturnType<typeof geoMercator>, features: TileFeat
           ? 'water'
           : f.layer === 'transportation_name' && f.type === 2 && SKETCH_MAJOR.has(cls)
             ? 'road'
-            : null;
+            : f.layer === 'transportation_name' && f.type === 2 && SKETCH_STREETS.has(cls)
+              ? 'street'
+              : null;
     const text = kind && (nameOf(f) || (kind === 'road' ? String(f.props.ref ?? '').trim() : ''));
     if (!kind || !text) continue;
     for (const line of f.geometry) {
