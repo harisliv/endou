@@ -31,6 +31,7 @@ import {
   type StoryLength,
 } from '@endou/core/story/timeline';
 import {
+  wireCover,
   wireCurtain,
   wireDrop,
   wireGrid,
@@ -39,6 +40,7 @@ import {
   wireModel,
   wirePointAt,
   wireRoute,
+  wireRouteRect,
   wireScreen,
   wireSketch,
   wireSketchPaths,
@@ -479,9 +481,25 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
 
 /** Where the wireframe route fits, all the way round the turntable; the grid and map around it may run past. */
 const WIRE_BOX = { x: 90, y: 500, w: 900, h: 880 };
+/**
+ * The screen as the artwork sees it once it has shrunk for the totals, which shows the most ground: the
+ * map reaches this far, so it fills the screen from the first frame to the closing card.
+ */
+const WIRE_FRAME = {
+  x: ART_CENTER[0] - ART_CENTER[0] / OUTRO_SCALE,
+  y: ART_CENTER[1] - OUTRO_CENTER_Y / OUTRO_SCALE,
+  w: WIDTH / OUTRO_SCALE,
+  h: HEIGHT / OUTRO_SCALE,
+};
+
+/** The route-space area the wireframe's map must cover to fill the screen, for fetching its tiles. */
+export function wireMapCover(activity: Activity, xs: (number | null)[], ys: (number | null)[]) {
+  const model = wireModel(activity.points, xs, ys);
+  return wireRouteRect(model, wireCover(wireView(model, WIRE_BOX), WIRE_FRAME));
+}
 /** The map around the grid draws at these shares of the strength it has on the grid: the near ring, then the edge. */
-const FAR_SKETCH = 0.35;
-const EDGE_SKETCH = 0.14;
+const FAR_SKETCH = 0.6;
+const EDGE_SKETCH = 0.38;
 /** Frames the wireframe takes to draw in a full story. */
 const WIRE_DRAW_FRAMES = Math.round(5 * FPS);
 /** In a steps story, frames each split takes to fade in. */
@@ -524,7 +542,7 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
   const viewAt = useMemo(() => wireView(model, WIRE_BOX), [model]);
   const v = viewAt(wireYaw(frame, length));
   const grid = useMemo(() => wireGrid(model, v), [model, v]);
-  const sketch = useMemo(() => wireSketch(model, map.sketch), [model, map]);
+  const sketch = useMemo(() => wireSketch(model, map.sketch, wireCover(viewAt, WIRE_FRAME)), [model, map, viewAt]);
   const near = wireSketchPaths(v, sketch.near);
   const far = wireSketchPaths(v, sketch.far);
   const edge = wireSketchPaths(v, sketch.edge);
@@ -686,6 +704,7 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
       {outro < 1 && (
         <LiveStats activity={activity} splits={splits} progress={progress} opacity={(started ? 1 : 0) * (1 - outro)} />
       )}
+      {outro < 1 && map.sketch && <MapCorner opacity={fadeIn * (1 - outro)} />}
       {frame >= totalsStart && (
         <Totals
           activity={activity}
@@ -881,6 +900,19 @@ function MapCredit({ style }: { style: React.CSSProperties }) {
       }}
     >
       © OpenMapTiles · Map data © OpenStreetMap contributors
+    </div>
+  );
+}
+
+/**
+ * While the map fills the screen, OpenStreetMap asks for a credit in its corner; the closing card's
+ * `MapCredit` takes over as this fades.
+ */
+function MapCorner({ opacity }: { opacity: number }) {
+  const t = useTheme();
+  return (
+    <div style={{ position: 'absolute', right: SIDE, bottom: 300, opacity, fontSize: 20, color: dim(t, 0.4) }}>
+      © OpenStreetMap
     </div>
   );
 }

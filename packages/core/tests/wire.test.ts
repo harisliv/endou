@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vite-plus/test';
+import { project, unproject } from '../src/story/scenes/perspective';
 import { endFrame } from '../src/story/timeline';
 import type { SketchLine } from '../src/map/types';
 import {
@@ -6,6 +7,7 @@ import {
   clipRing,
   clipRingToBand,
   splitPolyline,
+  wireCover,
   wireCurtain,
   wireEdgeRect,
   wireFarRect,
@@ -109,6 +111,51 @@ describe('wire camera', () => {
     }
   });
 
+  test('unproject finds the ground point a screen point shows', () => {
+    const { a, xs, ys } = loop(40);
+    const v = wireView(wireModel(a.points, xs, ys), BOX)(0.3);
+    for (const [x, y] of [
+      [0, 0],
+      [-900, 400],
+      [1200, -700],
+    ]) {
+      const [sx, sy] = project(v, x, y, 0);
+      const back = unproject(v, sx, sy)!;
+      expect(back[0]).toBeCloseTo(x, 6);
+      expect(back[1]).toBeCloseTo(y, 6);
+    }
+    // At and above the horizon there is no ground.
+    expect(unproject(v, v.cx, v.cy - v.focal * Math.tan(v.pitch) - 1)).toBeNull();
+  });
+
+  test('the map covers the whole screen at every angle, and reaches past the grid', () => {
+    const { a, xs, ys } = loop(40);
+    const m = wireModel(a.points, xs, ys);
+    const at = wireView(m, BOX);
+    const screen = { x: -400, y: -350, w: 1930, h: 3430 };
+    const cover = wireCover(at, screen);
+    for (let frame = 0; frame <= endFrame(30); frame += 30) {
+      const v = at(wireYaw(frame, 30));
+      for (const [sx, sy] of [
+        [screen.x, screen.y],
+        [screen.x + screen.w, screen.y],
+        [screen.x, screen.y + screen.h],
+        [screen.x + screen.w, screen.y + screen.h],
+      ]) {
+        const [x, y] = unproject(v, sx, sy)!;
+        expect(x).toBeGreaterThan(cover.x0);
+        expect(x).toBeLessThan(cover.x1);
+        expect(y).toBeGreaterThan(cover.y0);
+        expect(y).toBeLessThan(cover.y1);
+      }
+    }
+    expect(cover.x0).toBeLessThan(m.ground.x0);
+    expect(cover.y1).toBeGreaterThan(m.ground.y1);
+    const edge = wireEdgeRect(m, cover);
+    expect(edge.x0).toBeLessThanOrEqual(cover.x0);
+    expect(edge.y1).toBeGreaterThanOrEqual(cover.y1);
+  });
+
   test('far grid lines are deeper than near ones', () => {
     const { a, xs, ys } = loop(0);
     const m = wireModel(a.points, xs, ys);
@@ -194,7 +241,7 @@ describe('map sketch', () => {
     const sketch = wireSketch(
       m,
       lines([
-        ...busy('street', 'near', 600, 10),
+        ...busy('street', 'near', 900, 10),
         ...busy('major', 'near', 40, 10),
         ...busy('water', 'near', 10, 10),
         ...busy('major', 'far', 100, 900),
@@ -206,11 +253,26 @@ describe('map sketch', () => {
     expect(sketch.near.water.length).toBeGreaterThan(0);
   });
 
+  test('over budget, the smallest buildings give way before the main roads out to the screen edge', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    const building = (k: number): SketchLine => ({
+      kind: 'building',
+      zone: 'near',
+      xy: [100, 100 + (k % 300), 101, 100 + (k % 300), 101, 101 + (k % 300), 100, 100 + (k % 300)],
+    });
+    // A main road through the loop and out across both rings, and buildings enough to push the sketch over budget.
+    const road: SketchLine = { kind: 'major', zone: 'far', xy: [-5000, 250, 5500, 250] };
+    const sketch = wireSketch(m, lines([...Array.from({ length: 5600 }, (_, k) => building(k)), road]));
+    expect(sketch.edge.major.length).toBeGreaterThan(0);
+    expect(sketch.near.building.length).toBeLessThan(5600);
+  });
+
   test('over budget, the smallest buildings give way first and the streets stay', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
-    // 15,000 points of small buildings, one big one, and a street: 50 points over.
-    const small = Array.from({ length: 3000 }, (_, k) => ({
+    // 22,000 points of small buildings, one big one, and a street: 50 points over.
+    const small = Array.from({ length: 4400 }, (_, k) => ({
       kind: 'building' as const,
       zone: 'near' as const,
       xy: [
@@ -234,7 +296,7 @@ describe('map sketch', () => {
     };
     const sketch = wireSketch(m, lines([...small, big, street]));
     expect(sketch.near.street).toHaveLength(1);
-    expect(sketch.near.building.length).toBe(3000 - 10 + 1);
+    expect(sketch.near.building.length).toBe(4400 - 10 + 1);
     expect(sketch.near.building.at(-1)![2]).toBeCloseTo(big.xy[2] - m.origin[0]);
   });
 

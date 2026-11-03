@@ -13,7 +13,7 @@ import { endFrame, FPS, HEIGHT, pacing, WIDTH, type StoryLength } from '@endou/c
 import { renderStory, renderStoryStill, toMp4File, toPngFile } from '../export/exportVideo';
 import { buildStoryMap, type AreaLevel, type StoryMap } from '../map/buildMap';
 import { LapStory, type LapStoryProps } from './LapStory';
-import { PiecesStory, piecesTotalsStart, type PiecesStoryProps } from './PiecesStory';
+import { PiecesStory, piecesTotalsStart, wireMapCover, type PiecesStoryProps } from './PiecesStory';
 import { SPLITS_LABEL_BOX, SPLITS_ROUTE_BOX, SplitsStory, type SplitsStoryProps } from './SplitsStory';
 
 export type Story =
@@ -74,7 +74,7 @@ export function buildRouteMap(
     trimMeters,
     fit: workout ? (mainSpan(activity) ?? undefined) : undefined,
     basemap: !wire,
-    sketch: wire,
+    sketch: wire ? { cover: (xs, ys) => wireMapCover(activity, xs, ys) } : undefined,
     colors: mapColors(theme),
     fade: pieces && !wire ? { box, feather: PIECES_MAP_FEATHER } : undefined,
   });

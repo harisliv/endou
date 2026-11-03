@@ -28,6 +28,24 @@ export function project(v: View, x: number, y: number, z = 0): [number, number] 
   return [v.cx + (v.focal * rx) / depth, v.cy - (v.focal * up) / depth];
 }
 
+/** The ground point (z = 0) a screen point shows, or null when it is at or above the horizon. */
+export function unproject(v: View, sx: number, sy: number): [number, number] | null {
+  const u = (sx - v.cx) / v.focal;
+  const w = (v.cy - sy) / v.focal;
+  const cp = Math.cos(v.pitch);
+  const sp = Math.sin(v.pitch);
+  const below = sp - w * cp;
+  if (below <= 1e-6) return null;
+  const dy = (v.dist * sp * (cp + w * sp)) / below;
+  const depth = dy * cp + v.dist * sp * sp;
+  if (depth <= 1e-6) return null;
+  const rx = u * depth;
+  const ry = dy - v.dist * cp;
+  const c = Math.cos(v.yaw);
+  const s = Math.sin(v.yaw);
+  return [rx * c + ry * s, -rx * s + ry * c];
+}
+
 /** Focal length and centre that keep `outline` inside `box` at every yaw in `yaws`. */
 export function fitView(
   outline: [number, number][],

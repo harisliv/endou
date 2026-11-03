@@ -28,8 +28,11 @@ export type MapOptions = {
   fit?: [number, number];
   /** False skips drawing the street map; only the route projection and place name are built. */
   basemap?: boolean;
-  /** Also collect the streets and water around the route as thin lines (`StoryMap.sketch`), for the wireframe. */
-  sketch?: boolean;
+  /**
+   * Also collect the streets and water around the route as thin lines (`StoryMap.sketch`), for the wireframe,
+   * out to `cover`: the route-space area its screen shows, given the route's projected points.
+   */
+  sketch?: { cover: (xs: (number | null)[], ys: (number | null)[]) => Rect };
   colors?: MapColors;
   /** Fades the map out beyond this rectangle, over `feather` pixels, so it can float on the background. */
   fade?: { box: [[number, number], [number, number]]; feather: number };
@@ -286,7 +289,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     xs,
     ys,
     areaName: opts.areaLevel === 'hidden' ? null : pickArea(allLabels, center, opts.areaLevel),
-    sketch: opts.sketch ? await sketchMap(master, xs, ys, labelFeatures) : undefined,
+    sketch: opts.sketch ? await sketchMap(master, xs, ys, labelFeatures, opts.sketch.cover(xs, ys)) : undefined,
   };
 }
 
@@ -331,6 +334,7 @@ async function sketchMap(
   xs: (number | null)[],
   ys: (number | null)[],
   labelFeatures: TileFeature[],
+  cover: Rect,
 ): Promise<Sketch> {
   let x0 = Infinity,
     y0 = Infinity,
@@ -356,7 +360,16 @@ async function sketchMap(
     return { west, south, east, north };
   };
   const near = bboxFor(SKETCH_NEAR_PAD);
-  const far = bboxFor(SKETCH_FAR_PAD);
+  // The far ring reaches out to whatever the screen shows, which the turning, tilted view stretches well past the route.
+  const [west, north] = master.invert!([
+    Math.min(x0 - span * SKETCH_FAR_PAD, cover.x),
+    Math.min(y0 - span * SKETCH_FAR_PAD, cover.y),
+  ])!;
+  const [east, south] = master.invert!([
+    Math.max(x1 + span * SKETCH_FAR_PAD, cover.x + cover.w),
+    Math.max(y1 + span * SKETCH_FAR_PAD, cover.y + cover.h),
+  ])!;
+  const far: BBox = { west, south, east, north };
   const buildingTiles = tilesForBBox(near, SKETCH_BUILDING_ZOOM);
   // The far ring is three times as wide, so it reads coarser tiles for the same count.
   const [nearZ, farZ] = [pickZoom(near, zoom, SKETCH_MAX_TILES), pickZoom(far, zoom, SKETCH_MAX_TILES)];
@@ -422,7 +435,10 @@ function sketchRing(
         }
     } else if (f.type !== 2 || f.props.brunnel === 'tunnel') continue;
     else if (f.layer === 'waterway' && SKETCH_WATERWAYS.has(cls)) for (const l of f.geometry) push('water', l, false);
-    else if (f.layer === 'transportation' && SKETCH_MAJOR.has(cls)) for (const l of f.geometry) push('major', l, false);
+    else if (f.layer === 'transportation' && SKETCH_MAJOR.has(cls))
+      // Around the route, where the map reaches the screen's edges, secondary roads draw as streets: the wireframe
+      // drops streets first when a city is too busy, so the bigger roads still reach the edges.
+      for (const l of f.geometry) push(zone === 'far' && cls === 'secondary' ? 'street' : 'major', l, false);
     else if (f.layer === 'transportation' && streets && SKETCH_STREETS.has(cls))
       for (const l of f.geometry) push('street', l, false);
   }

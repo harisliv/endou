@@ -62,6 +62,18 @@ The ground now carries more of the map, still as a flat, theme-coloured sketch:
 - **Cost:** Chrome on a Mac, 30 s export, timed against the same story with only today's lines. The run took 12.6 s before and 15.0 s now. The ride took 13.5 s before and 15.4 s now. Building the sketch once per story takes about 7 ms. Safari was not timed.
 - **Rules:** these changes add no terrain, contours, elevation tiles, imagery or extruded buildings, and the camera rules are the same. The wireframe is still a route object.
 
+## The map fills the screen (2026-11-03)
+
+The route stays in its middle box, but the map now reaches every edge of the 1080×1920 frame at every turntable angle, the closing card included.
+
+- **Cover:** `wireCover` (`core/story/wire.ts`) runs the screen's corners back onto the ground (`unproject` in `scenes/perspective.ts`) at 13 yaws across the turn. It does this for the closing card's shrunken view, which shows the most ground. The result is the ground rect the screen can ever show, plus 4 %. The edge ring is that rect joined with the old one-grid-width ring. `buildMap` fetches the far tiles out to it. That is about 12 grid-widths across for a city run, so the far tiles come out one zoom coarser.
+- **Strength:** the outer rings are drawn at 60 % and 38 % of the grid's strength (was 35 % and 14 %).
+- **Points:** outer lines are thinned to a point every 0.8 % (far ring) or 2.5 % (edge ring) of the grid's size. Edge-ring parks keep their tint but drop their outline. The outer ring's secondary roads count as streets, so they go first. The cap is now 22,000. The drop order is: outer streets, outer green and land, **the smallest buildings, then the outer main roads**, then the grid's own streets, green and main roads. This keeps main roads running out to the edges in a dense city. Water is never dropped.
+- **Cost:** not yet timed. Last time, 15,000 points added about 2 s to a 30 s Chrome export.
+- **Credit:** with the map now a major part of the picture, OpenStreetMap's attribution guidelines ask for a credit in a corner of the map. A faint "© OpenStreetMap" (`MapCorner`) sits bottom right on every frame that shows the sketch. It fades out as the closing card's full credit (`MapCredit`) fades in.
+- **Tiles stay on OpenFreeMap for now:** it is free, needs no key, and allows commercial use, but it has no SLA. If that becomes a risk, the plan is to self-host the same OpenMapTiles-schema tiles as one PMTiles file on Cloudflare R2. That needs only a URL change.
+- **Rules:** the cover only widens the flat sketch. The camera, zoom and turntable are unchanged, with no terrain or imagery.
+
 ## Sources
 
 - [Remotion: client-side rendering limitations](https://www.remotion.dev/docs/client-side-rendering/limitations)

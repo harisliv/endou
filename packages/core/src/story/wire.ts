@@ -8,7 +8,7 @@
 
 import type { Sketch, SketchLabel } from '../map/types';
 import type { TrackPoint } from '../model';
-import { project, type View } from './scenes/perspective';
+import { project, unproject, type View } from './scenes/perspective';
 import { endFrame, type StoryLength } from './timeline';
 
 export type Vec3 = [number, number, number];
@@ -148,6 +148,15 @@ export const wireYaw = (frame: number, length: StoryLength) => END_YAW - (endFra
 
 export type Box = { x: number; y: number; w: number; h: number };
 
+/** Angles spread over the whole turntable turn of the longest story, which every shorter one stays within. */
+function turntable(): number[] {
+  const yaws: number[] = [];
+  const first = wireYaw(0, LONGEST);
+  const last = wireYaw(endFrame(LONGEST), LONGEST);
+  for (let s = 0; s <= 12; s++) yaws.push(first + ((last - first) * s) / 12);
+  return yaws;
+}
+
 /**
  * One focal length and centre that keep the route, and its shadow on the ground, inside `box` all the
  * way round the turntable, so the camera never zooms. The grid and the map around it may run past the
@@ -162,16 +171,11 @@ export function wireView(model: WireModel, box: Box): (yaw: number) => View {
     outline.push(p, [p[0], p[1], 0]);
   }
   if (!outline.length) outline.push([x0, y0, 0], [x1, y1, 0]);
-  const yaws: number[] = [];
-  const first = wireYaw(0, LONGEST);
-  const last = wireYaw(endFrame(LONGEST), LONGEST);
-  for (let s = 0; s <= 12; s++) yaws.push(first + ((last - first) * s) / 12);
-
   let bx0 = Infinity,
     by0 = Infinity,
     bx1 = -Infinity,
     by1 = -Infinity;
-  for (const yaw of yaws) {
+  for (const yaw of turntable()) {
     const unit: View = { ...camera, yaw, focal: 1, cx: 0, cy: 0 };
     for (const [x, y, z] of outline) {
       const [px, py] = project(unit, x, y, z);
@@ -185,6 +189,47 @@ export function wireView(model: WireModel, box: Box): (yaw: number) => View {
   const cx = box.x + box.w / 2 - ((bx0 + bx1) / 2) * focal;
   const cy = box.y + box.h / 2 - ((by0 + by1) / 2) * focal;
   return (yaw) => ({ ...camera, yaw, focal, cx, cy });
+}
+
+/** The map reaches this much past what the screen shows, as a share of it, so its lines never end in view. */
+const COVER_MARGIN = 0.04;
+
+/**
+ * The ground the screen (`frame`, in the story's own pixels) shows at any angle of the turntable, in world
+ * x/y: the map reaches this far, so it fills the screen while the route stays in its box.
+ */
+export function wireCover(viewAt: (yaw: number) => View, frame: Box): Rect {
+  const corners: [number, number][] = [
+    [frame.x, frame.y],
+    [frame.x + frame.w, frame.y],
+    [frame.x, frame.y + frame.h],
+    [frame.x + frame.w, frame.y + frame.h],
+  ];
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const yaw of turntable()) {
+    const v = viewAt(yaw);
+    for (const [sx, sy] of corners) {
+      const p = unproject(v, sx, sy);
+      if (!p) continue;
+      x0 = Math.min(x0, p[0]);
+      x1 = Math.max(x1, p[0]);
+      y0 = Math.min(y0, p[1]);
+      y1 = Math.max(y1, p[1]);
+    }
+  }
+  if (!Number.isFinite(x0)) return { x0: 0, y0: 0, x1: 0, y1: 0 };
+  const mx = (x1 - x0) * COVER_MARGIN;
+  const my = (y1 - y0) * COVER_MARGIN;
+  return { x0: x0 - mx, y0: y0 - my, x1: x1 + mx, y1: y1 + my };
+}
+
+/** A world rectangle in route space, for fetching the map under it. */
+export function wireRouteRect(model: WireModel, r: Rect): { x: number; y: number; w: number; h: number } {
+  const [ox, oy] = model.origin;
+  return { x: r.x0 + ox, y: oy - r.y1, w: r.x1 - r.x0, h: r.y1 - r.y0 };
 }
 
 // ---- paths ----
@@ -298,13 +343,19 @@ export const wireScreen = (v: View, p: Vec3): [number, number] => project(v, p[0
 // ---- the map sketch ----
 
 /** The sketch never draws more than this many points a frame; the faint rings give way first, then buildings, then streets. */
-const SKETCH_MAX_POINTS = 15000;
+const SKETCH_MAX_POINTS = 22000;
 /**
  * The map around the grid fades in two steps: `far` reaches this far past the grid on every side, as a
  * share of the grid's size, and `edge` beyond it to EDGE_REACH.
  */
 const FAR_REACH = 0.35;
 const EDGE_REACH = 1;
+/**
+ * The rings around the grid draw small and faint, so their lines keep a point only this often, as a share
+ * of the grid's size: far fewer points than the grid's own detail, so the cap rarely has to drop them.
+ */
+const FAR_KEEP = 0.008;
+const EDGE_KEEP = 0.025;
 
 /**
  * One ring of the sketch on the ground, in world x/y, flat x, y pairs per line: streets, roads, water,
@@ -338,8 +389,17 @@ function grown(model: WireModel, reach: number): Rect {
 
 /** Where the first, fainter ring of the map ends. */
 export const wireFarRect = (model: WireModel) => grown(model, FAR_REACH);
-/** Where the map ends altogether. */
-export const wireEdgeRect = (model: WireModel) => grown(model, EDGE_REACH);
+/** Where the map ends altogether: a grid-width past the grid, and out to `cover`, what the screen shows. */
+export function wireEdgeRect(model: WireModel, cover?: Rect): Rect {
+  const r = grown(model, EDGE_REACH);
+  if (!cover) return r;
+  return {
+    x0: Math.min(r.x0, cover.x0),
+    y0: Math.min(r.y0, cover.y0),
+    x1: Math.max(r.x1, cover.x1),
+    y1: Math.max(r.y1, cover.y1),
+  };
+}
 
 /** Route space to the wireframe's ground: x right, y north. */
 const toWorld = (model: WireModel, xy: number[]) => {
@@ -353,12 +413,15 @@ const toWorld = (model: WireModel, xy: number[]) => {
  * The map's lines and areas moved onto the wireframe's ground, once per story: detailed ones inside the
  * grid, coarse ones in the rings around it. Projecting it is then a few thousand points a frame.
  */
-export function wireSketch(model: WireModel, sketch: Sketch | undefined): WireSketch {
+export function wireSketch(model: WireModel, sketch: Sketch | undefined, cover?: Rect): WireSketch {
   const out: WireSketch = { near: emptyLayer(), far: emptyLayer(), edge: emptyLayer() };
   if (!sketch || model.kept.length === 0) return out;
   const grid = model.ground;
   const far = wireFarRect(model);
-  const edge = wireEdgeRect(model);
+  const edge = wireEdgeRect(model, cover);
+  const size = Math.max(grid.x1 - grid.x0, grid.y1 - grid.y0);
+  const [farKeep, edgeKeep] = [size * FAR_KEEP, size * EDGE_KEEP];
+  const thinned = (ls: number[][], keep: number) => ls.map((l) => thin(l, keep)).filter((l) => l.length >= 4);
   for (const { kind, zone, xy } of sketch.lines) {
     for (const part of clipPolyline(toWorld(model, xy), zone === 'near' ? grid : edge)) {
       // Each ring takes its own tiles' lines, so a road in both sets of tiles is drawn once.
@@ -367,8 +430,9 @@ export function wireSketch(model: WireModel, sketch: Sketch | undefined): WireSk
         continue;
       }
       const ring = splitPolyline(part, far);
-      out.edge[kind].push(...ring.outside);
-      for (const inFar of ring.inside) out.far[kind].push(...splitPolyline(inFar, grid).outside);
+      // Out there a park is just its tint; its edge would cost points the roads need.
+      if (kind !== 'green') out.edge[kind].push(...thinned(ring.outside, edgeKeep));
+      for (const inFar of ring.inside) out.far[kind].push(...thinned(splitPolyline(inFar, grid).outside, farKeep));
     }
   }
   for (const { zone, xy } of sketch.areas) {
@@ -378,12 +442,12 @@ export function wireSketch(model: WireModel, sketch: Sketch | undefined): WireSk
       if (ring.length) out.near.area.push(ring);
       continue;
     }
-    out.far.area.push(...clipRingToBand(world, far, grid));
-    out.edge.area.push(...clipRingToBand(world, edge, far));
+    out.far.area.push(...thinned(clipRingToBand(world, far, grid), farKeep).filter((r) => r.length >= 6));
+    out.edge.area.push(...thinned(clipRingToBand(world, edge, far), edgeKeep).filter((r) => r.length >= 6));
   }
-  // Keep within budget. Streets far out go first, then the green and roads of the outer rings, then the smallest
-  // buildings, so a dense city keeps the main roads just around the grid; the grid's own streets, green and roads go last.
-  // Water always stays.
+  // Keep within budget. Streets far out go first, then the green of the outer rings, then the smallest buildings,
+  // so the main roads still reach the screen's edges; then those roads, and the grid's own streets, green and roads
+  // last. Water always stays.
   const count = (ls: number[][]) => ls.reduce((m, x) => m + x.length / 2, 0);
   const layerCount = (l: SketchLayer) =>
     count(l.street) + count(l.major) + count(l.water) + count(l.green) + count(l.building) + count(l.area);
@@ -395,8 +459,8 @@ export function wireSketch(model: WireModel, sketch: Sketch | undefined): WireSk
     [out.edge, 'area'],
     [out.far, 'green'],
     [out.far, 'area'],
-    [out.edge, 'major'],
     [out.near, 'building'],
+    [out.edge, 'major'],
     [out.far, 'major'],
     [out.near, 'street'],
     [out.near, 'green'],
@@ -416,6 +480,17 @@ export function wireSketch(model: WireModel, sketch: Sketch | undefined): WireSk
     while (over > 0 && k < bySize.length) over -= bySize[k++].b.length / 2;
     layer.building = bySize.slice(k).map((x) => x.b);
   }
+  return out;
+}
+
+/** A line (flat x, y pairs) keeping a point only every `keep` units along it, and always its ends. */
+function thin(xy: number[], keep: number): number[] {
+  const n = xy.length;
+  if (n <= 4) return xy;
+  const out = [xy[0], xy[1]];
+  for (let k = 2; k < n - 2; k += 2)
+    if (Math.hypot(xy[k] - out[out.length - 2], xy[k + 1] - out[out.length - 1]) >= keep) out.push(xy[k], xy[k + 1]);
+  out.push(xy[n - 2], xy[n - 1]);
   return out;
 }
 
