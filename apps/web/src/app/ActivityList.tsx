@@ -124,7 +124,7 @@ export function ActivityList({
                   {/* Separators start under the text, as in native lists. */}
                   {k > 0 && (
                     <span
-                      className={`absolute top-0 right-0 h-px bg-white/8 ${multisport ? 'left-[102px]' : 'left-[66px]'}`}
+                      className={`absolute top-0 right-0 h-px bg-white/8 ${multisport ? 'left-[106px]' : 'left-[70px]'}`}
                       aria-hidden="true"
                     />
                   )}

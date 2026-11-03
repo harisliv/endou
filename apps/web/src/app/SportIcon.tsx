@@ -6,9 +6,15 @@ import type { StravaActivity } from '@endou/core/strava/types';
 
 type Sport = 'run' | 'bike' | 'swim';
 
-/** A stroked path or circle, or a filled dot; `sport` overrides the icon's colour for multisport rings. */
+/**
+ * A stroked path or circle, or a filled dot; `sport` overrides the icon's colour for multisport rings.
+ * `w` draws a solid limb instead of a hairline: a stroke width in view-box units that scales with the icon.
+ * `fill` paints the path as a solid shape, such as the runner's shoes.
+ */
 type Mark = {
   d?: string;
+  w?: number;
+  fill?: boolean;
   c?: [number, number, number];
   dot?: [number, number, number];
   o?: number;
@@ -16,27 +22,36 @@ type Mark = {
   sport?: Sport;
 };
 
-// Road racing bike: deep rims, chainring, low frame and drop bars. `dy` lifts it onto the trainer.
+// Road racing bike: chainring clear of both wheels, crank and pedal, drop bars ahead of the front wheel.
+// `dy` lifts it onto the trainer.
 const roadFrame = (dy: number): Mark[] => {
   const y = (v: number) => +(v + dy).toFixed(2);
   return [
     {
       d:
-        `M5.5 ${y(15.5)}L9.3 ${y(8.8)}M5.5 ${y(15.5)}H11.4L9 ${y(7.6)}M9.3 ${y(8.8)}L16.1 ${y(8.2)}M16.4 ${y(9.6)}L11.4 ${y(15.5)}` +
-        `M16 ${y(7.9)}L16.5 ${y(9.8)}Q17.4 ${y(13.2)} 18.5 ${y(15.5)}M7.4 ${y(7.4)}H10.4` +
-        `M16 ${y(7.9)}L18.4 ${y(7.5)}Q20.3 ${y(7.4)} 20.2 ${y(9.2)}Q20.1 ${y(10.6)} 18.8 ${y(10.4)}`,
+        `M5.3 ${y(15.5)}L9.7 ${y(8.8)}M5.3 ${y(15.5)}H12L9.3 ${y(7.6)}M9.7 ${y(8.8)}L16.2 ${y(8.2)}M16.5 ${y(9.6)}L12 ${y(15.5)}` +
+        `M16.1 ${y(7.9)}L16.6 ${y(9.8)}Q17.5 ${y(13.2)} 18.7 ${y(15.5)}M7.8 ${y(7.5)}H10.8` +
+        `M16.1 ${y(7.9)}L19.2 ${y(7.4)}Q21.3 ${y(7.3)} 21.2 ${y(9)}Q21.1 ${y(10.3)} 19.9 ${y(10.1)}`,
     },
-    { c: [11.4, y(15.5), 1.3] },
+    { c: [12, y(15.5), 1.3] },
+    { d: `M12 ${y(15.5)}L13.1 ${y(17.6)}M12.4 ${y(17.6)}H13.8` },
   ];
 };
-const wheel = (x: number, y: number): Mark[] => [{ c: [x, y, 4.5] }, { c: [x, y, 3.1], o: 0.45 }];
+const wheel = (x: number, y: number): Mark[] => [{ c: [x, y, 4.3] }];
 
 const GLYPHS = {
+  // A solid sprinter, like a sports pictogram, leaning into the stride: knee driven up, back leg
+  // pushing off, arms pumping, speed lines trailing. Limbs thin from torso to hands; long slim shoes,
+  // the front one level in the air, the back one pointed down at toe-off.
   run: [
-    { c: [15.6, 4.2, 1.6] },
-    {
-      d: 'M14.2 7L11.2 12.8L14.6 15.2L13.4 20.5M11.2 12.8L8.4 16.4L4.6 16.9M8.2 10.6L10.6 8L14.2 7L16.4 10.4L19.2 9.6',
-    },
+    { d: 'M2.8 8.3H7.5M1.6 11.6H7M3.2 14.9H6.2', o: 0.6 },
+    { d: 'M14 11.2L16.1 6.9', w: 1.9 },
+    { d: 'M13.8 11.6L18.7 11.6M13.8 11.6L11.4 15.8', w: 1.5 },
+    { d: 'M18.7 11.6L17.2 16.1M11.4 15.8L7.6 18.8', w: 1.1 },
+    { d: 'M16 7.1L18.2 9.4M16 7.1L12.9 7.8', w: 1 },
+    { d: 'M18.2 9.4L20.1 7.1M12.9 7.8L11.8 10.5', w: 0.85 },
+    { d: 'M16.8 15.9L16.6 16.7L19.1 16.8L19.7 16.6L19 16.1L17.6 15.6ZM7.9 18.3L7.1 18.1L6.9 20.7L7.1 21.2L7.6 20.5L8.2 19.2Z', fill: true },
+    { dot: [17.9, 4.2, 1.4] },
   ],
   'track-run': [
     { d: 'M8 6.5H16A5.5 5.5 0 0 1 16 17.5H8A5.5 5.5 0 0 1 8 6.5Z' },
@@ -44,14 +59,14 @@ const GLYPHS = {
     { d: 'M8 8H16A4 4 0 0 1 16 16H8A4 4 0 0 1 8 8Z', dash: '0.6 1.6', o: 0.6 },
     { d: 'M14 14.5V17.5' },
   ],
-  bike: [...wheel(5.5, 15.5), ...wheel(18.5, 15.5), ...roadFrame(0)],
+  bike: [...wheel(5.3, 15.5), ...wheel(18.7, 15.5), ...roadFrame(0)],
   // Wheel-off trainer: the rear dropouts clamp onto the trainer's cassette and the chain runs to it.
   'bike-indoor': [
-    ...wheel(18.5, 14.5),
-    { d: 'M3 14.5A2.5 2.5 0 0 1 8 14.5V17.6A1 1 0 0 1 7 18.6H4A1 1 0 0 1 3 17.6Z' },
-    { c: [5.5, 14.5, 1.7] },
-    { dot: [5.5, 14.5, 0.55] },
-    { d: 'M11.4 13.2L5.5 12.8M11.4 15.8L5.5 16.2', o: 0.55 },
+    ...wheel(18.7, 14.5),
+    { d: 'M1.6 14.5A3.7 3.7 0 0 1 9 14.5V18.6A1.3 1.3 0 0 1 7.7 19.9H2.9A1.3 1.3 0 0 1 1.6 18.6Z' },
+    { c: [5.3, 14.5, 2] },
+    { dot: [5.3, 14.5, 0.6] },
+    { d: 'M12 13.2L5.3 12.5M12 15.8L5.3 16.5', o: 0.55 },
     ...roadFrame(-1),
   ],
   swim: [
@@ -105,22 +120,25 @@ export function sportIconOf(list: StravaActivity[]): SportIconName {
   return 'other';
 }
 
-/** The sport as a hairline glyph in its colour, drawn large: at small sizes the detail runs together. */
+/**
+ * The sport as a hairline glyph in its colour, drawn as large as the row allows: at small sizes the
+ * detail runs together. The view box trims the glyphs' empty margin; the bike's wheels reach its edge.
+ */
 export function SportIcon({ icon, label }: { icon: SportIconName; label: string }) {
   const sport = SPORT_OF[icon];
   const paint = (s = sport) => (s ? `var(--${s}, currentColor)` : 'currentColor');
   return (
     <span
-      className="flex size-10 flex-none items-center justify-center"
+      className="flex size-11 flex-none items-center justify-center"
       style={{ color: sport ? `var(--${sport})` : 'var(--muted-foreground)' }}
       role="img"
       aria-label={label}
       title={label}
     >
       <svg
-        viewBox="0 0 24 24"
+        viewBox="1 1 22 22"
         aria-hidden="true"
-        className="size-[34px]"
+        className="size-full overflow-visible"
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -128,11 +146,12 @@ export function SportIcon({ icon, label }: { icon: SportIconName; label: string 
         {(GLYPHS[icon] as Mark[]).map((m, i) => {
           const line = {
             stroke: paint(m.sport),
-            strokeWidth: 1.25,
-            vectorEffect: 'non-scaling-stroke',
+            strokeWidth: m.w ?? 1.25,
+            vectorEffect: m.w ? undefined : 'non-scaling-stroke',
             strokeDasharray: m.dash,
             opacity: m.o,
           } as const;
+          if (m.fill) return <path key={i} d={m.d} fill={paint(m.sport)} stroke={paint(m.sport)} strokeWidth={0.3} />;
           if (m.dot)
             return <circle key={i} cx={m.dot[0]} cy={m.dot[1]} r={m.dot[2]} fill={paint(m.sport)} opacity={m.o} />;
           if (m.c) return <circle key={i} cx={m.c[0]} cy={m.c[1]} r={m.c[2]} {...line} />;
