@@ -26,12 +26,16 @@ export type WireModel = {
   origin: [number, number];
 };
 
-/** Below this much climbing range the route lies flat on the ground. */
+/** Below this much climbing range, after smoothing, the route lies flat on the ground. */
 const MIN_RELIEF_M = 3;
-/** Relief is exaggerated this much, then clamped to a share of the route's footprint. */
+/**
+ * Relief is exaggerated this much and capped to a share of the route's footprint. There is no floor: a
+ * small climb stands low, so a flat run doesn't look hilly.
+ */
 const EXAGGERATION = 10;
-const MIN_HEIGHT = 0.07;
 const MAX_HEIGHT = 0.26;
+/** Altitude is averaged over this much distance, so the watch's metre or two of noise doesn't stand up as relief. */
+const SMOOTH_M = 120;
 /** The ground grid reaches this far past the route, as a share of its footprint. */
 const GROUND_PAD = 0.08;
 /** Grid cells across the route's longer side. */
@@ -82,26 +86,21 @@ export function wireModel(points: TrackPoint[], xs: (number | null)[], ys: (numb
   const span = Math.max(x1 - x0, y1 - y0, 1);
   const pxPerMetre = metres > 0 ? px / metres : 0;
 
-  // Altitude, with gaps carried over from the last reading.
+  const alts = smoothAltitude(points);
   let lo = Infinity;
   let hi = -Infinity;
-  for (const p of points) {
-    if (p.alt === null) continue;
-    lo = Math.min(lo, p.alt);
-    hi = Math.max(hi, p.alt);
+  for (const a of alts ?? []) {
+    lo = Math.min(lo, a);
+    hi = Math.max(hi, a);
   }
   const relief = hi - lo;
   const height =
-    relief >= MIN_RELIEF_M && pxPerMetre > 0
-      ? Math.min(span * MAX_HEIGHT, Math.max(span * MIN_HEIGHT, relief * pxPerMetre * EXAGGERATION))
-      : 0;
-  let alt = Number.isFinite(lo) ? (points.find((p) => p.alt !== null)?.alt ?? lo) : 0;
+    relief >= MIN_RELIEF_M && pxPerMetre > 0 ? Math.min(span * MAX_HEIGHT, relief * pxPerMetre * EXAGGERATION) : 0;
 
   const pts: (Vec3 | null)[] = [];
   const kept: number[] = [];
   let lastKept: [number, number] | null = null;
   for (let k = 0; k < points.length; k++) {
-    if (points[k].alt !== null) alt = points[k].alt!;
     const x = xs[k];
     const y = ys[k];
     if (x === null || y === null) {
@@ -109,7 +108,7 @@ export function wireModel(points: TrackPoint[], xs: (number | null)[], ys: (numb
       lastKept = null;
       continue;
     }
-    const z = height > 0 ? ((alt - lo) / relief) * height : 0;
+    const z = height > 0 ? ((alts![k] - lo) / relief) * height : 0;
     // Route space has y pointing down (south); the world has y pointing away from the camera (north).
     pts.push([x - cx, cy - y, z]);
     const gap = !lastKept || pts[k - 1] === null;
@@ -125,6 +124,31 @@ export function wireModel(points: TrackPoint[], xs: (number | null)[], ys: (numb
   const hx = (Math.ceil((x1 - x0 + span * GROUND_PAD * 2) / step) * step) / 2;
   const hy = (Math.ceil((y1 - y0 + span * GROUND_PAD * 2) / step) * step) / 2;
   return { pts, kept, ground: { x0: -hx, y0: -hy, x1: hx, y1: hy, step }, height, origin: [cx, cy] };
+}
+
+/**
+ * Altitude per point, with gaps carried over from the last reading, averaged over SMOOTH_M of distance
+ * around each point; null when the activity has no altitude at all.
+ */
+function smoothAltitude(points: TrackPoint[]): number[] | null {
+  let alt = points.find((p) => p.alt !== null)?.alt;
+  if (alt == null) return null;
+  const sum = [0];
+  for (const p of points) {
+    if (p.alt !== null) alt = p.alt;
+    sum.push(sum[sum.length - 1] + alt);
+  }
+  const out: number[] = [];
+  let i = 0;
+  let j = 0;
+  for (let k = 0; k < points.length; k++) {
+    const d = points[k].dist;
+    while (i < k && points[i].dist < d - SMOOTH_M / 2) i++;
+    j = Math.max(j, k + 1);
+    while (j < points.length && points[j].dist <= d + SMOOTH_M / 2) j++;
+    out.push((sum[j] - sum[i]) / (j - i));
+  }
+  return out;
 }
 
 // ---- the camera ----

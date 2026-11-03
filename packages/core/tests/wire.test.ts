@@ -23,9 +23,18 @@ import {
 } from '../src/story/wire';
 import { run } from './fixtures';
 
-/** A 2 km out-and-back square loop in route space, 1 px per metre, climbing `climb` metres to the far side. */
-function loop(climb: number | null) {
-  const a = run(2000, 2.5, climb === null ? undefined : (i) => 100 + climb * Math.sin((i / 800) * Math.PI));
+/**
+ * A 2 km out-and-back square loop in route space, 1 px per metre, climbing `climb` metres to the far side,
+ * or with its altitude per sample from a function.
+ */
+function loop(climb: number | null | ((i: number) => number)) {
+  const alt =
+    climb === null
+      ? undefined
+      : typeof climb === 'function'
+        ? climb
+        : (i: number) => 100 + climb * Math.sin((i / 800) * Math.PI);
+  const a = run(2000, 2.5, alt);
   const xs: (number | null)[] = [];
   const ys: (number | null)[] = [];
   for (const p of a.points) {
@@ -62,6 +71,21 @@ describe('wire model', () => {
     expect(m.height).toBeLessThanOrEqual(500 * 0.26 + 1e-6);
     // Centred on the footprint, with north (route-space up) away from the camera.
     expect(m.pts[0]).toEqual([-250, 250, 0]);
+  });
+
+  test("the watch's altitude noise on a flat run stays on the ground", () => {
+    // ±1.5 m from one sample to the next: 3 m of range, all noise.
+    const { a, xs, ys } = loop((i) => 100 + (i % 2 ? 1.5 : -1.5));
+    expect(wireModel(a.points, xs, ys).height).toBe(0);
+  });
+
+  test('a small climb stands as tall as it is, never lifted to look bigger', () => {
+    const low = loop(3.2);
+    const high = loop(6.4);
+    const h1 = wireModel(low.a.points, low.xs, low.ys).height;
+    const h2 = wireModel(high.a.points, high.xs, high.ys).height;
+    expect(h1).toBeGreaterThan(0);
+    expect(h2 / h1).toBeCloseTo(2, 1);
   });
 
   test('long routes keep only a few points per pixel', () => {
