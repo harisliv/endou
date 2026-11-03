@@ -123,14 +123,16 @@ function summary(
   trainer = false,
 ): StravaActivity {
   const ll = streams.latlng;
+  // Gaps well past the usual sample step are pauses, as when a watch auto-pauses.
+  const gaps = streams.time.slice(1).map((t, k) => t - streams.time[k]);
+  const step = [...gaps].sort((a, b) => a - b)[gaps.length >> 1] ?? 1;
   return {
     id,
     name,
     sportType,
     start: new Date(start).toISOString(),
     elapsed: streams.time[streams.time.length - 1] + 1,
-    // Gaps in the samples are pauses, as when a watch auto-pauses.
-    moving: streams.time.reduce((a, t, k) => (k && t - streams.time[k - 1] <= 5 ? a + t - streams.time[k - 1] : a), 1),
+    moving: gaps.reduce((a, g) => (g <= Math.max(5, step * 2) ? a + g : a), 1),
     distance: Math.round(streams.distance?.[streams.distance.length - 1] ?? 0),
     startLatLng: ll ? ll[0] : null,
     endLatLng: ll ? ll[ll.length - 1] : null,
