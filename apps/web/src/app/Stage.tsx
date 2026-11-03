@@ -224,7 +224,7 @@ export function Stage({
               style={{ opacity: asleep ? 0 : 1 }}
             >
               <button type="button" className="pill w-9 flex-none p-0" aria-label="Back to activities" onClick={onBack}>
-                <Icon name="prev" />
+                <Icon name="home" />
               </button>
               {theme && family && (
                 <ThemePicker family={family} theme={theme} onChange={s.setTheme} disabled={rendering} />
