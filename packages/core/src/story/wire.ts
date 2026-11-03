@@ -374,7 +374,7 @@ export const wireScreen = (v: View, p: Vec3): [number, number] => project(v, p[0
 
 // ---- the map sketch ----
 
-/** The sketch never draws more than this many points a frame; the faint rings give way first, then buildings, then streets. */
+/** The sketch never draws more than this many points a frame; the faint rings' green gives way first, then buildings, then streets. */
 const SKETCH_MAX_POINTS = 22000;
 /**
  * The map around the grid fades in two steps: `far` reaches this far past the grid on every side, as a
@@ -477,21 +477,21 @@ export function wireSketch(model: WireModel, sketch: Sketch | undefined, cover?:
     out.far.area.push(...thinned(clipRingToBand(world, far, grid), farKeep).filter((r) => r.length >= 6));
     out.edge.area.push(...thinned(clipRingToBand(world, edge, far), edgeKeep).filter((r) => r.length >= 6));
   }
-  // Keep within budget. Streets far out go first, then the green of the outer rings, then the smallest buildings,
-  // so the main roads still reach the screen's edges; then those roads, and the grid's own streets, green and roads
-  // last. Water always stays.
+  // Keep within budget. The green of the outer rings goes first, then the smallest buildings, so streets and main
+  // roads still fill the screen around the grid; then the streets far out, the roads, and the grid's own streets,
+  // green and roads last. Water always stays.
   const count = (ls: number[][]) => ls.reduce((m, x) => m + x.length / 2, 0);
   const layerCount = (l: SketchLayer) =>
     count(l.street) + count(l.major) + count(l.water) + count(l.green) + count(l.building) + count(l.area);
   const total = () => layerCount(out.near) + layerCount(out.far) + layerCount(out.edge);
   const drops: [SketchLayer, keyof SketchLayer][] = [
-    [out.edge, 'street'],
-    [out.far, 'street'],
     [out.edge, 'green'],
     [out.edge, 'area'],
     [out.far, 'green'],
     [out.far, 'area'],
     [out.near, 'building'],
+    [out.edge, 'street'],
+    [out.far, 'street'],
     [out.edge, 'major'],
     [out.far, 'major'],
     [out.near, 'street'],

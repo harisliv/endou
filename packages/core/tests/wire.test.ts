@@ -293,6 +293,21 @@ describe('map sketch', () => {
     expect(sketch.near.building.length).toBeLessThan(5600);
   });
 
+  test('over budget, the smallest buildings give way before the streets around the grid', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    const building = (k: number): SketchLine => ({
+      kind: 'building',
+      zone: 'near',
+      xy: [100, 100 + (k % 300), 101, 100 + (k % 300), 101, 101 + (k % 300), 100, 100 + (k % 300)],
+    });
+    // A street across both rings south of the grid, and buildings enough to push the sketch over budget.
+    const street: SketchLine = { kind: 'street', zone: 'far', xy: [-5000, 900, 5500, 900] };
+    const sketch = wireSketch(m, lines([...Array.from({ length: 5600 }, (_, k) => building(k)), street]));
+    expect(sketch.far.street.length + sketch.edge.street.length).toBeGreaterThan(0);
+    expect(sketch.near.building.length).toBeLessThan(5600);
+  });
+
   test('over budget, the smallest buildings give way first and the streets stay', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
