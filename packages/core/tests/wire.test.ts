@@ -7,6 +7,7 @@ import {
   clipRing,
   clipRingToBand,
   splitPolyline,
+  wireCardFit,
   wireCover,
   wireCurtain,
   wireEdgeRect,
@@ -154,6 +155,30 @@ describe('wire camera', () => {
     const edge = wireEdgeRect(m, cover);
     expect(edge.x0).toBeLessThanOrEqual(cover.x0);
     expect(edge.y1).toBeGreaterThanOrEqual(cover.y1);
+  });
+
+  test('the closing card fits the route, as it ends, to the room above the totals, never past full size', () => {
+    const { a, xs, ys } = loop(40);
+    const m = wireModel(a.points, xs, ys);
+    const at = wireView(m, BOX);
+    const card = { x: 90, y: 480, w: 900, h: 500 };
+    const fit = wireCardFit(m, at, card);
+    expect(fit.scale).toBeLessThanOrEqual(1);
+    const v = at(wireYaw(endFrame(30), 30));
+    const d = [wireRoute(m, v, 0, a.points.length - 1), wireRoute(m, v, 0, a.points.length - 1, true)].join('');
+    const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < nums.length; k += 2) {
+      const x = fit.x + fit.scale * nums[k];
+      const y = fit.y + fit.scale * nums[k + 1];
+      [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+    }
+    expect(x0).toBeGreaterThanOrEqual(card.x - 1);
+    expect(x1).toBeLessThanOrEqual(card.x + card.w + 1);
+    expect(y0).toBeGreaterThanOrEqual(card.y - 1);
+    expect(y1).toBeLessThanOrEqual(card.y + card.h + 1);
+    // It fills the box one way or the other.
+    expect(Math.max((x1 - x0) / card.w, (y1 - y0) / card.h)).toBeGreaterThan(0.97);
   });
 
   test('far grid lines are deeper than near ones', () => {

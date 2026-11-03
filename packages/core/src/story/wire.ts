@@ -191,6 +191,38 @@ export function wireView(model: WireModel, box: Box): (yaw: number) => View {
   return (yaw) => ({ ...camera, yaw, focal, cx, cy });
 }
 
+/** Where the closing card puts the artwork: a point at `art` lands on screen at (x, y) + scale × art. */
+export type WireFit = { x: number; y: number; scale: number };
+
+/**
+ * How the closing card places the artwork: the route and its shadow, at the turntable's last angle, as big
+ * as fits in `box` (but never past the size it plays at) and centred in it. One move at the end, not a camera.
+ */
+export function wireCardFit(model: WireModel, viewAt: (yaw: number) => View, box: Box): WireFit {
+  const v = viewAt(END_YAW);
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const i of model.kept) {
+    const p = model.pts[i]!;
+    for (const z of [p[2], 0]) {
+      const [sx, sy] = project(v, p[0], p[1], z);
+      x0 = Math.min(x0, sx);
+      x1 = Math.max(x1, sx);
+      y0 = Math.min(y0, sy);
+      y1 = Math.max(y1, sy);
+    }
+  }
+  if (!Number.isFinite(x0)) return { x: 0, y: 0, scale: 1 };
+  const scale = Math.min(1, box.w / Math.max(1e-6, x1 - x0), box.h / Math.max(1e-6, y1 - y0));
+  return {
+    x: box.x + box.w / 2 - ((x0 + x1) / 2) * scale,
+    y: box.y + box.h / 2 - ((y0 + y1) / 2) * scale,
+    scale,
+  };
+}
+
 /** The map reaches this much past what the screen shows, as a share of it, so its lines never end in view. */
 const COVER_MARGIN = 0.04;
 

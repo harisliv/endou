@@ -31,8 +31,10 @@ import {
   type StoryLength,
 } from '@endou/core/story/timeline';
 import {
+  wireCardFit,
   wireCover,
   wireCurtain,
+  type WireFit,
   wireDrop,
   wireGrid,
   wireLabels,
@@ -481,21 +483,25 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
 
 /** Where the wireframe route fits, all the way round the turntable; the grid and map around it may run past. */
 const WIRE_BOX = { x: 90, y: 500, w: 900, h: 880 };
+/** Where the route sits on the closing card: the room between the header and the totals. */
+const WIRE_CARD_BOX = { x: 90, y: 480, w: 900, h: 500 };
 /**
- * The screen as the artwork sees it once it has shrunk for the totals, which shows the most ground: the
- * map reaches this far, so it fills the screen from the first frame to the closing card.
+ * Every part of the artwork the screen shows, from the first frame to the closing card (the frames between
+ * show no more than the two ends): the map reaches this far, so it always fills the screen.
  */
-const WIRE_FRAME = {
-  x: ART_CENTER[0] - ART_CENTER[0] / OUTRO_SCALE,
-  y: ART_CENTER[1] - OUTRO_CENTER_Y / OUTRO_SCALE,
-  w: WIDTH / OUTRO_SCALE,
-  h: HEIGHT / OUTRO_SCALE,
-};
+function wireFrame(fit: WireFit) {
+  const x0 = Math.min(0, -fit.x / fit.scale);
+  const y0 = Math.min(0, -fit.y / fit.scale);
+  const x1 = Math.max(WIDTH, (WIDTH - fit.x) / fit.scale);
+  const y1 = Math.max(HEIGHT, (HEIGHT - fit.y) / fit.scale);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
 
 /** The route-space area the wireframe's map must cover to fill the screen, for fetching its tiles. */
 export function wireMapCover(activity: Activity, xs: (number | null)[], ys: (number | null)[]) {
   const model = wireModel(activity.points, xs, ys);
-  return wireRouteRect(model, wireCover(wireView(model, WIRE_BOX), WIRE_FRAME));
+  const viewAt = wireView(model, WIRE_BOX);
+  return wireRouteRect(model, wireCover(viewAt, wireFrame(wireCardFit(model, viewAt, WIRE_CARD_BOX))));
 }
 /** The map around the grid draws at these shares of the strength it has on the grid: the near ring, then the edge. */
 const FAR_SKETCH = 0.6;
@@ -521,6 +527,17 @@ const NAME_BOX = {
   w: WIDTH - 2 * NAME_SIDE - 120,
   h: NAME_BOTTOM - NAME_TOP - 40,
 };
+/** Where names may sit on the closing card's screen, between the header and the totals. */
+const NAME_CARD = { x: NAME_SIDE, y: 470, w: WIDTH - 2 * NAME_SIDE, h: 500 };
+
+/** Names sit where they are clear as the story plays (`NAME_BOX`) and on the closing card, in the artwork's pixels. */
+function nameBox(fit: WireFit) {
+  const x0 = Math.max(NAME_BOX.x, (NAME_CARD.x - fit.x) / fit.scale);
+  const y0 = Math.max(NAME_BOX.y, (NAME_CARD.y - fit.y) / fit.scale);
+  const x1 = Math.min(NAME_BOX.x + NAME_BOX.w, (NAME_CARD.x + NAME_CARD.w - fit.x) / fit.scale);
+  const y1 = Math.min(NAME_BOX.y + NAME_BOX.h, (NAME_CARD.y + NAME_CARD.h - fit.y) / fit.scale);
+  return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+}
 
 /**
  * The wireframe: no map. The route stands up in 3D by its own altitude over a ground grid, drawing split
@@ -542,13 +559,17 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
   const viewAt = useMemo(() => wireView(model, WIRE_BOX), [model]);
   const v = viewAt(wireYaw(frame, length));
   const grid = useMemo(() => wireGrid(model, v), [model, v]);
-  const sketch = useMemo(() => wireSketch(model, map.sketch, wireCover(viewAt, WIRE_FRAME)), [model, map, viewAt]);
+  const fit = useMemo(() => wireCardFit(model, viewAt, WIRE_CARD_BOX), [model, viewAt]);
+  const sketch = useMemo(
+    () => wireSketch(model, map.sketch, wireCover(viewAt, wireFrame(fit))),
+    [model, map, viewAt, fit],
+  );
   const near = wireSketchPaths(v, sketch.near);
   const far = wireSketchPaths(v, sketch.far);
   const edge = wireSketchPaths(v, sketch.edge);
   const names = useMemo(
-    () => wireLabels(model, map.sketch, map.areaName, viewAt(wireYaw(endFrame(length), length)), NAME_BOX),
-    [model, map, viewAt, length],
+    () => wireLabels(model, map.sketch, map.areaName, viewAt(wireYaw(endFrame(length), length)), nameBox(fit)),
+    [model, map, viewAt, length, fit],
   );
   const parkTint = useMemo(() => mapColors(t).park, [t]);
   // With the streets drawn, the grid steps back to a faint frame of reference.
@@ -575,7 +596,9 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
   const drawing = !steps && progress > 0 && progress < 1;
   const head = drawing ? wirePointAt(model, reach) : null;
   const started = frame >= p.introEnd;
-  const { fadeIn, outro, artTransform } = useOutro(frame, p.beat, totalsStart);
+  const { fadeIn, outro } = useOutro(frame, p.beat, totalsStart);
+  // The finished route moves up and fits the room above the totals, as big as it fits.
+  const artTransform = `translate(${fit.x * outro} ${fit.y * outro}) scale(${1 + (fit.scale - 1) * outro})`;
   const lifted = model.height > 0;
 
   return (
