@@ -15,6 +15,8 @@ export type StravaActivity = {
   start: string;
   /** Wall-clock seconds, pauses included. */
   elapsed: number;
+  /** Seconds in motion, pauses left out (Strava's moving time). */
+  moving: number;
   /** Metres. */
   distance: number;
   startLatLng: [number, number] | null;

@@ -5,6 +5,7 @@ import type { StravaActivity, StravaStreams } from '../src/strava/types';
 
 export function summary(over: Partial<StravaActivity> & Pick<StravaActivity, 'start' | 'elapsed'>): StravaActivity {
   return {
+    moving: over.elapsed,
     id: 1,
     name: 'Activity',
     sportType: 'Run',
@@ -50,11 +51,22 @@ export function run(meters: number, speed: number, alt?: (i: number) => number):
     source: { from: 'strava', devices: [] },
     startTime: '2026-10-14T07:00:00.000Z',
     duration: n,
+    moving: n,
     distance: n * speed,
     avgHr: 140,
     maxHr: 140,
     legs: [
-      { kind: 'run', label: 'RUN', start: 0, end: n, distance: n * speed, avgHr: 140, firstPoint: 0, lastPoint: n + 1 },
+      {
+        kind: 'run',
+        label: 'RUN',
+        start: 0,
+        end: n,
+        moving: n,
+        distance: n * speed,
+        avgHr: 140,
+        firstPoint: 0,
+        lastPoint: n + 1,
+      },
     ],
     points,
     laps: [],

@@ -129,6 +129,8 @@ function summary(
     sportType,
     start: new Date(start).toISOString(),
     elapsed: streams.time[streams.time.length - 1] + 1,
+    // Gaps in the samples are pauses, as when a watch auto-pauses.
+    moving: streams.time.reduce((a, t, k) => (k && t - streams.time[k - 1] <= 5 ? a + t - streams.time[k - 1] : a), 1),
     distance: Math.round(streams.distance?.[streams.distance.length - 1] ?? 0),
     startLatLng: ll ? ll[0] : null,
     endLatLng: ll ? ll[ll.length - 1] : null,

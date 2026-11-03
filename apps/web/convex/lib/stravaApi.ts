@@ -83,6 +83,7 @@ type RawActivity = {
   type?: string;
   start_date: string;
   elapsed_time: number;
+  moving_time?: number;
   distance: number;
   start_latlng?: number[];
   end_latlng?: number[];
@@ -121,6 +122,7 @@ export async function listActivities(
       sportType: a.sport_type ?? a.type ?? 'Workout',
       start: a.start_date,
       elapsed: a.elapsed_time,
+      moving: a.moving_time ?? a.elapsed_time,
       distance: a.distance,
       startLatLng: latLng(a.start_latlng),
       endLatLng: latLng(a.end_latlng),

@@ -107,7 +107,7 @@ export function ActivityList({
                     <b className={`truncate text-base font-semibold ${playing ? 'text-swim' : ''}`}>{a.name}</b>
                     <small className="text-[13px] text-soft tabular-nums">
                       {new Date(a.start).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} ·{' '}
-                      {d.value} {d.unit} · {formatClock(a.elapsed)}
+                      {d.value} {d.unit} · {formatClock(a.moving)}
                       {reason && ` · ${reason}`}
                     </small>
                   </span>

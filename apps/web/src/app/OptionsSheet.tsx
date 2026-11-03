@@ -311,7 +311,7 @@ export function Summary({ activity }: { activity: Activity }) {
         : activity.legs[0]?.label}
       <small className="text-xs font-normal tracking-normal text-muted-foreground">
         {new Date(activity.startTime).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} ·{' '}
-        {formatClock(activity.duration, true)} · {d.value} {d.unit}
+        {formatClock(activity.moving, true)} · {d.value} {d.unit}
       </small>
     </div>
   );

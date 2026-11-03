@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
-import type { Activity } from '@endou/core/model';
+import { movingAt, type Activity } from '@endou/core/model';
 import type { StoryEffects } from '@endou/core/story/effects';
 import { alpha, casing, dim, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
@@ -334,7 +334,7 @@ function TopPanel({
           {label}
         </span>
         <span style={display(t, 'bold', 132, 120)}>
-          {formatClock(state.t - splits[0].start, activity.duration >= 3600)}
+          {formatClock(movingAt(activity, state.t - splits[0].start), activity.moving >= 3600)}
         </span>
       </div>
       <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
@@ -534,7 +534,7 @@ function Totals({
   const hrColor = useHrColor();
   const { cover: bg, countUp, appear } = useCardEntrances(frame, beat);
   const kind = activity.legs[0].kind;
-  const duration = splits[splits.length - 1].end - splits[0].start;
+  const duration = activity.moving;
   const dist = formatDistance(activity.distance * countUp(12));
   const gain = elev.has ? elev.gain[splits[splits.length - 1].lastPoint - 1] - elev.gain[splits[0].firstPoint] : null;
   const fastest = splits.reduce((best, s, k) => (!s.rest && s.speed > splits[best].speed ? k : best), 0);
@@ -554,7 +554,7 @@ function Totals({
 
   return (
     <AbsoluteFill style={{ backgroundColor: alpha(t.bg, bg), padding: `250px ${SIDE}px 0` }}>
-      <div style={{ ...appear(6), ...smallCaps(t), fontSize: 28 }}>{activityTitle(activity)} · TOTAL TIME</div>
+      <div style={{ ...appear(6), ...smallCaps(t), fontSize: 28 }}>{activityTitle(activity)} · MOVING TIME</div>
       <div style={{ ...appear(6), ...display(t, 'heavy', 210, 210) }}>
         {formatClock(duration * countUp(6), duration >= 3600)}
       </div>

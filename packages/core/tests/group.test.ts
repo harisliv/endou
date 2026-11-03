@@ -82,6 +82,18 @@ describe('buildActivity', () => {
     expect(race.duration).toBe(6900);
   });
 
+  test('moving time leaves out pauses inside each leg but keeps the transitions', () => {
+    const paused = buildActivity([
+      { summary: { ...runS, moving: 1700 }, streams: steady(1800, 6000 / 1800, ATHENS, 160) },
+      { summary: swim, streams: steady(1200, 1.25, ATHENS, 140) },
+      { summary: ride, streams: steady(3600, 10, ATHENS, 150) },
+    ]);
+    expect(race.moving).toBe(6900);
+    expect(paused.duration).toBe(6900);
+    expect(paused.moving).toBe(6800);
+    expect(paused.legs[4].moving).toBe(1700);
+  });
+
   test('distance is cumulative across legs', () => {
     expect(race.distance).toBe(43500);
     const bike = race.legs[2];

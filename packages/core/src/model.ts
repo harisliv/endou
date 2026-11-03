@@ -11,6 +11,8 @@ export type Leg = {
   /** Seconds since activity start. */
   start: number;
   end: number;
+  /** Seconds in motion: the leg's time with its pauses left out. */
+  moving: number;
   /** Metres. */
   distance: number;
   avgHr: number | null;
@@ -73,8 +75,10 @@ export type ActivitySource = {
 export type Activity = {
   source: ActivitySource;
   startTime: string;
-  /** Total elapsed seconds. */
+  /** Total elapsed seconds, pauses included: the length of the time axis. */
   duration: number;
+  /** Seconds in motion, pauses left out: the time the athlete reads as theirs. */
+  moving: number;
   /** Metres. */
   distance: number;
   avgHr: number | null;
@@ -101,6 +105,7 @@ export function legActivity(activity: Activity, index: number): Activity {
     source: activity.source,
     startTime: new Date(Date.parse(activity.startTime) + leg.start * 1000).toISOString(),
     duration: leg.end - leg.start,
+    moving: leg.moving,
     distance: leg.distance,
     avgHr: leg.avgHr,
     maxHr: hrs.length ? Math.max(...hrs) : null,
@@ -112,6 +117,13 @@ export function legActivity(activity: Activity, index: number): Activity {
     hasGps: points.some((p) => p.lat !== null),
   };
 }
+
+/**
+ * The moving-time clock `t` seconds into the activity, with its pauses spread evenly, so a clock that counts
+ * up as the story plays ends on the moving time the totals show.
+ */
+export const movingAt = (activity: Activity, t: number) =>
+  activity.duration > 0 ? (t * activity.moving) / activity.duration : t;
 
 /**
  * Garmin's API brand guidelines require "Garmin [device model]" on every exported image of

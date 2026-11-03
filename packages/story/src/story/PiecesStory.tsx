@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
 import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
-import type { Activity } from '@endou/core/model';
+import { movingAt, type Activity } from '@endou/core/model';
 import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
 import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
@@ -318,7 +318,7 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
       <Header
         activity={activity}
         map={map}
-        seconds={(splits[splits.length - 1].end - splits[0].start) * progress}
+        seconds={movingAt(activity, (splits[splits.length - 1].end - splits[0].start) * progress)}
         fade={1 - outro}
         labelIn={p.beat === 'card' ? fadeIn : 1}
       />
@@ -445,7 +445,7 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
       <Header
         activity={activity}
         map={map}
-        seconds={activity.duration * progress}
+        seconds={movingAt(activity, activity.duration * progress)}
         fade={1 - outro}
         labelIn={p.beat === 'card' ? fadeIn : 1}
       />
@@ -719,7 +719,7 @@ function Wire({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps,
       <Header
         activity={activity}
         map={map}
-        seconds={duration * progress}
+        seconds={movingAt(activity, duration * progress)}
         fade={1 - outro}
         labelIn={p.beat === 'card' ? fadeIn : 1}
       />
@@ -886,9 +886,9 @@ function WorkoutTotals({
   return (
     <AbsoluteFill>
       <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 1010 }}>
-        <div style={{ ...appear(10), ...smallCaps(t), fontSize: 28 }}>TOTAL TIME</div>
+        <div style={{ ...appear(10), ...smallCaps(t), fontSize: 28 }}>MOVING TIME</div>
         <div style={{ ...appear(10), ...display(t, 'heavy', 168, 172) }}>
-          {formatClock(activity.duration * countUp(10), activity.duration >= 3600)}
+          {formatClock(activity.moving * countUp(10), activity.moving >= 3600)}
         </div>
       </div>
       <GroupRows
@@ -1065,7 +1065,7 @@ function Header({
         }}
       >
         <span style={display(t, 'heavy', 112, 120)}>{title}</span>
-        <span style={display(t, 'bold', 132, 120)}>{formatClock(seconds, activity.duration >= 3600)}</span>
+        <span style={display(t, 'bold', 132, 120)}>{formatClock(seconds, activity.moving >= 3600)}</span>
       </div>
       <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
     </>
@@ -1085,7 +1085,7 @@ function LiveStats({
   opacity: number;
 }) {
   const distance = splits[splits.length - 1].distEnd - splits[0].distStart;
-  const duration = splits[splits.length - 1].end - splits[0].start;
+  const duration = activity.moving;
   const dist = formatDistance(distance * progress);
   const kind = activity.legs[0].kind;
   const pace = formatPace(kind, duration > 0 ? distance / duration : 0);
@@ -1139,7 +1139,8 @@ function Totals({
   const elev = useMemo(() => elevationProfile(activity.points), [activity]);
   const { countUp, appear } = useCardEntrances(frame, beat);
   const kind = activity.legs[0].kind;
-  const duration = splits[splits.length - 1].end - splits[0].start;
+  // Time and pace leave the pauses out, as Strava and the watch count them.
+  const duration = activity.moving;
   const distance = splits[splits.length - 1].distEnd - splits[0].distStart;
   const dist = formatDistance(distance * countUp(16));
   const avg = formatPace(kind, duration > 0 ? distance / duration : 0);
@@ -1152,7 +1153,7 @@ function Totals({
   return (
     <AbsoluteFill>
       <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 1010 }}>
-        <div style={{ ...appear(10), ...smallCaps(t), fontSize: 28 }}>TOTAL TIME</div>
+        <div style={{ ...appear(10), ...smallCaps(t), fontSize: 28 }}>MOVING TIME</div>
         <div style={{ ...appear(10), ...display(t, 'heavy', 168, 172) }}>
           {formatClock(duration * countUp(10), duration >= 3600)}
         </div>

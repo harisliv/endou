@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion';
-import type { Activity, Lap } from '@endou/core/model';
+import { movingAt, type Activity, type Lap } from '@endou/core/model';
 import type { StoryEffects } from '@endou/core/story/effects';
 import { alpha, dim, onColor, type Theme } from '@endou/core/story/themes';
 import { formatClock, formatDistance, formatPace } from '@endou/core/story/format';
@@ -266,7 +266,9 @@ function Header({
         >
           {intro ? TITLE[scene].split(' ')[0] : lapName(tl, state.lap)}
         </span>
-        <span style={display(t, 'bold', 132, 120)}>{formatClock(state.t, activity.duration >= 3600)}</span>
+        <span style={display(t, 'bold', 132, 120)}>
+          {formatClock(movingAt(activity, state.t), activity.moving >= 3600)}
+        </span>
       </div>
       <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
     </div>
@@ -603,9 +605,9 @@ function LapTotals({
 
   return (
     <AbsoluteFill style={{ backgroundColor: alpha(t.bg, bg), padding: `250px ${SIDE}px 0` }}>
-      <div style={{ ...appear(6), ...smallCaps(t), fontSize: 28 }}>{TITLE[scene]} · TOTAL TIME</div>
+      <div style={{ ...appear(6), ...smallCaps(t), fontSize: 28 }}>{TITLE[scene]} · MOVING TIME</div>
       <div style={{ ...appear(6), ...display(t, 'heavy', 200, 210) }}>
-        {formatClock(activity.duration * countUp(6), activity.duration >= 3600)}
+        {formatClock(activity.moving * countUp(6), activity.moving >= 3600)}
       </div>
       <DeviceCredit activity={activity} />
 

@@ -71,6 +71,7 @@ export function buildActivity(parts: Part[]): Activity {
         label: `T${++transitions}`,
         start: prev.end,
         end: offset,
+        moving: offset - prev.end,
         distance: 0,
         avgHr: null,
         firstPoint: 0,
@@ -79,6 +80,7 @@ export function buildActivity(parts: Part[]): Activity {
       legs.push(transition);
     } else if (prev) {
       prev.end = offset; // Small overlap: let the next activity win.
+      prev.moving = Math.min(prev.moving, prev.end - prev.start);
     }
 
     const first = points.length;
@@ -125,6 +127,7 @@ export function buildActivity(parts: Part[]): Activity {
       label: sportLabel(summary.sportType),
       start: offset,
       end: offset + summary.elapsed,
+      moving: Math.min(summary.moving, summary.elapsed),
       distance: summary.distance,
       avgHr: summary.avgHr === null ? null : Math.round(summary.avgHr),
       firstPoint: first,
@@ -141,6 +144,7 @@ export function buildActivity(parts: Part[]): Activity {
     source: { from: 'strava', devices: sorted.map((p) => p.summary.device).filter((d): d is string => !!d) },
     startTime: new Date(t0).toISOString(),
     duration: legs[legs.length - 1].end,
+    moving: legs.reduce((a, l) => a + l.moving, 0),
     distance: legs.reduce((a, l) => a + l.distance, 0),
     avgHr: hrTime > 0 ? Math.round(withHr.reduce((a, l) => a + l.avgHr! * (l.end - l.start), 0) / hrTime) : null,
     maxHr: hrs.length ? Math.max(...hrs) : null,
