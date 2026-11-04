@@ -108,7 +108,7 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
           >
             <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[76px] items-center justify-between gap-2.5 bg-gradient-to-b from-[rgba(5,7,11,0.8)] from-40% to-transparent px-4 pb-4 pt-[env(safe-area-inset-top)] *:pointer-events-auto">
               <span className="flex items-center gap-2 text-[22px] font-extrabold tracking-[-0.02em]">
-                <img src="/favicon.svg" alt="" className="size-8 rounded-[7px]" />
+                <img src="/logo.svg" alt="" className="size-8" />
                 endou
               </span>
               {sample && (

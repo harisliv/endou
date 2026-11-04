@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<title>endou</title>
+<defs>
+<mask id="no-wing" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#fff"/><path d="M63 56 C64 45 59 36 53 30 C46 22 36 14 22 8 L25.5 14.5 L19.5 15 L25 21 L19 22.5 L26 27.5 L21 30 L28.5 34 L25 37 C33 46 41 54 50 60 Z" fill="#000"/></mask>
+<mask id="no-body" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#fff"/><path d="M63 56 C64 45 59 36 53 30 C46 22 36 14 22 8 L25.5 14.5 L19.5 15 L25 21 L19 22.5 L26 27.5 L21 30 L28.5 34 L25 37 C33 46 41 54 50 60 Z" fill="#000"/><path d="M17 58 C26 50 46 46 64 48 C69 48.5 72.5 47.5 74 45.5 C73 38 76.5 29.5 84.5 28.5 C89.5 28 92.5 30.5 93.5 33.5 C95.5 35.5 100 37 105 38.4 C108 39.3 108 42.6 105 42.7 L94 42.4 C91.5 44.4 89 45.6 86.5 46.5 C85 49.5 85.5 53 85 57 C83.5 65 76 70.5 63 72 C48 73.5 33 70 23 63.5 C19 62 16.5 60 17 58Z" transform="translate(6 -1) rotate(-26 60 62)" fill="#000"/></mask>
+<mask id="no-duck" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="160"><rect x="-20" y="-20" width="160" height="160" fill="#fff"/><g transform="translate(0 4)"><path d="M63 56 C64 45 59 36 53 30 C46 22 36 14 22 8 L25.5 14.5 L19.5 15 L25 21 L19 22.5 L26 27.5 L21 30 L28.5 34 L25 37 C33 46 41 54 50 60 Z" fill="#000"/><path d="M17 58 C26 50 46 46 64 48 C69 48.5 72.5 47.5 74 45.5 C73 38 76.5 29.5 84.5 28.5 C89.5 28 92.5 30.5 93.5 33.5 C95.5 35.5 100 37 105 38.4 C108 39.3 108 42.6 105 42.7 L94 42.4 C91.5 44.4 89 45.6 86.5 46.5 C85 49.5 85.5 53 85 57 C83.5 65 76 70.5 63 72 C48 73.5 33 70 23 63.5 C19 62 16.5 60 17 58Z" transform="translate(6 -1) rotate(-26 60 62)" fill="#000"/></g></mask>
+</defs>
+<g id="duck" transform="translate(0 4)" fill="none" stroke="#0b0f17" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+<g mask="url(#no-body)">
+<path id="far-wing" d="M62.5 56 C67 44 68 28 64 6 L61 11.5 L58 7 L56.5 14 L53 11 L52.5 18 L49.5 17 L50 25 C51 37 54 47 57 57 Z"/>
+<path id="legs" d="M48.5 76 L45.4 87 M54 77 L53.4 87"/>
+<g id="feet" opacity=".45"><path d="M45.4 87 L44 92 M53.4 87 L53 94"/><path d="M44 92 L37.5 97 L46 97.5 Z M53 94 L47 99.5 L55.5 99.5Z" stroke-width="1.92"/></g>
+</g>
+<g id="body" mask="url(#no-wing)"><g transform="translate(6 -1) rotate(-26 60 62)">
+<path id="flank" d="M17 58 C26 50 46 46 64 48 C69 48.5 72.5 47.5 74 45.5 C73 38 76.5 29.5 84.5 28.5 C89.5 28 92.5 30.5 93.5 33.5 C95.5 35.5 100 37 105 38.4 C108 39.3 108 42.6 105 42.7 L94 42.4 C91.5 44.4 89 45.6 86.5 46.5 C85 49.5 85.5 53 85 57 C83.5 65 76 70.5 63 72 C48 73.5 33 70 23 63.5 C19 62 16.5 60 17 58Z"/>
+<path id="bill" d="M94 42.4 C93.6 39.4 93.4 36.4 93.5 33.5"/>
+<path id="neck" d="M86.5 46.5 C85.6 48.5 85.4 50 85.3 51.5 C80.5 52.5 76.5 50.5 73.5 47.2"/>
+<path id="collar" d="M73.2 48.6 C77 52 81.5 53.4 85.3 53"/>
+<path id="breast" d="M75 69 C70 63 69 55 73.2 48.6"/>
+<circle id="eye" cx="87" cy="34.8" r="1.6" fill="#0b0f17" stroke="none"/>
+</g></g>
+<path id="near-wing" d="M63 56 C64 45 59 36 53 30 C46 22 36 14 22 8 L25.5 14.5 L19.5 15 L25 21 L19 22.5 L26 27.5 L21 30 L28.5 34 L25 37 C33 46 41 54 50 60 Z"/>
+</g>
+<g id="water" fill="#0b0f17" stroke="#0b0f17" stroke-width="2.4" stroke-linecap="round">
+<path d="M10 91 H110 M36 91 C34 86.5 31 84 27 83 M63 91 C65 86.5 68 84 72 83" fill="none" mask="url(#no-duck)"/>
+<path d="M14 101 H34 M64 101 H104 M30 109 H82" fill="none" stroke-width="1.6" opacity=".4"/>
+<g stroke="none"><path d="M0 -4.56 C1.3299999999999998 -2.09 1.9 -0.76 1.9 0 A1.9 1.9 0 0 1 -1.9 0 C-1.9 -0.76 -1.3299999999999998 -2.09 0 -4.56Z" transform="translate(21 79) rotate(-50)"/><path d="M0 -3.36 C0.9799999999999999 -1.54 1.4 -0.5599999999999999 1.4 0 A1.4 1.4 0 0 1 -1.4 0 C-1.4 -0.5599999999999999 -0.9799999999999999 -1.54 0 -3.36Z" transform="translate(16 86) rotate(-70)"/><path d="M0 -4.56 C1.3299999999999998 -2.09 1.9 -0.76 1.9 0 A1.9 1.9 0 0 1 -1.9 0 C-1.9 -0.76 -1.3299999999999998 -2.09 0 -4.56Z" transform="translate(79 77) rotate(50)"/><path d="M0 -3.36 C0.9799999999999999 -1.54 1.4 -0.5599999999999999 1.4 0 A1.4 1.4 0 0 1 -1.4 0 C-1.4 -0.5599999999999999 -0.9799999999999999 -1.54 0 -3.36Z" transform="translate(85 85) rotate(70)"/></g>
+</g>
+</svg>
