@@ -400,36 +400,36 @@ describe('map sketch', () => {
     expect(wireSketchPaths(wireView(m, BOX)(0), sketch.near).area).toMatch(/Z$/);
   });
 
-  test('names: closest to the route first, streets last, once each, spaced apart, off the route, never the header area', () => {
+  test('names: only near the route, closest first, streets last, once each, spaced apart, off the route, never the header area', () => {
     const { a, xs, ys } = loop(20);
     const m = wireModel(a.points, xs, ys);
     const road = (text: string, x: number, y: number) => ({ kind: 'road' as const, text, x, y });
+    // The loop is 500 across, so names reach 75 from it.
     const labels = wireLabels(
       m,
       {
         lines: [],
         areas: [],
         labels: [
-          { kind: 'park', text: 'National Garden', x: 250, y: 250 },
-          { kind: 'water', text: 'Athens', x: 260, y: 260 },
-          road('Kifisias', 250, 254),
-          road('Kifisias', 700, 250),
+          { kind: 'peak', text: 'Agriliki', x: -45, y: 545 },
+          { kind: 'water', text: 'Athens', x: 250, y: 545 },
+          road('Attiki Odos', 250, 540),
+          road('Attiki Odos', 250, 570),
           road('On the route', 250, 0),
-          road('Far away', 90000, 90000),
-          { kind: 'water', text: 'Ilisos', x: 700, y: 250 },
-          road('Vouliagmenis', 250, -500),
-          { kind: 'street', text: 'Lofou', x: 250, y: 130 },
+          { kind: 'water', text: 'Marathon Bay', x: 250, y: 620 },
+          road('Athens - Thessaloniki - Evzonoi', 250, -2000),
+          { kind: 'park', text: 'National Garden', x: 250, y: 250 },
+          { kind: 'street', text: 'Lofou', x: 545, y: 545 },
         ],
       },
       'athens',
       wireView(m, BOX)(0),
       { x: -1e5, y: -1e5, w: 2e5, h: 2e5 },
     );
-    // Kifisias once, at its spot nearest the route; Ilisos sits on that spot, so it gives way.
-    // The street is the closest of all, but waits for the rest.
-    expect(labels.map((l) => l.text)).toEqual(['Kifisias', 'National Garden', 'Vouliagmenis', 'Lofou']);
-    expect(labels.map((l) => l.ring)).toEqual(['far', 'near', 'edge', 'near']);
-    expect(labels.map((l) => l.kind)).toEqual(['road', 'park', 'road', 'street']);
+    // Attiki Odos once, at its spot nearest the route; Athens is the header's name. The bay, the far motorway
+    // and the garden in the middle of the loop are too far off, and the street waits for the rest.
+    expect(labels.map((l) => l.text)).toEqual(['Attiki Odos', 'Agriliki', 'Lofou']);
+    expect(labels.map((l) => l.kind)).toEqual(['road', 'peak', 'street']);
   });
 
   test('the route alone sets the zoom, so it fills the box', () => {

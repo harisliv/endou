@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<title>endou</title>
+<rect width="120" height="120" rx="27" fill="#0b0f17"/>
+<ellipse cx="45" cy="97" rx="38" ry="6.4" fill="none" stroke="#4A86E8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".55"/>
+<ellipse cx="45" cy="96.5" rx="25" ry="4.2" fill="none" stroke="#F2B33D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".8"/>
+<ellipse cx="45" cy="96" rx="12" ry="2" fill="none" stroke="#3DBE7A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(0 2)">
+<path d="M62.5 56 C67 44 68 28 64 6 L61 11.5 L58 7 L56.5 14 L53 11 L52.5 18 L49.5 17 L50 25 C51 37 54 47 57 57 Z" fill="#0b0f17" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(6 -1) rotate(-26 60 62)"><path d="M17 58 C26 50 46 46 64 48 C69 48.5 72.5 47.5 74 45.5 C73 38 76.5 29.5 84.5 28.5 C89.5 28 92.5 30.5 93.5 33.5 C95.5 35.5 100 37 105 38.4 C108 39.3 108 42.6 105 42.7 L94 42.4 C91.5 44.4 89 45.6 86.5 46.5 C85 49.5 85.5 53 85 57 C83.5 65 76 70.5 63 72 C48 73.5 33 70 23 63.5 C19 62 16.5 60 17 58Z" fill="#0b0f17" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M72.5 47.6 C73.5 47 74 46.3 74 45.5 C73 38 76.5 29.5 84.5 28.5 C89.5 28 92.5 30.5 93.5 33.5 L94 42.4 C91.5 44.4 89 45.6 86.5 46.5 C85.6 48.5 85.4 50 85.3 51.5 C80.5 52.5 76.5 50.5 73.5 47.2Z" fill="none" stroke="#3DBE7A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M93.5 33.5 C95.5 35.5 100 37 105 38.4 C108 39.3 108 42.6 105 42.7 L94 42.4 Z" fill="#0b0f17" stroke="#F2B33D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="87" cy="34.8" r="1.7" fill="#fff"/></g>
+<path d="M63 56 C64 45 59 36 53 30 C46 22 36 14 22 8 L25.5 14.5 L19.5 15 L25 21 L19 22.5 L26 27.5 L21 30 L28.5 34 L25 37 C33 46 41 54 50 60 Z" fill="#0b0f17" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30 37.5 C36.5 45 43 50.5 52 55" fill="none" stroke="#4A86E8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M48.5 76 L42.5 88.5 L36 91 M54 77 L51.5 90.5 L46 93.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

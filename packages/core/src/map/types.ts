@@ -33,11 +33,11 @@ export type SketchLine = {
 export type SketchArea = { zone: 'near' | 'far'; xy: number[] };
 
 /**
- * The name of something the sketch draws (a park, water, a main road), at a route-space point where the
- * tiles put it. A road or river has a point every so often along it, so its name can sit where it is clear.
+ * A name on the sketch: a mountain, a park or forest, water, a main road, or a street (only where none of the
+ * others fit), at a route-space point where the tiles put it. A road or river has a point every so often along
+ * it, so its name can sit where it is clear.
  */
-/** A name on the sketch: a park, water, a main road, or a street (only where none of the others fit). */
-export type SketchLabel = { kind: 'park' | 'water' | 'road' | 'street'; text: string; x: number; y: number };
+export type SketchLabel = { kind: 'peak' | 'park' | 'water' | 'road' | 'street'; text: string; x: number; y: number };
 
 /** The map around the route for the wireframe: lines, tinted areas and names. */
 export type Sketch = { lines: SketchLine[]; areas: SketchArea[]; labels: SketchLabel[] };
