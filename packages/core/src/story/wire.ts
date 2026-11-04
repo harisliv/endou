@@ -585,6 +585,8 @@ export function wireSketchPaths(v: View, layer: SketchLayer): Record<keyof Sketc
 const MAX_LABELS = 4;
 /** Names keep at least this far apart, as a share of the grid's size. */
 const LABEL_GAP = 0.2;
+/** Only what lies this near the route is named, as a share of the route's longest side. */
+const LABEL_NEAR = 0.15;
 /** Names are drawn this big, upright and spaced out, centred over their spot; the route keeps this far off them. */
 export const WIRE_LABEL_SIZE = 26;
 const LABEL_CHAR = WIRE_LABEL_SIZE * 0.85;
@@ -599,10 +601,10 @@ export type WireLabel = {
 };
 
 /**
- * The few names worth showing, once per story: the parks, water and main roads the sketch draws, closest
- * to the route first, then its streets, each once, at its spot nearest the route that is on screen (inside `frame`) on the
- * closing card, seen from `end`; spaced apart, with the text clear of the route on that card, and never the
- * area name the header shows (`skip`).
+ * The few names worth showing, once per story: the mountains, parks, water and main roads near the route
+ * (within `LABEL_NEAR` of its size), closest first, then its streets, each once, at its spot nearest the route
+ * that is on screen (inside `frame`) on the closing card, seen from `end`; spaced apart, with the text clear of
+ * the route on that card, and never the area name the header shows (`skip`).
  */
 export function wireLabels(
   model: WireModel,
@@ -622,6 +624,9 @@ export function wireLabels(
     return sx >= frame.x && sx <= frame.x + frame.w && sy >= frame.y && sy <= frame.y + frame.h;
   };
   const route = model.kept.filter((_, k) => k % 3 === 0).map((i) => model.pts[i]!);
+  const xs = route.map((p) => p[0]);
+  const ys = route.map((p) => p[1]);
+  const near = LABEL_NEAR * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   // The route on the closing card: the line itself, its shadow and the curtain between them.
   const onCard = model.kept.flatMap((i) => {
     const p = model.pts[i]!;
@@ -638,8 +643,8 @@ export function wireLabels(
       const [x, y] = toWorld(model, [l.x, l.y]);
       return { l, x, y, d: Math.min(...route.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
     })
-    .filter(({ x, y }) => inside(edge, x, y) && onScreen(x, y))
-    // Streets only fill in where no park, water or main road fits.
+    .filter(({ x, y, d }) => d <= near && inside(edge, x, y) && onScreen(x, y))
+    // Streets only fill in where nothing else fits.
     .sort((a, b) => Number(a.l.kind === 'street') - Number(b.l.kind === 'street') || a.d - b.d);
   const picked: WireLabel[] = [];
   for (const { l, x, y } of spots) {
