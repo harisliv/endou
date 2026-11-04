@@ -41,6 +41,7 @@ import {
   wireGrid,
   wireLabels,
   WIRE_LABEL_SIZE,
+  wireLift,
   wireModel,
   wirePointAt,
   wireRoute,
@@ -547,6 +548,22 @@ function useRouteDraw(activity: Activity, splits: Split[], frame: number, p: Pac
     const s = splits[k];
     return Math.max(0, Math.min(1, (startT + duration * progress - s.start) / Math.max(1e-6, s.end - s.start)));
   };
+  /**
+   * The frame the drawing reaches point `i`: when the line runs past it in a full story, when its split
+   * starts to land in a steps one, at the start in a reveal, and long before the story in the shorter ones.
+   */
+  const reachedAt = (i: number) => {
+    if (p.beat === 'reveal') return 0;
+    if (steps) {
+      let k = 0;
+      while (k + 1 < splits.length && splits[k + 1].firstPoint <= i) k++;
+      return p.introEnd + k * stagger;
+    }
+    if (p.beat !== 'full') return -Infinity;
+    const t = activity.points[Math.min(i, activity.points.length - 1)].t;
+    const u = Math.max(0, Math.min(1, (t - startT) / Math.max(1e-6, duration)));
+    return p.introEnd + unease(u) * (drawEnd - p.introEnd);
+  };
   return {
     steps,
     first,
@@ -556,9 +573,13 @@ function useRouteDraw(activity: Activity, splits: Split[], frame: number, p: Pac
     reach,
     stepIn,
     ran,
+    reachedAt,
     drawing: !steps && progress > 0 && progress < 1,
   };
 }
+
+/** The inverse of the drawing's in-out cubic easing: how far through the draw it reaches progress `p`. */
+const unease = (p: number) => (p < 0.5 ? Math.cbrt(p / 4) : 1 - Math.cbrt((1 - p) / 4));
 
 /** The splits chart's bars run along the palette from slow to fast; rests are dimmed. */
 function useChartColors(splits: Split[]) {
@@ -818,6 +839,14 @@ const EDGE_SKETCH = 0.38;
 const WIRE_DRAW_FRAMES = Math.round(5 * FPS);
 /** In a steps story, frames each split takes to fade in. */
 const WIRE_STEP_FADE = 10;
+/** Frames a point of the wireframe route takes to rise from the ground to its elevation once the line reaches it. */
+const WIRE_RISE_FRAMES = 30;
+const wireRise = (since: number) =>
+  interpolate(since, [0, WIRE_RISE_FRAMES], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.out(Easing.cubic),
+  });
 /** Route-space pixels between the curtain's drop lines. */
 const CURTAIN_EVERY = 14;
 const WIRE_ROUTE_WIDTH = 4;
@@ -889,14 +918,18 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
   const gridStrength = near.street || near.major ? 0.5 : 1;
 
   // A steps story lands each split whole, one after another; a full one draws the route in.
-  const { first, duration, progress, reach, stepIn, ran, drawing } = useRouteDraw(
+  const { first, last, duration, progress, reach, stepIn, ran, reachedAt, drawing } = useRouteDraw(
     activity,
     splits,
     frame,
     p,
     whole ? WHOLE_DRAW_FRAMES : WIRE_DRAW_FRAMES,
   );
-  const head = drawing ? wirePointAt(model, reach) : null;
+  // The route draws flat on the grid and rises out of it to its elevation, each point a moment after the
+  // line reaches it (each split as it lands, in a steps story), so it stands up behind the drawing head.
+  const risen = frame >= reachedAt(last) + WIRE_RISE_FRAMES;
+  const route = risen ? model : wireLift(model, (i) => wireRise(frame - reachedAt(i)));
+  const head = drawing ? wirePointAt(route, reach) : null;
   const started = frame >= p.introEnd;
   const { fadeIn, outro } = useOutro(frame, p.beat, totalsStart);
   // The finished route moves up and fits the room above the totals, as big as it fits.
@@ -972,7 +1005,7 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
             return (
               <path
                 key={`c${k}`}
-                d={wireCurtain(model, v, s.firstPoint, to, CURTAIN_EVERY)}
+                d={wireCurtain(route, v, s.firstPoint, to, CURTAIN_EVERY)}
                 {...stroke}
                 stroke={colors[k]}
                 strokeOpacity={0.3 * u}
@@ -986,13 +1019,13 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
             if (to <= s.firstPoint || u <= 0) return null;
             return (
               <g key={`r${k}`} opacity={u}>
-                <RouteStroke d={wireRoute(model, v, s.firstPoint, to)} color={colors[k]} width={WIRE_ROUTE_WIDTH} />
+                <RouteStroke d={wireRoute(route, v, s.firstPoint, to)} color={colors[k]} width={WIRE_ROUTE_WIDTH} />
               </g>
             );
           })}
           {/* A taller line marks the end of each split once the route gets there, with its number on top. */}
           {splits.map((s, k) => {
-            const at = model.pts[Math.min(s.lastPoint, model.pts.length - 1)];
+            const at = route.pts[Math.min(s.lastPoint, route.pts.length - 1)];
             const u = stepIn(k);
             if (whole || s.rest || !at || reach < s.lastPoint || u <= 0 || k === splits.length - 1) return null;
             const [x, y] = wireScreen(v, at);

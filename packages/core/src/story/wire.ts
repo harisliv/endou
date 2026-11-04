@@ -316,6 +316,20 @@ export function wirePointAt(model: WireModel, at: number): Vec3 | null {
 }
 
 /**
+ * The model with each point's height scaled by `lift(i)`, from 0 (flat on the ground) to 1 (at its altitude):
+ * the route drawing on the ground and rising out of it to its elevation. The ground and fit are unchanged.
+ */
+export function wireLift(model: WireModel, lift: (i: number) => number): WireModel {
+  if (model.height <= 0) return model;
+  const pts = model.pts.map((p, i): Vec3 | null => {
+    if (!p || p[2] === 0) return p;
+    const u = lift(i);
+    return u >= 1 ? p : [p[0], p[1], p[2] * Math.max(0, u)];
+  });
+  return { ...model, pts };
+}
+
+/**
  * The route from point `from` up to (fractional) point `to`, in the air or (`ground`) as its shadow on the grid.
  */
 export function wireRoute(model: WireModel, v: View, from: number, to: number, ground = false): string {
@@ -356,7 +370,8 @@ export function wireCurtain(model: WireModel, v: View, from: number, to: number,
     last = p;
     if (run < every) continue;
     run = 0;
-    d += wireDrop(v, p);
+    // A point still on the ground (rising, or the low point) has no line to draw; its round cap would be a dot.
+    if (p[2] >= 1) d += wireDrop(v, p);
   }
   return d;
 }
