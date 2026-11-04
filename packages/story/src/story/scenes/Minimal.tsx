@@ -2,12 +2,21 @@
 // single line underneath that fills lap by lap as the session plays.
 
 import { useMemo } from 'react';
+import {
+  ICON_STROKE,
+  INDOOR_RIDE_BOX,
+  RIDER_HEAD,
+  RIDER_WHEELS,
+  TRAINER_BLOCK,
+  TRAINER_POST,
+  riderLine,
+} from '@endou/core/sportIcons';
 import { lapFrameState, sessionFrame, type LapTimeline } from '@endou/core/story/lapTimeline';
 import { alpha, type Theme } from '@endou/core/story/themes';
 import { MAX_FRAMES, FPS, WIDTH } from '@endou/core/story/timeline';
 import { SIDE, useTheme } from '../ui';
 import type { Series } from './Indoor';
-import { joint, rideMotion } from './Room';
+import { rideMotion } from './Room';
 
 type Pt = { x: number; y: number };
 
@@ -191,18 +200,13 @@ export function MinimalTreadmill({ frame, tl, resting }: { frame: number; tl: La
   );
 }
 
-// Bike geometry for the flat rider.
-const WHEEL = 100;
-const AXLE_Y = 950;
-const REAR = { x: 330, y: AXLE_Y };
-const FRONT = { x: 706, y: AXLE_Y };
-const BB = { x: 482, y: AXLE_Y + 22 };
-const SEAT = { x: BB.x - 64, y: BB.y - 214 };
-const HEAD_TUBE = { x: FRONT.x - 68, y: AXLE_Y - 186 };
-const BAR = { x: HEAD_TUBE.x + 52, y: HEAD_TUBE.y - 6 };
-const HIP = { x: SEAT.x - 2, y: SEAT.y - 30 };
+// The indoor ride is the indoor-ride icon at story size: same drawing, strokes and all.
+const RIDE_SCALE = 2.3;
+const [BOX_X0, , BOX_X1, BOX_Y1] = INDOOR_RIDE_BOX;
+const RIDE_X = WIDTH / 2 - ((BOX_X0 + BOX_X1) / 2) * RIDE_SCALE;
+const RIDE_Y = 1080 - BOX_Y1 * RIDE_SCALE;
 
-/** Indoor ride: a rider spinning on a trainer, pedalling faster when the power climbs. */
+/** Indoor ride: the icon's rider on its trainer, pedalling faster when the power climbs. */
 export function MinimalRide({
   frame,
   tl,
@@ -219,23 +223,16 @@ export function MinimalRide({
   const motion = useMemo(() => rideMotion(tl, series), [tl, series]);
   const f = Math.min(MAX_FRAMES - 1, Math.max(0, frame));
   const effort = motion.effort[f];
-  const crank = motion.turns[f] * Math.PI * 2;
-  const pedal = (a: number): Pt => ({ x: BB.x + Math.cos(a) * 48, y: BB.y + Math.sin(a) * 48 });
-  const near = pedal(crank);
-  const far = pedal(crank + Math.PI);
-  const shoulder = { x: HIP.x + 150, y: HIP.y - 96 };
-  const head = { x: shoulder.x + 56, y: shoulder.y - 44 };
-  const elbow = joint(shoulder, BAR, 84, 86, -1);
-  const wheel = motion.turns[f] * 2.6 * Math.PI * 2;
-  const ground = AXLE_Y + WHEEL + 18;
-  const legs = (p: Pt) => path(HIP, joint(HIP, p, 150, 150, 1), p);
+  // The icon's pose has the foot at the bottom of the crank.
+  const crank = Math.PI / 2 + motion.turns[f] * Math.PI * 2;
+  const line = { ...round, strokeWidth: ICON_STROKE };
 
   return (
     <svg width={WIDTH} height={1300} style={{ position: 'absolute', left: 0, top: 0 }}>
       {!resting &&
         [0, 1, 2].map((k) => {
           const u = (((frame * (0.02 + effort * 0.05) + k / 3) % 1) + 1) % 1;
-          const x = REAR.x - 60 - u * 160;
+          const x = RIDE_X - 20 - u * 160;
           return (
             <path
               key={k}
@@ -247,43 +244,15 @@ export function MinimalRide({
             />
           );
         })}
-      <path
-        d={`M${REAR.x} ${REAR.y}V${ground}M${REAR.x - 56} ${ground}h112`}
-        {...round}
-        stroke={t.ink}
-        strokeOpacity={0.55}
-        strokeWidth={w * 1.3}
-      />
-      <path d={`M${FRONT.x - 46} ${ground}h92`} {...round} stroke={t.ink} strokeOpacity={0.55} strokeWidth={w * 1.6} />
-      <path d={legs(far)} {...round} stroke={t.ink} strokeOpacity={0.4} strokeWidth={w} />
-      {[REAR, FRONT].map((c, i) => (
-        <g key={i}>
-          <circle cx={c.x} cy={c.y} r={WHEEL} fill="none" stroke={t.ink} strokeWidth={w} />
-          {i === 0 && (
-            <circle
-              cx={c.x + Math.cos(wheel) * (WHEEL - w * 2)}
-              cy={c.y + Math.sin(wheel) * (WHEEL - w * 2)}
-              r={w * 0.7}
-              fill={t.accent}
-            />
-          )}
-        </g>
-      ))}
-      <path d={path(REAR, BB, SEAT, REAR)} {...round} stroke={t.accent} strokeWidth={w * 1.1} />
-      <path d={path(SEAT, HEAD_TUBE, BB)} {...round} stroke={t.accent} strokeWidth={w * 1.1} />
-      <path d={path(HEAD_TUBE, FRONT)} {...round} stroke={t.accent} strokeWidth={w * 1.1} />
-      <path
-        d={`M${HEAD_TUBE.x} ${HEAD_TUBE.y}L${BAR.x} ${BAR.y}q26 4 18 40`}
-        {...round}
-        stroke={t.ink}
-        strokeWidth={w}
-      />
-      <path d={`M${SEAT.x - 40} ${SEAT.y - 8}h70`} {...round} stroke={t.ink} strokeWidth={w * 1.2} />
-      <path d={path(HIP, shoulder)} {...round} stroke={t.ink} strokeWidth={w * 1.7} />
-      <path d={path(BB, near)} {...round} stroke={t.ink} strokeWidth={w * 0.8} />
-      <path d={legs(near)} {...round} stroke={t.ink} strokeWidth={w} />
-      <path d={path(shoulder, elbow, BAR)} {...round} stroke={t.ink} strokeWidth={w} />
-      <circle cx={head.x} cy={head.y} r={30} fill={t.ink} />
+      <g transform={`translate(${RIDE_X} ${RIDE_Y}) scale(${RIDE_SCALE})`}>
+        <path d={TRAINER_POST} {...line} stroke={t.ink} />
+        <path d={TRAINER_BLOCK} {...line} fill={t.ink} stroke={t.ink} />
+        <path d={riderLine(crank)} {...line} stroke={t.ink} />
+        <path d={RIDER_HEAD} {...line} stroke={t.ink} />
+        {RIDER_WHEELS.map((c, i) => (
+          <circle key={i} cx={c.x} cy={c.y} r={c.r} {...line} stroke={t.accent} />
+        ))}
+      </g>
       <LapLine tl={tl} frame={frame} />
     </svg>
   );
