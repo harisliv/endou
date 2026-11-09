@@ -139,8 +139,11 @@ export type Theme = {
   layout: 'pieces' | 'map' | 'wire';
   /** Lap views: flat line figures, the cartoon scenes, or the original chart and stadium views. */
   scene: 'minimal' | 'cartoon' | 'classic';
-  /** Flat line figures: stroke weight and how the ground or lane line is drawn. */
-  line?: { weight: number; ground: 'solid' | 'dashed' | 'dots' };
+  /**
+   * Flat line figures: stroke weight, how the lap line is drawn, and the blue of the swim's water line,
+   * picked per theme so it reads on the background.
+   */
+  line?: { weight: number; ground: 'solid' | 'dashed' | 'dots'; water: string };
   bg: string;
   /** Bottom of the background gradient. */
   bg2: string;
@@ -500,20 +503,20 @@ const POOL = make('pool', [
 // Flat line-figure themes: one background, one ink, one accent. Shared by every lap view so
 // a treadmill run and a pool swim can wear the same look.
 const MINIMAL = ([
-  { name: 'Paper', bg: '#f4f1ea', ink: '#1b1b1b', accent: '#e4572e', palette: ['#e4572e'], font: 'grotesk', body: 'grotesk', pattern: 'plain', route: 'solid', line: { weight: 9, ground: 'solid' } },
-  { name: 'Ink', bg: '#111111', ink: '#f2f2f2', accent: '#ffd23f', palette: ['#ffd23f'], font: 'barlow', pattern: 'plain', route: 'solid', line: { weight: 9, ground: 'solid' } },
-  { name: 'Signal', bg: '#ff4d2e', ink: '#1a0a05', accent: '#ffffff', palette: ['#ffffff'], font: 'archivo', pattern: 'plain', route: 'solid', line: { weight: 13, ground: 'solid' } },
-  { name: 'Cobalt', bg: '#1f3cff', ink: '#ffffff', accent: '#ffe14d', palette: ['#ffe14d'], font: 'grotesk', body: 'grotesk', pattern: 'plain', route: 'solid', line: { weight: 12, ground: 'solid' } },
-  { name: 'Mint', bg: '#d9f5e5', ink: '#0e3b2c', accent: '#ff6b5b', palette: ['#ff6b5b'], font: 'fredoka', body: 'rounded', pattern: 'plain', route: 'solid', line: { weight: 11, ground: 'solid' } },
-  { name: 'Sand', bg: '#efe2cc', ink: '#3a2c1e', accent: '#2f6f8f', palette: ['#2f6f8f'], font: 'instrument', body: 'serif', pattern: 'plain', route: 'solid', line: { weight: 7, ground: 'solid' } },
-  { name: 'Night', bg: '#0b1020', ink: '#dfe6ff', accent: '#6ee7ff', palette: ['#6ee7ff'], font: 'jetbrains', body: 'mono', pattern: 'plain', route: 'solid', line: { weight: 7, ground: 'dots' } },
-  { name: 'Lilac', bg: '#e9e1ff', ink: '#2a1b4d', accent: '#ff5fa2', palette: ['#ff5fa2'], font: 'syne', pattern: 'plain', route: 'solid', line: { weight: 10, ground: 'solid' } },
-  { name: 'Volt', bg: '#0d0d0d', ink: '#e8e8e8', accent: '#c6ff00', palette: ['#c6ff00'], font: 'oswald', pattern: 'plain', route: 'solid', line: { weight: 10, ground: 'solid' } },
-  { name: 'Tomato', bg: '#fff3ec', ink: '#2b1a14', accent: '#ff3d2e', palette: ['#ff3d2e'], font: 'dmserif', body: 'serif', pattern: 'plain', route: 'solid', line: { weight: 8, ground: 'solid' } },
-  { name: 'Mono', bg: '#ffffff', ink: '#000000', accent: '#000000', palette: ['#000000'], font: 'archivo', pattern: 'plain', route: 'solid', line: { weight: 12, ground: 'solid' } },
-  { name: 'Blueprint', bg: '#0d3b66', ink: '#e8f1ff', accent: '#ffd166', palette: ['#ffd166'], font: 'spacemono', body: 'mono', pattern: 'plain', route: 'solid', line: { weight: 6, ground: 'dashed' } },
-  { name: 'Peach', bg: '#ffd7c2', ink: '#3d1f14', accent: '#6a4cff', palette: ['#6a4cff'], font: 'bebas', pattern: 'plain', route: 'solid', line: { weight: 10, ground: 'solid' } },
-  { name: 'Chalk', bg: '#23302a', ink: '#eef0e6', accent: '#9be3c1', palette: ['#9be3c1'], font: 'caveat', pattern: 'plain', route: 'solid', line: { weight: 8, ground: 'dashed' } },
+  { name: 'Paper', bg: '#f4f1ea', ink: '#1b1b1b', accent: '#e4572e', palette: ['#e4572e'], font: 'grotesk', body: 'grotesk', pattern: 'plain', route: 'solid', line: { weight: 9, ground: 'solid', water: '#1f7fd1' } },
+  { name: 'Ink', bg: '#111111', ink: '#f2f2f2', accent: '#ffd23f', palette: ['#ffd23f'], font: 'barlow', pattern: 'plain', route: 'solid', line: { weight: 9, ground: 'solid', water: '#3aa8ff' } },
+  { name: 'Signal', bg: '#ff4d2e', ink: '#1a0a05', accent: '#ffffff', palette: ['#ffffff'], font: 'archivo', pattern: 'plain', route: 'solid', line: { weight: 13, ground: 'solid', water: '#0a2e9e' } },
+  { name: 'Cobalt', bg: '#1f3cff', ink: '#ffffff', accent: '#ffe14d', palette: ['#ffe14d'], font: 'grotesk', body: 'grotesk', pattern: 'plain', route: 'solid', line: { weight: 12, ground: 'solid', water: '#9fe0ff' } },
+  { name: 'Mint', bg: '#d9f5e5', ink: '#0e3b2c', accent: '#ff6b5b', palette: ['#ff6b5b'], font: 'fredoka', body: 'rounded', pattern: 'plain', route: 'solid', line: { weight: 11, ground: 'solid', water: '#1f7fd1' } },
+  { name: 'Sand', bg: '#efe2cc', ink: '#3a2c1e', accent: '#2f6f8f', palette: ['#2f6f8f'], font: 'instrument', body: 'serif', pattern: 'plain', route: 'solid', line: { weight: 7, ground: 'solid', water: '#2a74c9' } },
+  { name: 'Night', bg: '#0b1020', ink: '#dfe6ff', accent: '#6ee7ff', palette: ['#6ee7ff'], font: 'jetbrains', body: 'mono', pattern: 'plain', route: 'solid', line: { weight: 7, ground: 'dots', water: '#4fb3ff' } },
+  { name: 'Lilac', bg: '#e9e1ff', ink: '#2a1b4d', accent: '#ff5fa2', palette: ['#ff5fa2'], font: 'syne', pattern: 'plain', route: 'solid', line: { weight: 10, ground: 'solid', water: '#2f6fe4' } },
+  { name: 'Volt', bg: '#0d0d0d', ink: '#e8e8e8', accent: '#c6ff00', palette: ['#c6ff00'], font: 'oswald', pattern: 'plain', route: 'solid', line: { weight: 10, ground: 'solid', water: '#3aa8ff' } },
+  { name: 'Tomato', bg: '#fff3ec', ink: '#2b1a14', accent: '#ff3d2e', palette: ['#ff3d2e'], font: 'dmserif', body: 'serif', pattern: 'plain', route: 'solid', line: { weight: 8, ground: 'solid', water: '#1f7fd1' } },
+  { name: 'Mono', bg: '#ffffff', ink: '#000000', accent: '#000000', palette: ['#000000'], font: 'archivo', pattern: 'plain', route: 'solid', line: { weight: 12, ground: 'solid', water: '#1f7fd1' } },
+  { name: 'Blueprint', bg: '#0d3b66', ink: '#e8f1ff', accent: '#ffd166', palette: ['#ffd166'], font: 'spacemono', body: 'mono', pattern: 'plain', route: 'solid', line: { weight: 6, ground: 'dashed', water: '#6cc4ff' } },
+  { name: 'Peach', bg: '#ffd7c2', ink: '#3d1f14', accent: '#6a4cff', palette: ['#6a4cff'], font: 'bebas', pattern: 'plain', route: 'solid', line: { weight: 10, ground: 'solid', water: '#2a6fdb' } },
+  { name: 'Chalk', bg: '#23302a', ink: '#eef0e6', accent: '#9be3c1', palette: ['#9be3c1'], font: 'caveat', pattern: 'plain', route: 'solid', line: { weight: 8, ground: 'dashed', water: '#6cc0f0' } },
 ] satisfies Spec[]).map((s): Spec => ({ ...s, hr: s.ink, scene: 'minimal' }));
 
 const TRACK = make('track', [

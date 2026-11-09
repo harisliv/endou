@@ -1,31 +1,34 @@
 // Lap views as flat line figures: one ink, one accent, a plain background and a
-// single line underneath that fills lap by lap as the session plays.
+// single line underneath that fills lap by lap as the session plays. The figures are the sport icons'
+// own (core/sportIcons.ts) at story size, with every stroke as thick as the icons' scaled up.
 
 import { useMemo } from 'react';
 import {
   ICON_STROKE,
   INDOOR_RIDE_BOX,
+  RIDER_FRONT_WHEEL,
   RIDER_HEAD,
-  RIDER_WHEELS,
-  TRAINER_BLOCK,
-  TRAINER_POST,
+  RIDER_BARS,
+  RIDER_CHAINSTAY,
+  RIDER_FORK,
+  TRAINER_FLYWHEEL,
+  TRAINER_HOUSING,
   riderLine,
+  runnerPose,
+  swimmerPose,
 } from '@endou/core/sportIcons';
 import { lapFrameState, sessionFrame, type LapTimeline } from '@endou/core/story/lapTimeline';
-import { alpha, type Theme } from '@endou/core/story/themes';
+import { alpha, luminance, mix, type Theme } from '@endou/core/story/themes';
 import { MAX_FRAMES, FPS, WIDTH } from '@endou/core/story/timeline';
 import { SIDE, useTheme } from '../ui';
 import type { Series } from './Indoor';
 import { rideMotion } from './Room';
-
-type Pt = { x: number; y: number };
 
 /** The lap line under every scene. */
 const LINE_Y = 1150;
 const LINE_X0 = SIDE + 8;
 const LINE_X1 = WIDTH - SIDE - 8;
 
-const path = (...pts: Pt[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
 const weight = (t: Theme) => t.line?.weight ?? 9;
 const round = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -77,123 +80,173 @@ function LapLine({ tl, frame }: { tl: LapTimeline; frame: number }) {
   );
 }
 
-/** Per-frame stride turns for a run: quicker legs on faster laps, standing still on rests. */
-function runMotion(tl: LapTimeline) {
-  const top = Math.max(0.1, ...tl.laps.map((l) => l.avgSpeed));
-  const turns = new Float32Array(MAX_FRAMES + 1);
-  const moving = new Float32Array(MAX_FRAMES);
-  for (let f = 0; f < MAX_FRAMES; f++) {
-    const st = lapFrameState(f, tl);
-    const lap = tl.laps[st.lap];
-    const rest = lap.role === 'rest' || st.phase === 'intro' || st.phase === 'totals';
-    const e = rest ? 0 : lap.avgSpeed / top;
-    moving[f] = rest ? 0 : 1;
-    turns[f + 1] = turns[f] + (rest ? 0 : 0.9 + 0.9 * e) / FPS;
-  }
-  return { turns, moving };
-}
+/** How much bigger than the icon grid the indoor ride is drawn; every scene's strokes match its weight. */
+const RIDE_SCALE = 2.3;
+const STROKE_PX = ICON_STROKE * RIDE_SCALE;
+/** Round-ended icon lines for a figure drawn at `scale`, as thick on screen as the ride's. */
+const icon = (scale: number) => ({ ...round, strokeWidth: STROKE_PX / scale });
+const deg = (rad: number) => (rad * 180) / Math.PI;
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const at = (f: number) => Math.min(MAX_FRAMES - 1, Math.max(0, f));
 
-/** A side-on runner facing right, placed so the lower foot is on `ground` at `x`. */
-function Runner({ x, phase, moving, ground }: { x: number; phase: number; moving: number; ground: number }) {
+/** How far the speed lines move each frame, and how strong they are, at a given effort (0 to 1). */
+const linesStep = (strength: number) => 0.02 + 0.05 * strength;
+
+/**
+ * Streaks trailing behind a figure that faces right, starting at `x` and drifting back from it: quicker,
+ * longer and stronger the higher `strength` (0 to 1), and gone at 0. `travel` adds up `linesStep`.
+ */
+function SpeedLines({ x, rows, travel, strength }: { x: number; rows: number[]; travel: number; strength: number }) {
   const t = useTheme();
-  const w = weight(t);
-  const thigh = 98;
-  const shin = 98;
-  const lean = 0.16 * moving;
-
-  const legAt = (k: number, h: Pt) => {
-    const p = phase + k * Math.PI;
-    const a = moving ? 0.6 * Math.sin(p) : k ? -0.06 : 0.06;
-    const b = moving ? 0.15 + 1.35 * Math.max(0, Math.cos(p)) ** 1.4 : 0.02;
-    const knee = { x: h.x + thigh * Math.sin(a), y: h.y + thigh * Math.cos(a) };
-    const foot = { x: knee.x + shin * Math.sin(a - b), y: knee.y + shin * Math.cos(a - b) };
-    return { knee, foot };
-  };
-  // Drop the hip until the lower foot touches the ground, so the figure never floats.
-  const probe = { x, y: 0 };
-  const lowest = Math.max(legAt(0, probe).foot.y, legAt(1, probe).foot.y);
-  const h = { x, y: ground - lowest - w / 2 };
-  const shoulder = { x: h.x + 126 * Math.sin(lean), y: h.y - 126 * Math.cos(lean) };
-  const head = { x: shoulder.x + 14 + 8 * moving, y: shoulder.y - 46 };
-
-  const leg = (k: number) => {
-    const { knee, foot } = legAt(k, h);
-    return path(h, knee, foot, { x: foot.x + 24, y: foot.y });
-  };
-  const arm = (k: number) => {
-    const p = phase + k * Math.PI;
-    const u = moving ? -0.75 * Math.sin(p) : 0.08;
-    const elbow = { x: shoulder.x + 70 * Math.sin(u), y: shoulder.y + 70 * Math.cos(u) };
-    const f = moving ? u + 1.7 : u + 0.2;
-    const hand = { x: elbow.x + 62 * Math.sin(f), y: elbow.y + 62 * Math.cos(f) };
-    return path(shoulder, elbow, hand);
-  };
+  if (strength <= 0.01) return null;
+  const len = 40 + 50 * strength;
   return (
     <g>
-      <path d={leg(1)} {...round} stroke={t.ink} strokeOpacity={0.4} strokeWidth={w} />
-      <path d={arm(1)} {...round} stroke={t.ink} strokeOpacity={0.4} strokeWidth={w} />
-      <path d={path(h, shoulder)} {...round} stroke={t.accent} strokeWidth={w * 1.7} />
-      <path d={leg(0)} {...round} stroke={t.ink} strokeWidth={w} />
-      <path d={arm(0)} {...round} stroke={t.ink} strokeWidth={w} />
-      <circle cx={head.x} cy={head.y} r={28} fill={t.ink} />
+      {rows.map((y, k) => {
+        const u = (((travel + k / rows.length) % 1) + 1) % 1;
+        return (
+          <path
+            key={k}
+            d={`M${x - u * 160} ${y}h${-len}`}
+            {...round}
+            stroke={t.ink}
+            strokeOpacity={(1 - u) * 0.45 * strength}
+            strokeWidth={weight(t) * 0.7}
+          />
+        );
+      })}
     </g>
   );
 }
 
-/** Track laps: the runner travels along the lap line itself. */
-export function MinimalRun({ frame, tl, resting }: { frame: number; tl: LapTimeline; resting: boolean }) {
+/**
+ * Per-frame motion for a run or a pool swim. `pace` goes from 0, walking (or swimming easy), to 1, flat out:
+ * quicker on faster laps, back to 0 on rests, the intro and the totals, and eased between laps so the
+ * figure never jumps into a new pose. Everything else adds up from it, so a change of pace never jumps
+ * either: the legs' stride turns, the treadmill belt, the swim stroke, the water's drift and the speed lines,
+ * which fade out as the pace drops to an easy one.
+ */
+function lapMotion(tl: LapTimeline) {
+  const top = Math.max(0.1, ...tl.laps.map((l) => l.avgSpeed));
+  const n = MAX_FRAMES + 1;
+  const [pace, turns, belt, stroke, water, travel] = Array.from({ length: 6 }, () => new Float32Array(n));
+  for (let f = 0; f < MAX_FRAMES; f++) {
+    const st = lapFrameState(f, tl);
+    const lap = tl.laps[st.lap];
+    const rest = lap.role === 'rest' || st.phase === 'intro' || st.phase === 'totals';
+    const p = pace[f];
+    pace[f + 1] = p + ((rest ? 0 : 0.45 + 0.55 * (lap.avgSpeed / top)) - p) * 0.12;
+    turns[f + 1] = turns[f] + (0.85 + p) / FPS;
+    belt[f + 1] = belt[f] + (70 + 210 * p) / FPS;
+    stroke[f + 1] = stroke[f] + (0.45 + 0.75 * p) / FPS;
+    water[f + 1] = water[f] + 0.08 + 0.3 * p;
+    travel[f + 1] = travel[f] + linesStep(speedOf(p));
+  }
+  return { pace, turns, belt, stroke, water, travel };
+}
+
+/** The speed lines' strength at a pace: none while walking or swimming easy. */
+const speedOf = (pace: number) => clamp01((pace - 0.3) / 0.7);
+
+/** The run icon's runner, `scale` times the grid, hip at `x`, the lower foot standing on `ground`. */
+function Runner({
+  x,
+  ground,
+  scale,
+  phase,
+  stride,
+}: {
+  x: number;
+  ground: number;
+  scale: number;
+  phase: number;
+  stride: number;
+}) {
   const t = useTheme();
-  const motion = useMemo(() => runMotion(tl), [tl]);
-  const f = Math.min(MAX_FRAMES - 1, Math.max(0, frame));
-  const moving = resting ? 0 : motion.moving[f];
-  const x = Math.min(LINE_X1 - 60, Math.max(LINE_X0 + 40, lineX(tl, sessionFrame(frame, tl))));
+  // On the grid the feet stand on 240; the hip sits at 112 across.
+  const pose = runnerPose(phase, stride, 240 - ICON_STROKE / 2);
+  const line = icon(scale);
+  return (
+    <g transform={`translate(${x - 112 * scale} ${ground - 240 * scale}) scale(${scale})`}>
+      {pose.lines.map((d, i) => (
+        <path key={i} d={d} {...line} stroke={t.ink} />
+      ))}
+      <circle cx={pose.head.x} cy={pose.head.y} r={pose.head.r} {...line} stroke={t.ink} />
+    </g>
+  );
+}
+
+/** Where the runner's hip goes so the figure (about 36 to 216 across the grid) is centred on screen. */
+const runnerX = (scale: number) => WIDTH / 2 - 14 * scale;
+
+/** The runner with its speed lines, centred, the lower foot on `ground`. */
+function RunnerInPlace({
+  motion,
+  frame,
+  ground,
+  scale,
+}: {
+  motion: ReturnType<typeof lapMotion>;
+  frame: number;
+  ground: number;
+  scale: number;
+}) {
+  const f = at(frame);
+  const x = runnerX(scale);
+  // Rows at the torso and hip, on the grid's 96, 136 and 176.
+  const rows = [96, 136, 176].map((y) => ground - (240 - y) * scale);
+  return (
+    <g>
+      <SpeedLines x={x - 96 * scale} rows={rows} travel={motion.travel[f]} strength={speedOf(motion.pace[f])} />
+      <Runner x={x} ground={ground} scale={scale} phase={motion.turns[f] * Math.PI * 2} stride={motion.pace[f]} />
+    </g>
+  );
+}
+
+/** Track laps: the runner stays in the middle on the lap line, running harder on faster laps and walking the rests. */
+export function MinimalRun({ frame, tl }: { frame: number; tl: LapTimeline }) {
+  const t = useTheme();
+  const motion = useMemo(() => lapMotion(tl), [tl]);
   return (
     <svg width={WIDTH} height={1300} style={{ position: 'absolute', left: 0, top: 0 }}>
-      <Runner x={x} phase={motion.turns[f] * Math.PI * 2} moving={moving} ground={LINE_Y - weight(t) / 2 - 4} />
+      <RunnerInPlace motion={motion} frame={frame} ground={LINE_Y - weight(t) / 2 - 6} scale={1.9} />
       <LapLine tl={tl} frame={frame} />
     </svg>
   );
 }
 
-/** Indoor run: the runner stays put on a belt that moves under them. */
-export function MinimalTreadmill({ frame, tl, resting }: { frame: number; tl: LapTimeline; resting: boolean }) {
+// The treadmill on the runner's grid: a belt loop under the feet and the upright with its handlebar in front.
+const BELT = 'M28 264H220A16 16 0 0 1 220 296H28A16 16 0 0 1 28 264Z';
+const UPRIGHT = 'M234 276L254 138M238 130H270';
+const MILL_SCALE = 2.1;
+const MILL_X = runnerX(MILL_SCALE) - 112 * MILL_SCALE;
+const MILL_Y = 1080 - 304 * MILL_SCALE;
+
+/** Indoor run: the run icon's runner in the middle, on a belt that runs back under the feet at the runner's pace. */
+export function MinimalTreadmill({ frame, tl }: { frame: number; tl: LapTimeline }) {
   const t = useTheme();
-  const w = weight(t);
-  const motion = useMemo(() => runMotion(tl), [tl]);
-  const f = Math.min(MAX_FRAMES - 1, Math.max(0, frame));
-  const moving = resting ? 0 : motion.moving[f];
-  const deckY = 1040;
-  const x0 = 250;
-  const x1 = 790;
-  // Belt marks slide back at the runner's stride rate.
-  const belt = (motion.turns[f] * 160) % 60;
-  const marks: string[] = [];
-  for (let x = x1 - 20 - belt; x > x0 + 20; x -= 60) marks.push(`M${x} ${deckY + w * 1.6}h-18`);
+  const motion = useMemo(() => lapMotion(tl), [tl]);
+  const line = icon(MILL_SCALE);
+  const dash = 14;
+  const gap = 22 + (line.strokeWidth - ICON_STROKE);
   return (
     <svg width={WIDTH} height={1300} style={{ position: 'absolute', left: 0, top: 0 }}>
-      <path d={`M${x1 - 30} ${deckY}L${x1 + 50} ${720}`} {...round} stroke={t.ink} strokeWidth={w} />
-      <path
-        d={`M${x1 + 50} ${720}L${x1 - 70} ${860}`}
-        {...round}
-        stroke={t.ink}
-        strokeOpacity={0.55}
-        strokeWidth={w * 0.8}
-      />
-      <rect x={x1 + 4} y={672} width={118} height={58} rx={10} fill="none" stroke={t.ink} strokeWidth={w * 0.8} />
-      <path
-        d={`M${x1 + 22} 701H${x1 + 22 + 82 * ((lineX(tl, sessionFrame(frame, tl)) - LINE_X0) / (LINE_X1 - LINE_X0))}`}
-        {...round}
-        stroke={t.accent}
-        strokeWidth={w * 0.9}
-      />
-      <Runner x={500} phase={motion.turns[f] * Math.PI * 2} moving={moving} ground={deckY - w * 0.8} />
-      <path d={`M${x0} ${deckY}H${x1}`} {...round} stroke={t.ink} strokeWidth={w * 1.6} />
-      <path d={marks.join('')} {...round} stroke={t.ink} strokeOpacity={0.35} strokeWidth={Math.max(3, w * 0.5)} />
-      <path
-        d={`M${x0 + 40} ${deckY}L${x0 + 20} ${deckY + 54}M${x1 - 40} ${deckY}L${x1 - 20} ${deckY + 54}`}
-        {...round}
-        stroke={t.ink}
-        strokeWidth={w * 0.8}
+      <g transform={`translate(${MILL_X} ${MILL_Y}) scale(${MILL_SCALE})`}>
+        <path d={UPRIGHT} {...line} stroke={t.ink} />
+        {/* The belt: pills that slide back along the top. */}
+        <path
+          d={BELT}
+          {...line}
+          stroke={t.accent}
+          strokeDasharray={`${dash} ${gap}`}
+          strokeDashoffset={motion.belt[at(frame)]}
+        />
+      </g>
+      <RunnerInPlace
+        motion={motion}
+        frame={frame}
+        ground={MILL_Y + (264 - line.strokeWidth / 2) * MILL_SCALE}
+        scale={MILL_SCALE}
       />
       <LapLine tl={tl} frame={frame} />
     </svg>
@@ -201,12 +254,18 @@ export function MinimalTreadmill({ frame, tl, resting }: { frame: number; tl: La
 }
 
 // The indoor ride is the indoor-ride icon at story size: same drawing, strokes and all.
-const RIDE_SCALE = 2.3;
 const [BOX_X0, , BOX_X1, BOX_Y1] = INDOOR_RIDE_BOX;
 const RIDE_X = WIDTH / 2 - ((BOX_X0 + BOX_X1) / 2) * RIDE_SCALE;
 const RIDE_Y = 1080 - BOX_Y1 * RIDE_SCALE;
+const FLY = TRAINER_FLYWHEEL;
+const FLY_ROUND = 2 * Math.PI * FLY.r;
+/** The ride's speed lines: as strong as the effort, a little even when easy, none on rests. */
+const rideLines = (effort: number, resting: boolean) => (resting ? 0 : (0.3 + effort) / 1.3);
 
-/** Indoor ride: the icon's rider on its trainer, pedalling faster when the power climbs. */
+/**
+ * Indoor ride: the icon's rider on a direct-drive trainer, the front wheel on the floor, pedalling faster
+ * when the power climbs; the flywheel in the trainer spins with the cranks, geared up.
+ */
 export function MinimalRide({
   frame,
   tl,
@@ -219,149 +278,150 @@ export function MinimalRide({
   resting: boolean;
 }) {
   const t = useTheme();
-  const w = weight(t);
-  const motion = useMemo(() => rideMotion(tl, series), [tl, series]);
-  const f = Math.min(MAX_FRAMES - 1, Math.max(0, frame));
-  const effort = motion.effort[f];
+  const motion = useMemo(() => {
+    const m = rideMotion(tl, series);
+    const travel = new Float32Array(MAX_FRAMES + 1);
+    for (let f = 0; f < MAX_FRAMES; f++) travel[f + 1] = travel[f] + linesStep(rideLines(m.effort[f], false));
+    return { ...m, travel };
+  }, [tl, series]);
+  const f = at(frame);
   // The icon's pose has the foot at the bottom of the crank.
   const crank = Math.PI / 2 + motion.turns[f] * Math.PI * 2;
   const line = { ...round, strokeWidth: ICON_STROKE };
 
   return (
     <svg width={WIDTH} height={1300} style={{ position: 'absolute', left: 0, top: 0 }}>
-      {!resting &&
-        [0, 1, 2].map((k) => {
-          const u = (((frame * (0.02 + effort * 0.05) + k / 3) % 1) + 1) % 1;
-          const x = RIDE_X - 20 - u * 160;
-          return (
-            <path
-              key={k}
-              d={`M${x} ${760 + k * 70}h-70`}
-              {...round}
-              stroke={t.ink}
-              strokeOpacity={(1 - u) * 0.35 * (0.3 + effort)}
-              strokeWidth={w * 0.7}
-            />
-          );
-        })}
+      <SpeedLines
+        x={RIDE_X - 20}
+        rows={[760, 830, 900]}
+        travel={motion.travel[f]}
+        strength={rideLines(motion.effort[f], resting)}
+      />
       <g transform={`translate(${RIDE_X} ${RIDE_Y}) scale(${RIDE_SCALE})`}>
-        <path d={TRAINER_POST} {...line} stroke={t.ink} />
-        <path d={TRAINER_BLOCK} {...line} fill={t.ink} stroke={t.ink} />
+        <path d={TRAINER_HOUSING} {...line} fill={t.ink} stroke={t.ink} />
+        <path d={RIDER_CHAINSTAY} {...line} stroke={t.ink} />
+        <circle
+          cx={FLY.x}
+          cy={FLY.y}
+          r={FLY.r}
+          fill="none"
+          stroke={t.accent}
+          strokeWidth={ICON_STROKE}
+          strokeDasharray={`${FLY_ROUND * 0.72} ${FLY_ROUND * 0.28}`}
+          transform={`rotate(${deg(crank * 2.5)} ${FLY.x} ${FLY.y})`}
+        />
         <path d={riderLine(crank)} {...line} stroke={t.ink} />
+        <path d={RIDER_BARS} {...line} stroke={t.ink} />
+        <path d={RIDER_FORK} {...line} stroke={t.ink} />
         <path d={RIDER_HEAD} {...line} stroke={t.ink} />
-        {RIDER_WHEELS.map((c, i) => (
-          <circle key={i} cx={c.x} cy={c.y} r={c.r} {...line} stroke={t.accent} />
-        ))}
+        <path d={RIDER_FRONT_WHEEL} {...line} stroke={t.accent} />
       </g>
       <LapLine tl={tl} frame={frame} />
     </svg>
   );
 }
 
-// The pool seen from the side: one lane, wall to wall.
-const POOL_X0 = SIDE + 30;
-const POOL_X1 = WIDTH - SIDE - 30;
-const SURFACE = 840;
-const FLOOR = 1080;
-const BODY = 190;
-const STROKE_FRAMES = 24;
-/** Metres either side of a wall the turn takes. */
-const TURN_M = 0.8;
+// The swim: water from the left edge to a pool wall on the right, one rolling blue surface line, the water
+// a tint under it that fades out with depth, and the swimmer in the middle, never reaching the wall.
+const SURFACE = 930;
+const SWIM_SCALE = 1.6;
+/** The swimmer's and the wall's lines; the surface line is drawn a little thinner. */
+const SWIM_STROKE = ICON_STROKE * SWIM_SCALE;
+const SURFACE_STROKE = SWIM_STROKE * 0.7;
+/** On the swimmer's grid: where the water is, and the figure's middle across (toes to the reaching hand). */
+const SWIM_SURFACE = 200;
+const SWIM_MID = 106;
+/** The water's tint: bands under the surface, each fainter, so it fades out instead of ending on an edge. */
+const DEPTH_BANDS = 9;
+const BAND = 20;
+/**
+ * The pool wall: its centreline as far in from the right edge as the lap line, the deck this far above the
+ * water and running off the right edge; under the water it fades out with the tint, in this many steps.
+ */
+const WALL_X = WIDTH - SIDE;
+const DECK = 64;
+const WALL_STEPS = 36;
+/** Where the water stops, at the wall's inner face. */
+const WATER_X1 = WALL_X - SWIM_STROKE / 2;
 
-/** Pool swim: a swimmer doing freestyle along one lane and turning at each wall. */
-export function MinimalSwim({
-  frame,
-  tl,
-  length,
-  dist,
-  resting,
-}: {
-  frame: number;
-  tl: LapTimeline;
-  length: number;
-  dist: number;
-  resting: boolean;
-}) {
+/**
+ * Pool swim: the swim icon's swimmer doing freestyle in the middle of the pool, heading for the wall ahead
+ * as the water drifts back past it; faster strokes and speed lines on faster laps, an easy stroke on rests.
+ */
+export function MinimalSwim({ frame, tl }: { frame: number; tl: LapTimeline }) {
   const t = useTheme();
-  const w = weight(t);
-  const along = ((dist % (2 * length)) + 2 * length) % (2 * length);
-  // Out to the far wall and back; 0 at the near wall, 1 at the far one.
-  const u = along <= length ? along / length : 2 - along / length;
-  const cx = POOL_X0 + 190 + u * (POOL_X1 - POOL_X0 - 380);
-  // At each wall the swimmer turns: the side view narrows to nothing and opens facing back.
-  const a = along < TURN_M ? along + 2 * length : along;
-  const ease = (x: number) => x * x * (3 - 2 * x);
-  let rot = 0;
-  if (a >= length - TURN_M && a <= length + TURN_M) rot = Math.PI * ease((a - (length - TURN_M)) / (2 * TURN_M));
-  else if (a > length + TURN_M && a < 2 * length - TURN_M) rot = Math.PI;
-  else if (a >= 2 * length - TURN_M) rot = Math.PI + Math.PI * ease((a - (2 * length - TURN_M)) / (2 * TURN_M));
-  const c = Math.cos(rot);
-  const scaleX = Math.sign(c || 1) * Math.max(0.06, Math.abs(c));
-  const phase = (frame % STROKE_FRAMES) / STROKE_FRAMES;
-  const wave = (x: number) => SURFACE + 6 * Math.sin(x / 40 + frame * 0.15);
-  let waves = '';
-  for (let x = POOL_X0; x <= POOL_X1; x += 12) waves += `${x === POOL_X0 ? 'M' : 'L'}${x} ${wave(x).toFixed(1)}`;
+  const motion = useMemo(() => lapMotion(tl), [tl]);
+  const f = at(frame);
+  const line = { ...round, strokeWidth: ICON_STROKE };
+  const water = t.line?.water ?? (luminance(t.bg) > 0.4 ? '#1f7fd1' : '#4fb3ff');
+  // Whatever is under the water shows through it, paler.
+  const submerged = mix(t.ink, t.bg, 0.55);
 
-  const arm = (p: number) => {
-    const a = (phase + p) * Math.PI * 2;
-    return { x: 66 + 86 * Math.cos(a), y: -10 - 86 * Math.sin(a) };
-  };
-  const kick = Math.sin(frame * 0.8) * 14;
+  // One surface line, rolling back past the swimmer as it goes, from the left edge to the wall.
+  const drift = motion.water[f];
+  const wave = (x: number) => 5 * Math.sin(x / 34 + drift);
+  let surface = '';
+  for (let x = 0; x < WATER_X1; x += 8) surface += `${surface ? 'L' : 'M'}${x} ${(SURFACE + wave(x)).toFixed(1)}`;
+  surface += `L${WATER_X1} ${(SURFACE + wave(WATER_X1)).toFixed(1)}`;
+  const top = `${surface}L${WATER_X1} ${SURFACE + BAND}H0Z`;
+  const tint = (k: number) => 0.12 * (1 - k / DEPTH_BANDS);
+  // The wall under the water, in opaque steps from the submerged ink to the page, so the steps can overlap.
+  const step = (BAND * DEPTH_BANDS) / WALL_STEPS;
+
+  const cx = WIDTH / 2;
+  const pose = swimmerPose(motion.stroke[f], SWIM_SURFACE);
+  const place = `translate(${cx} ${SURFACE + wave(cx) * 0.6}) scale(${SWIM_SCALE}) translate(${-SWIM_MID} ${-SWIM_SURFACE})`;
+  // The toes reach about 39 behind the grid's 0.
+  const tail = cx - (SWIM_MID + 39) * SWIM_SCALE - 16;
 
   return (
     <svg width={WIDTH} height={1300} style={{ position: 'absolute', left: 0, top: 0 }}>
-      <path
-        d={`M${POOL_X0} ${SURFACE - 40}V${FLOOR}H${POOL_X1}V${SURFACE - 40}`}
-        {...round}
-        stroke={t.ink}
-        strokeWidth={w}
+      <path d={top} fill={alpha(water, tint(0))} />
+      {Array.from({ length: DEPTH_BANDS - 1 }, (_, k) => (
+        <rect
+          key={k}
+          x={0}
+          y={SURFACE + BAND * (k + 1)}
+          width={WATER_X1}
+          height={BAND}
+          fill={alpha(water, tint(k + 1))}
+        />
+      ))}
+      {Array.from({ length: WALL_STEPS }, (_, k) => (
+        <path
+          key={k}
+          d={`M${WALL_X} ${SURFACE + step * k}v${step + 1}`}
+          fill="none"
+          stroke={mix(submerged, t.bg, k / WALL_STEPS)}
+          strokeWidth={SWIM_STROKE}
+        />
+      ))}
+      <SpeedLines
+        x={tail}
+        rows={[SURFACE - 46, SURFACE + 34, SURFACE + 70]}
+        travel={motion.travel[f]}
+        strength={speedOf(motion.pace[f])}
       />
-      <path d={waves} {...round} stroke={t.accent} strokeWidth={w * 0.7} />
-      {resting ? (
-        <g transform={`translate(${u < 0.5 ? POOL_X0 + 60 : POOL_X1 - 60} ${SURFACE + Math.sin(frame * 0.12) * 5})`}>
-          <path d={`M0 0V120M0 40L${u < 0.5 ? -40 : 40} 6`} {...round} stroke={t.ink} strokeWidth={w} />
-          <circle cx={0} cy={-26} r={26} fill={t.ink} />
-          <path d="M-26 -30a26 26 0 0 1 52 0z" fill={t.accent} />
-        </g>
-      ) : (
-        <g transform={`translate(${cx} ${SURFACE + 8}) scale(${scaleX * 1.2} 1.2)`}>
-          {[0.5, 0].map((p, i) => {
-            const hand = arm(p);
-            return (
-              <path
-                key={i}
-                d={`M66 -6L${hand.x} ${hand.y}`}
-                {...round}
-                stroke={t.ink}
-                strokeOpacity={hand.y > 0 ? 0.4 : 1}
-                strokeWidth={w}
-              />
-            );
-          })}
-          <path d={`M${-BODY / 2} 0H70`} {...round} stroke={t.ink} strokeWidth={w * 1.6} />
-          <path
-            d={`M${-BODY / 2} 0l-80 ${kick * 0.6}M${-BODY / 2} 0l-80 ${-kick * 0.6}`}
-            {...round}
-            stroke={t.ink}
-            strokeWidth={w}
-          />
-          <circle cx={100} cy={-8} r={26} fill={t.ink} />
-          <path d="M74 -12a26 26 0 0 1 52 0z" fill={t.accent} />
-          {[0, 1, 2].map((k) => {
-            const u = (((frame / 18 + k / 3) % 1) + 1) % 1;
-            return (
-              <circle
-                key={k}
-                cx={-BODY / 2 - 90 - u * 60}
-                cy={-20 - u * 30}
-                r={Math.max(2, w * 0.5 * (1 - u))}
-                fill={t.ink}
-                opacity={0.35 * (1 - u)}
-              />
-            );
-          })}
-        </g>
-      )}
+      <g transform={place}>
+        {pose.under.map((d, i) => (
+          <path key={i} d={d} {...line} stroke={submerged} />
+        ))}
+      </g>
+      <path d={surface} {...round} strokeWidth={SURFACE_STROKE} stroke={water} />
+      {/* The deck, from off the right edge to the top of the wall, and the wall down to the water. */}
+      <path
+        d={`M${WIDTH + SWIM_STROKE} ${SURFACE - DECK}H${WALL_X}V${SURFACE}`}
+        {...round}
+        strokeWidth={SWIM_STROKE}
+        stroke={t.ink}
+      />
+      <g transform={place}>
+        <path d={pose.body} {...line} stroke={t.ink} />
+        {pose.over.map((d, i) => (
+          <path key={i} d={d} {...line} stroke={t.ink} />
+        ))}
+        <circle cx={pose.head.x} cy={pose.head.y} r={pose.head.r} {...line} fill={t.bg} stroke={t.ink} />
+      </g>
       <LapLine tl={tl} frame={frame} />
     </svg>
   );

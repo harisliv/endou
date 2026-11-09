@@ -126,7 +126,7 @@ function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProp
     <AbsoluteFill style={storyRoot(t)}>
       <Backdrop frame={frame} />
       <AbsoluteFill style={{ opacity: sceneIn, transform: `translateY(${(1 - sceneIn) * 40}px)` }}>
-        {scene === 'track' && t.scene === 'minimal' && <MinimalRun frame={frame} tl={tl} resting={resting} />}
+        {scene === 'track' && t.scene === 'minimal' && <MinimalRun frame={frame} tl={tl} />}
         {scene === 'track' && t.scene !== 'minimal' && (
           <TrackScene
             box={box}
@@ -137,10 +137,8 @@ function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProp
             resting={resting}
           />
         )}
-        {scene === 'treadmill' && <MinimalTreadmill frame={frame} tl={tl} resting={resting} />}
-        {scene === 'pool' && t.scene === 'minimal' && (
-          <MinimalSwim frame={frame} tl={tl} length={poolLength} dist={state.dist} resting={resting} />
-        )}
+        {scene === 'treadmill' && <MinimalTreadmill frame={frame} tl={tl} />}
+        {scene === 'pool' && t.scene === 'minimal' && <MinimalSwim frame={frame} tl={tl} />}
         {scene === 'pool' && t.scene === 'cartoon' && (
           <CartoonPool frame={frame} length={poolLength} dist={state.dist} resting={resting} />
         )}
