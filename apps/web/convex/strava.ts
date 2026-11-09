@@ -262,9 +262,14 @@ export const activities = action({
     read(ctx, 1, (token) => listActivities(token, Math.min(50, Math.max(1, Math.floor(page))))),
 });
 
+/**
+ * The streams as JSON text (`StravaStreams`): Convex caps arrays at 8192 items, and a long activity has more
+ * points than that (a 32 min run at 1 s recording already has 10,786 in its streams).
+ */
 export const streams = action({
   args: { id: v.number() },
-  handler: (ctx, { id }): Promise<StravaStreams> => read(ctx, 2, (token) => activityStreams(token, id)),
+  handler: async (ctx, { id }): Promise<string> =>
+    JSON.stringify(await read(ctx, 2, (token): Promise<StravaStreams> => activityStreams(token, id))),
 });
 
 /** Disconnect: revoke at Strava and delete the connection and lap roles. The account, preferences and subscription stay. */

@@ -6,6 +6,7 @@ import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import type { StravaStreams } from '@endou/core/strava/types';
 import { api } from '../../convex/_generated/api';
 import type { Session } from './App';
 import { demoFeed, type ActivityFeed } from './feed';
@@ -74,7 +75,13 @@ export function useSession(): Session {
 
   const connected = !!strava?.connected;
   const feed = useMemo<ActivityFeed | null>(
-    () => (connected ? { list: (page) => plain(list({ page })), streams: (id) => plain(streams({ id })) } : null),
+    () =>
+      connected
+        ? {
+            list: (page) => plain(list({ page })),
+            streams: (id) => plain(streams({ id })).then((s) => JSON.parse(s) as StravaStreams),
+          }
+        : null,
     [connected, list, streams],
   );
 
