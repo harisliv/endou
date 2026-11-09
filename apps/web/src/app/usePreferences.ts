@@ -29,7 +29,8 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
       themes: remote.theme,
       length: STORY_LENGTHS.find((l) => l === remote.storyLength) ?? 30,
       maxHr: remote.maxHr,
-      favorites: remote.favorites as Preferences['favorites'],
+      // An account saved before favorites existed keeps the browser's.
+      favorites: (remote.favorites as Preferences['favorites'] | undefined) ?? latest.current.favorites,
       // An account saved before effects existed keeps the browser's pick.
       effects: remote.effects ? validEffects(remote.effects) : latest.current.effects,
     };
