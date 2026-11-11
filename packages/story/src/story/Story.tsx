@@ -9,6 +9,7 @@ import { isWorkout, mainSpan } from '@endou/core/laps';
 import { PIECES_ROUTE_BOX, WHOLE_ROUTE_BOX, WORKOUT_ROUTE_BOX } from '@endou/core/story/piecesLayout';
 import type { StoryEffects } from '@endou/core/story/effects';
 import { mapColors, type Theme } from '@endou/core/story/themes';
+import type { Weather } from '@endou/core/weather';
 import { endFrame, FPS, HEIGHT, pacing, WIDTH, type StoryLength } from '@endou/core/story/timeline';
 import { renderStory, renderStoryStill, toMp4File, toPngFile } from '../export/exportVideo';
 import { buildStoryMap, type AreaLevel, type StoryMap } from '../map/buildMap';
@@ -31,6 +32,8 @@ export type StoryOptions = {
   maxHr: number;
   /** How laps land and the totals card builds; the defaults when left out. */
   effects?: StoryEffects;
+  /** The weather during the activity; only outdoor stories get it. */
+  weather?: Weather | null;
 };
 
 export function lapStory(activity: Activity, scene: LapScene, poolLength: number, o: StoryOptions): Story {

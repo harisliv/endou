@@ -11,6 +11,7 @@ import { api } from '../../convex/_generated/api';
 import type { Session } from './App';
 import { demoFeed, type ActivityFeed } from './feed';
 import { ConnectStrava, StartScreen } from './Gate';
+import { openMeteoWeather } from './useWeather';
 
 const STRAVA_NOTICES: Record<string, string> = {
   denied: 'Strava connection was cancelled.',
@@ -80,6 +81,7 @@ export function useSession(): Session {
         ? {
             list: (page) => plain(list({ page })),
             streams: (id) => plain(streams({ id })).then((s) => JSON.parse(s) as StravaStreams),
+            weather: openMeteoWeather,
           }
         : null,
     [connected, list, streams],

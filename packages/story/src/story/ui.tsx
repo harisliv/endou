@@ -6,6 +6,8 @@ import { garminCredit, type Activity } from '@endou/core/model';
 import { DEFAULT_MAX_HR, hrZoneColor } from '@endou/core/hrZones';
 import { alpha, BODY_FONTS, casing, dim, FONTS, isLight, mix, type Theme } from '@endou/core/story/themes';
 import { HEIGHT, WIDTH, type Beat } from '@endou/core/story/timeline';
+import { weatherText, type Weather } from '@endou/core/weather';
+import { WEATHER_ICONS, weatherIcon } from '@endou/core/weatherIcons';
 import {
   DEFAULT_EFFECTS,
   lapEffect,
@@ -46,16 +48,23 @@ const EffectsContext = createContext<{ laps: LapEffect; totals: TotalsEffect }>(
 /** The animation effects picked for this story: how laps land, how the totals card builds. */
 export const useEffects = () => useContext(EffectsContext);
 
-/** Every story's providers: its theme, the max heart rate its zones are drawn from, and its effects. */
+const WeatherContext = createContext<Weather | null>(null);
+
+/** The weather during the activity, when the story shows it: outdoors only, and only while it is switched on. */
+export const useStoryWeather = () => useContext(WeatherContext);
+
+/** Every story's providers: its theme, the max heart rate its zones are drawn from, its effects and its weather. */
 export function StoryProviders({
   theme,
   maxHr,
   effects = DEFAULT_EFFECTS,
+  weather = null,
   children,
 }: {
   theme: Theme;
   maxHr: number;
   effects?: StoryEffects;
+  weather?: Weather | null;
   children: React.ReactNode;
 }) {
   const picked = useMemo(
@@ -65,7 +74,9 @@ export function StoryProviders({
   return (
     <ThemeContext.Provider value={theme}>
       <MaxHrContext.Provider value={maxHr}>
-        <EffectsContext.Provider value={picked}>{children}</EffectsContext.Provider>
+        <EffectsContext.Provider value={picked}>
+          <WeatherContext.Provider value={weather}>{children}</WeatherContext.Provider>
+        </EffectsContext.Provider>
       </MaxHrContext.Provider>
     </ThemeContext.Provider>
   );
@@ -202,13 +213,70 @@ export function DeviceCredit({ activity, style }: { activity: Activity; style?: 
   );
 }
 
+/** "18°C · WIND 12 KM/H NW" after the sky's icon, in the credit's small caps. */
+export function WeatherBadge({ weather, style }: { weather: Weather; style?: React.CSSProperties }) {
+  const t = useTheme();
+  const text = weatherText(weather);
+  return (
+    <div
+      style={{
+        ...smallCaps(t),
+        fontSize: 24,
+        letterSpacing: '0.12em',
+        color: dim(t, 0.65),
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        whiteSpace: 'nowrap',
+        ...style,
+      }}
+    >
+      <svg width={40} height={40} viewBox="0 0 256 256" style={{ flex: 'none', margin: '-3px 0' }}>
+        <path d={WEATHER_ICONS[weatherIcon(weather)]} fill={t.ink} />
+      </svg>
+      <span style={{ color: t.ink }}>{text.temp}</span>
+      <span>· {text.wind}</span>
+    </div>
+  );
+}
+
+/**
+ * The row under every story's title: the Garmin credit on the left, and on outdoor stories the weather across
+ * from it, dropping to a line of its own rather than crowd the credit. The credit never animates;
+ * `weatherStyle` can bring the weather in with the card around it.
+ */
+export function CreditRow({
+  activity,
+  style,
+  weatherStyle,
+}: {
+  activity: Activity;
+  style?: React.CSSProperties;
+  weatherStyle?: React.CSSProperties;
+}) {
+  const weather = useStoryWeather();
+  if (!weather) return <DeviceCredit activity={activity} style={style} />;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 4, ...style }}>
+      <DeviceCredit activity={activity} />
+      <WeatherBadge weather={weather} style={{ marginLeft: 'auto', ...weatherStyle }} />
+    </div>
+  );
+}
+
 /**
  * Closing-card credit. Strava's brand guidelines allow the plain-text "Powered by Strava", no larger
- * or more prominent than our own name, and never animated, so this stays static at one size.
+ * or more prominent than our own name, and never animated, so this stays static at one size. Open-Meteo's
+ * licence (CC BY 4.0) asks for a credit wherever its weather shows.
  */
 export function SourceCredits({ activity, bottom }: { activity: Activity; bottom: number }) {
   const t = useTheme();
-  const parts = ['Made with endou', activity.source.from === 'strava' ? 'Powered by Strava' : null].filter(Boolean);
+  const weather = useStoryWeather();
+  const parts = [
+    'Made with endou',
+    activity.source.from === 'strava' ? 'Powered by Strava' : null,
+    weather?.credit ?? null,
+  ].filter(Boolean);
   return (
     <div
       style={{

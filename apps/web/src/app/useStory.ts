@@ -11,6 +11,7 @@ import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } 
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
 import type { StoryLength } from '@endou/core/story/timeline';
+import { weatherDuring } from '@endou/core/weather';
 import type { AreaLevel, StoryMap } from '@endou/story/map/buildMap';
 import { loadThemeFonts } from '@endou/story/story/fonts';
 import { buildRouteMap, lapStory, mapKey, routeStory, workoutStory, type Story } from '@endou/story/story/Story';
@@ -18,6 +19,7 @@ import type { RouteDraw } from '@endou/story/story/PiecesStory';
 import { SAMPLE_KEY, type Picked } from './feed';
 import { validMaxHr, type Preferences } from './prefs';
 import type { SetPreferences } from './usePreferences';
+import { useWeatherHours } from './useWeather';
 
 export type StoryOptions = {
   view: View;
@@ -112,6 +114,16 @@ export function useStory(
     [activity, showRoute, options.routeLeg],
   );
 
+  // Weather shows on stories of an activity recorded outdoors that stay outdoors: its route, or laps on a track.
+  const weatherFits = !!picked?.weather && (showRoute || scene === 'track');
+  const weatherHours = useWeatherHours(picked, prefs.weather && weatherFits);
+  // A race's route story reads the hours of the leg it shows.
+  const weatherActivity = scene ? activity : routeActivity;
+  const weather = useMemo(
+    () => (weatherHours.hours && weatherActivity ? weatherDuring(weatherHours.hours, weatherActivity) : null),
+    [weatherHours.hours, weatherActivity],
+  );
+
   const family = familyFor(scene, routeActivity?.legs[0].kind ?? null);
   const pickedTheme: Theme | null = family ? themeFor(family, prefs.themes[family]) : null;
   // 3D draws any route theme as the wireframe; the Wireframe themes always are.
@@ -166,11 +178,11 @@ export function useStory(
 
   const story: Story | null = useMemo(() => {
     if (!activity || !theme) return null;
-    const o = { theme, length: prefs.length, showHr: options.showHr, maxHr, effects: prefs.effects };
+    const o = { theme, length: prefs.length, showHr: options.showHr, maxHr, effects: prefs.effects, weather };
     if (scene) return lapStory(activity, scene, options.poolLength, o);
     if (!routeActivity || !currentMap) return null;
     return routeStory(routeActivity, currentMap, options.splitBy, o, options.routeDraw);
-  }, [activity, theme, prefs.length, prefs.effects, options, maxHr, scene, routeActivity, currentMap]);
+  }, [activity, theme, prefs.length, prefs.effects, options, maxHr, scene, routeActivity, currentMap, weather]);
 
   const look: StoryLook | null = theme && {
     view: scene ?? 'route',
@@ -207,6 +219,9 @@ export function useStory(
     setEffect: (section: EffectSection, id: string) =>
       setPrefs((p) => ({ ...p, effects: { ...p.effects, [section]: id } })),
     setMaxHr: (v: number) => validMaxHr(v) && setPrefs((p) => ({ ...p, maxHr: v })),
+    /** Whether this story can show the weather, whether it does, and what it was. */
+    weather: { fits: weatherFits, on: prefs.weather, status: weatherHours.status, reading: weather },
+    setShowWeather: (v: boolean) => setPrefs((p) => ({ ...p, weather: v })),
 
     /** The favorites that fit this activity. */
     matches,

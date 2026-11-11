@@ -21,6 +21,7 @@ export const get = query({
         maxHr: prefs.maxHr ?? null,
         favorites: prefs.favorites ?? [],
         effects: prefs.effects ?? null,
+        weather: prefs.weather ?? null,
       }
     );
   },
@@ -33,11 +34,12 @@ export const set = mutation({
     maxHr: v.union(v.number(), v.null()),
     favorites: v.array(favorite),
     effects: v.optional(storyEffects),
+    weather: v.optional(v.boolean()),
   },
-  handler: async (ctx, { theme, storyLength, maxHr, favorites, effects }) => {
+  handler: async (ctx, { theme, storyLength, maxHr, favorites, effects, weather }) => {
     const user = await currentUser(ctx);
     if (!user) throw new Error('Not signed in');
-    const value = { userId: user._id, theme, storyLength, maxHr: maxHr ?? undefined, favorites, effects };
+    const value = { userId: user._id, theme, storyLength, maxHr: maxHr ?? undefined, favorites, effects, weather };
     const prefs = await ctx.db
       .query('preferences')
       .withIndex('by_user', (q) => q.eq('userId', user._id))

@@ -33,6 +33,8 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
       favorites: (remote.favorites as Preferences['favorites'] | undefined) ?? latest.current.favorites,
       // An account saved before effects existed keeps the browser's pick.
       effects: remote.effects ? validEffects(remote.effects) : latest.current.effects,
+      // And one saved before weather existed keeps the browser's choice.
+      weather: remote.weather ?? latest.current.weather,
     };
     latest.current = next;
     setPrefsState(next);
@@ -51,6 +53,7 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
         maxHr: p.maxHr,
         favorites: p.favorites,
         effects: p.effects,
+        weather: p.weather,
       });
   };
   return [prefs, setPrefs];

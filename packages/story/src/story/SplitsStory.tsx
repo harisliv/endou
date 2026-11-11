@@ -4,6 +4,7 @@ import { movingAt, type Activity } from '@endou/core/model';
 import type { StoryEffects } from '@endou/core/story/effects';
 import { alpha, casing, dim, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
+import type { Weather } from '@endou/core/weather';
 import {
   computeSplits,
   elevationProfile,
@@ -19,7 +20,7 @@ import { buildSplitSegments, ROW_DROP_FRAMES, splitFrame, type SplitFrame } from
 import { activityTitle, HEIGHT, pacing, pointAt, WIDTH, type Beat, type StoryLength } from '@endou/core/story/timeline';
 import {
   useCardEntrances,
-  DeviceCredit,
+  CreditRow,
   display,
   fade,
   Heart,
@@ -45,6 +46,8 @@ export type SplitsStoryProps = {
   maxHr: number;
   /** Animation effects per section; the defaults when left out. */
   effects?: StoryEffects;
+  /** The weather during the activity, shown under the title; outdoor stories only. */
+  weather?: Weather | null;
   length: StoryLength;
 };
 
@@ -67,8 +70,8 @@ const VISIBLE_ROWS = 4;
 /** The map creeps in this much over the draw phase so the frame never sits still. */
 const PUSH_IN = 0.05;
 
-export const SplitsStory: React.FC<SplitsStoryProps> = ({ theme, maxHr, effects, ...props }) => (
-  <StoryProviders theme={theme} maxHr={maxHr} effects={effects}>
+export const SplitsStory: React.FC<SplitsStoryProps> = ({ theme, maxHr, effects, weather, ...props }) => (
+  <StoryProviders theme={theme} maxHr={maxHr} effects={effects} weather={weather}>
     <Splits {...props} />
   </StoryProviders>
 );
@@ -337,7 +340,7 @@ function TopPanel({
           {formatClock(movingAt(activity, state.t - splits[0].start), activity.moving >= 3600)}
         </span>
       </div>
-      <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
+      <CreditRow activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
     </div>
   );
 }
@@ -558,7 +561,7 @@ function Totals({
       <div style={{ ...appear(6), ...display(t, 'heavy', 210, 210) }}>
         {formatClock(duration * countUp(6), duration >= 3600)}
       </div>
-      <DeviceCredit activity={activity} />
+      <CreditRow activity={activity} weatherStyle={appear(8)} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 64, marginTop: 20 }}>
         <Stat label="DISTANCE" value={dist.value} unit={dist.unit} style={appear(12)} />
