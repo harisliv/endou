@@ -7,11 +7,11 @@ import { ConvexError } from 'convex/values';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { StravaStreams } from '@endou/core/strava/types';
+import { weatherWindow } from '@endou/core/weather';
 import { api } from '../../convex/_generated/api';
 import type { Session } from './App';
 import { demoFeed, type ActivityFeed } from './feed';
 import { ConnectStrava, StartScreen } from './Gate';
-import { openMeteoWeather } from './useWeather';
 
 const STRAVA_NOTICES: Record<string, string> = {
   denied: 'Strava connection was cancelled.',
@@ -65,6 +65,7 @@ export function useSession(): Session {
   const strava = useQuery(api.strava.me, isAuthenticated ? {} : 'skip');
   const list = useAction(api.strava.activities);
   const streams = useAction(api.strava.streams);
+  const weatherHours = useAction(api.weather.hours);
   const disconnect = useAction(api.strava.disconnect);
   const deleteAccount = useAction(api.users.deleteAccount);
   const notice = useConnectNotice();
@@ -81,10 +82,14 @@ export function useSession(): Session {
         ? {
             list: (page) => plain(list({ page })),
             streams: (id) => plain(streams({ id })).then((s) => JSON.parse(s) as StravaStreams),
-            weather: openMeteoWeather,
+            // Only the hours and a place rounded to about a kilometre leave the browser, never the track.
+            weather: (activity) => {
+              const window = weatherWindow(activity);
+              return window ? weatherHours(window) : Promise.resolve(null);
+            },
           }
         : null,
-    [connected, list, streams],
+    [connected, list, streams, weatherHours],
   );
 
   if (demo) {

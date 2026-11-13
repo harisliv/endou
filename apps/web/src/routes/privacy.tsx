@@ -10,7 +10,7 @@ const MAIL = <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.co
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy policy" effective="11 November 2026">
+    <LegalPage title="Privacy policy" effective="13 November 2026">
       <p>
         endou turns your own workout into a short video. This policy explains what data that involves, where it goes and
         what you can do about it. It does not modify or replace{' '}
@@ -88,7 +88,7 @@ function Privacy() {
         </li>
         <li>
           <b>Convex, Inc.</b> runs our backend and database in the US: it stores what is listed under &quot;What we
-          store&quot; and relays your requests to Strava without storing activity data.
+          store&quot; and relays your requests to Strava, and the weather requests below, without storing activity data.
         </li>
         <li>
           <b>Vercel Inc.</b> hosts the endou website.
@@ -99,9 +99,10 @@ function Privacy() {
           shares your IP address and that area with them.
         </li>
         <li>
-          <b>Open-Meteo</b> supplies the weather shown on stories of outdoor activities. Your browser sends them the
-          activity&apos;s date and a point from the middle of the route rounded to about 1 km, which shares your IP
-          address and that place with them. Turn off <b>Show weather</b> in the story options and nothing is sent.
+          <b>Visual Crossing Corporation</b> supplies the weather shown on stories of outdoor activities, in the US. Our
+          backend asks them for the hours of the activity at a point from the middle of the route rounded to about 1 km;
+          your browser never contacts them, so they don&apos;t see your IP address, and nothing else about you or the
+          activity is sent. Turn off <b>Show weather</b> in the story options and nothing is asked.
         </li>
         <li>
           <b>Google Fonts</b> supplies the typefaces used in videos; your browser downloads them from Google, which sees

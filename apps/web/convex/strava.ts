@@ -19,7 +19,7 @@ import {
   StravaError,
   tokenRequest,
 } from './lib/stravaApi';
-import { currentUser } from './users';
+import { currentUser, requireUser } from './users';
 import { forgetWorkouts } from './workouts';
 
 const STATE_TTL = 10 * 60_000;
@@ -188,14 +188,6 @@ export const removeConnection = internalMutation({
     await forgetWorkouts(ctx, c.userId);
   },
 });
-
-async function requireUser(ctx: ActionCtx): Promise<Doc<'users'>> {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity) throw new ConvexError('Not signed in');
-  const user = await ctx.runQuery(internal.users.byWorkos, { workosUserId: identity.subject });
-  if (!user) throw new ConvexError('No endou account yet');
-  return user;
-}
 
 /** A valid access token for the user's athlete, refreshed when it is about to expire. */
 async function accessToken(

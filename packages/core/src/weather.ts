@@ -1,9 +1,7 @@
-// The weather during an outdoor activity, from Open-Meteo's hourly model data: where and when to ask,
-// how to read the answer, and what the story shows. The app does the asking (apps/web useWeather.ts) only
-// for activities recorded outdoors, and only while the athlete has weather switched on.
-//
-// Open-Meteo's data is CC BY 4.0, so a story that shows it credits Open-Meteo on its closing card.
-// Its free API is for non-commercial use; a paid launch needs one of its API plans.
+// The weather during an outdoor activity: which hours to ask about and where, how to read the hourly
+// answer for one activity, and what the story shows. Plain TypeScript, whoever supplies the hours: the web
+// app asks endou's backend (Visual Crossing, apps/web/convex/weather.ts) only for activities recorded
+// outdoors, and only while the athlete has weather switched on.
 
 import type { Activity } from './model';
 
@@ -22,14 +20,14 @@ export const SKY_LABEL: Record<Sky, string> = {
   thunder: 'Thunderstorm',
 };
 
-/** Hourly readings around an activity, as the weather source gives them. */
+/** Hourly readings around an activity, whoever supplies them. */
 export type WeatherHours = {
   /** Each reading's time, ms since the epoch, on the hour. */
   time: number[];
   /** °C, 2 m above the ground. */
   temp: (number | null)[];
-  /** WMO weather interpretation code. */
-  code: (number | null)[];
+  /** What the sky did that hour. */
+  sky: (Sky | null)[];
   /** km/h, 10 m above the ground. */
   wind: (number | null)[];
   /** Degrees the wind blows from, clockwise from north. */
@@ -52,7 +50,8 @@ export type Weather = {
   credit: string | null;
 };
 
-export const OPEN_METEO_CREDIT = 'Weather by Open-Meteo';
+/** The hours to ask about, on the hour, and the place, rounded. */
+export type WeatherWindow = { lat: number; lon: number; from: number; to: number };
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -60,9 +59,6 @@ const DAY = 24 * HOUR;
 const SAMPLE_MS = 10 * 60_000;
 /** Below this the wind has no direction worth naming. */
 const CALM_KMH = 2;
-/** Open-Meteo's forecast API keeps about three months of past hours; older days come from its archive. */
-const RECENT_DAYS = 80;
-const HOURLY = 'temperature_2m,weather_code,wind_speed_10m,wind_direction_10m';
 
 /**
  * Whether the activity was recorded outdoors: it has a GPS track, and it isn't a trainer ride, a treadmill
@@ -90,59 +86,20 @@ export function weatherPlace(activity: Activity): { lat: number; lon: number } |
   return { lat: round(best.lat), lon: round(best.lon) };
 }
 
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
-/** The Open-Meteo URLs to try in turn for the hours around an activity; none without a GPS track. */
-export function weatherUrls(activity: Activity, now = Date.now()): string[] {
+/**
+ * What to ask the weather source for: the place, and every hour from the one the activity starts in to the one
+ * after it ends, which is all `weatherDuring` reads. Null without a GPS track.
+ */
+export function weatherWindow(activity: Activity): WeatherWindow | null {
   const place = weatherPlace(activity);
-  if (!place) return [];
+  if (!place) return null;
   const start = Date.parse(activity.startTime);
-  const end = start + activity.duration * 1000;
-  // An hour either side, so the readings bracket the whole activity even across midnight.
-  const query =
-    `latitude=${place.lat}&longitude=${place.lon}&hourly=${HOURLY}` +
-    `&start_date=${isoDay(start - HOUR)}&end_date=${isoDay(end + HOUR)}` +
-    '&timezone=GMT&timeformat=unixtime&wind_speed_unit=kmh';
-  const forecast = `https://api.open-meteo.com/v1/forecast?${query}`;
-  const archive = `https://archive-api.open-meteo.com/v1/archive?${query}`;
-  // The archive runs a few days behind; the forecast API only reaches back so far.
-  return now - end < RECENT_DAYS * DAY ? [forecast, archive] : [archive];
+  const end = start + Math.max(0, activity.duration) * 1000;
+  return { ...place, from: Math.floor(start / HOUR) * HOUR, to: Math.ceil(end / HOUR) * HOUR };
 }
 
-/** Reads an Open-Meteo response with `timeformat=unixtime`. */
-export function parseWeatherHours(json: unknown, credit: string | null = OPEN_METEO_CREDIT): WeatherHours {
-  const hourly = (json as { hourly?: Record<string, unknown> } | null)?.hourly;
-  if (!hourly || !Array.isArray(hourly.time)) throw new Error('No hourly weather in the response.');
-  const time = (hourly.time as unknown[]).map((s) => (typeof s === 'number' ? s * 1000 : NaN));
-  const series = (key: string) => {
-    const values = Array.isArray(hourly[key]) ? (hourly[key] as unknown[]) : [];
-    return time.map((_, i) => {
-      const v = values[i];
-      return typeof v === 'number' && Number.isFinite(v) ? v : null;
-    });
-  };
-  return {
-    time,
-    temp: series('temperature_2m'),
-    code: series('weather_code'),
-    wind: series('wind_speed_10m'),
-    windFrom: series('wind_direction_10m'),
-    credit,
-  };
-}
-
-/** The sky a WMO weather code describes; null for codes that name no weather. */
-export function skyOf(code: number): Sky | null {
-  if (code === 0 || code === 1) return 'clear';
-  if (code === 2) return 'partly';
-  if (code === 3) return 'cloudy';
-  if (code === 45 || code === 48) return 'fog';
-  if (code >= 51 && code <= 57) return 'drizzle';
-  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
-  if (code >= 95 && code <= 99) return 'thunder';
-  return null;
-}
+/** How many hourly readings a window asks for: what a weather source that bills by the hour charges. */
+export const windowHours = (w: Pick<WeatherWindow, 'from' | 'to'>) => Math.round((w.to - w.from) / HOUR) + 1;
 
 /** A reading at `t`, straight between the hours either side of it; null where either is missing. */
 function between(time: number[], values: (number | null)[], t: number): number | null {
@@ -203,15 +160,11 @@ export function weatherDuring(hours: WeatherHours, activity: Activity): Weather 
   // The hours nearest the activity: those within half an hour of it.
   let sky: Sky | null = null;
   for (let i = 0; i < hours.time.length; i++) {
-    const code = hours.code[i];
-    if (hours.time[i] < start - HOUR / 2 || hours.time[i] >= end + HOUR / 2 || code === null) continue;
-    const s = skyOf(code);
-    if (s && (!sky || SKIES.indexOf(s) > SKIES.indexOf(sky))) sky = s;
+    const s = hours.sky[i];
+    if (hours.time[i] < start - HOUR / 2 || hours.time[i] >= end + HOUR / 2 || s === null) continue;
+    if (!sky || SKIES.indexOf(s) > SKIES.indexOf(sky)) sky = s;
   }
-  if (!sky) {
-    const code = hours.code[nearest(hours.time, (start + end) / 2)];
-    sky = code === null ? null : skyOf(code);
-  }
+  sky ??= hours.sky[nearest(hours.time, (start + end) / 2)] ?? null;
 
   const avgWind = winds ? wind / winds : 0;
   const place = weatherPlace(activity);

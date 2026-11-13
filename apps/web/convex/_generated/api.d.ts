@@ -12,10 +12,12 @@ import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as lib_seal from "../lib/seal.js";
 import type * as lib_stravaApi from "../lib/stravaApi.js";
+import type * as lib_visualCrossing from "../lib/visualCrossing.js";
 import type * as limits from "../limits.js";
 import type * as preferences from "../preferences.js";
 import type * as strava from "../strava.js";
 import type * as users from "../users.js";
+import type * as weather from "../weather.js";
 import type * as workouts from "../workouts.js";
 
 import type {
@@ -29,10 +31,12 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/seal": typeof lib_seal;
   "lib/stravaApi": typeof lib_stravaApi;
+  "lib/visualCrossing": typeof lib_visualCrossing;
   limits: typeof limits;
   preferences: typeof preferences;
   strava: typeof strava;
   users: typeof users;
+  weather: typeof weather;
   workouts: typeof workouts;
 }>;
 

@@ -1,7 +1,15 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc } from './_generated/dataModel';
-import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
+import {
+  action,
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+  type ActionCtx,
+  type QueryCtx,
+} from './_generated/server';
 import { revoke } from './lib/stravaApi';
 import { unseal } from './lib/seal';
 import { forgetWorkouts } from './workouts';
@@ -14,6 +22,15 @@ export async function currentUser(ctx: QueryCtx): Promise<Doc<'users'> | null> {
     .query('users')
     .withIndex('by_workos', (q) => q.eq('workosUserId', identity.subject))
     .unique();
+}
+
+/** The caller's users row in an action; refuses when signed out or before the row exists. */
+export async function requireUser(ctx: ActionCtx): Promise<Doc<'users'>> {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new ConvexError('Not signed in');
+  const user = await ctx.runQuery(internal.users.byWorkos, { workosUserId: identity.subject });
+  if (!user) throw new ConvexError('No endou account yet');
+  return user;
 }
 
 export const me = query({

@@ -1,5 +1,5 @@
 // Where the activity list and streams come from: Strava through Convex, or the made-up demo activities.
-// The weather comes with them: from Open-Meteo for Strava activities, made up for the demo ones.
+// The weather comes with them: from Visual Crossing through Convex for Strava activities, made up for the demo ones.
 
 import type { Activity } from '@endou/core/model';
 import { buildActivity, sportLabel } from '@endou/core/strava/group';

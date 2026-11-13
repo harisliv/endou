@@ -4,14 +4,13 @@ import { buildActivity } from '../src/strava/group';
 import {
   compassPoint,
   isOutdoor,
-  OPEN_METEO_CREDIT,
-  parseWeatherHours,
-  skyOf,
   sunAltitude,
   weatherDuring,
   weatherPlace,
   weatherText,
-  weatherUrls,
+  weatherWindow,
+  windowHours,
+  type Sky,
   type Weather,
   type WeatherHours,
 } from '../src/weather';
@@ -28,26 +27,18 @@ const outdoorRun = (start = MORNING, over = {}) =>
     { summary: summary({ start, elapsed: 3601, hasGps: true, ...over }), streams: steady(3600, 3, ATHENS) },
   ]);
 
-/** A URL's host and query, without the DOM's URL (core keeps to plain ES). */
-const host = (url: string) => url.split('/')[2];
-const query = (url: string) =>
-  Object.fromEntries(
-    url
-      .split('?')[1]
-      .split('&')
-      .map((kv) => kv.split('=') as [string, string]),
-  );
-
 /** Hourly readings from `from` (ISO), one per entry. */
-function hours(from: string, rows: { temp: number | null; code: number | null; wind: number; from: number }[]) {
+const CREDIT = 'Weather data provided by a test';
+
+function hours(from: string, rows: { temp: number | null; sky: Sky | null; wind: number; from: number }[]) {
   const t0 = Date.parse(from);
   return {
     time: rows.map((_, i) => t0 + i * 3_600_000),
     temp: rows.map((r) => r.temp),
-    code: rows.map((r) => r.code),
+    sky: rows.map((r) => r.sky),
     wind: rows.map((r) => r.wind),
     windFrom: rows.map((r) => r.from),
-    credit: OPEN_METEO_CREDIT,
+    credit: CREDIT,
   } satisfies WeatherHours;
 }
 
@@ -78,47 +69,24 @@ describe('where and when to ask', () => {
     expect(place).toEqual({ lat: 37.97, lon: Math.round((ATHENS[1] + 5400 / 88_000) * 100) / 100 });
   });
 
-  test('a recent activity asks the forecast API first, then the archive, for the days around it', () => {
-    const urls = weatherUrls(outdoorRun('2026-10-14T23:30:00Z'), Date.parse('2026-10-20T00:00:00Z'));
-    expect(urls.map(host)).toEqual(['api.open-meteo.com', 'archive-api.open-meteo.com']);
-    const q = query(urls[0]);
-    expect(q.start_date).toBe('2026-10-14');
-    // It ends after midnight, so the next day is asked for too.
-    expect(q.end_date).toBe('2026-10-15');
-    expect(q.timezone).toBe('GMT');
-    expect(q.timeformat).toBe('unixtime');
-    expect(q.latitude).toBe('37.97');
+  test('the hours run from the one the activity starts in to the one after it ends', () => {
+    // 23:30 to 00:30:01: it crosses midnight.
+    const w = weatherWindow(outdoorRun('2026-10-14T23:30:00Z'))!;
+    expect(new Date(w.from).toISOString()).toBe('2026-10-14T23:00:00.000Z');
+    expect(new Date(w.to).toISOString()).toBe('2026-10-15T01:00:00.000Z');
+    expect(w.lat).toBe(37.97);
+    expect(windowHours(w)).toBe(3);
   });
 
-  test('an old activity asks the archive only', () => {
-    const urls = weatherUrls(outdoorRun('2024-05-01T07:00:00Z'), Date.parse('2026-10-20T00:00:00Z'));
-    expect(urls.map(host)).toEqual(['archive-api.open-meteo.com']);
+  test('a run that starts on the hour still asks for the hour it ends in', () => {
+    const w = weatherWindow(outdoorRun())!;
+    expect(new Date(w.from).toISOString()).toBe('2026-10-14T07:00:00.000Z');
+    expect(new Date(w.to).toISOString()).toBe('2026-10-14T09:00:00.000Z');
   });
 
   test('without a GPS track there is nowhere to ask about', () => {
     const indoor = buildActivity([{ summary: summary({ start: MORNING, elapsed: 61 }), streams: steady(60, 3) }]);
-    expect(weatherUrls(indoor)).toEqual([]);
-  });
-});
-
-describe('parseWeatherHours', () => {
-  test('reads unix seconds as milliseconds and keeps gaps as null', () => {
-    const h = parseWeatherHours({
-      hourly: {
-        time: [1_760_425_200, 1_760_428_800],
-        temperature_2m: [18.2, null],
-        weather_code: [2, 61],
-        wind_speed_10m: [11, 14],
-        wind_direction_10m: [315, 330],
-      },
-    });
-    expect(h.time).toEqual([1_760_425_200_000, 1_760_428_800_000]);
-    expect(h.temp).toEqual([18.2, null]);
-    expect(h.code).toEqual([2, 61]);
-    expect(h.credit).toBe(OPEN_METEO_CREDIT);
-  });
-  test('an error answer throws', () => {
-    expect(() => parseWeatherHours({ error: true, reason: 'Parameter start_date is out of range' })).toThrow();
+    expect(weatherWindow(indoor)).toBeNull();
   });
 });
 
@@ -126,25 +94,25 @@ describe('weatherDuring', () => {
   test('averages the temperature across the activity, between the hours', () => {
     // 07:00 → 08:00 warms from 16 to 20 °C: the hour's average is 18.
     const h = hours('2026-10-14T06:00:00Z', [
-      { temp: 14, code: 0, wind: 10, from: 0 },
-      { temp: 16, code: 0, wind: 10, from: 0 },
-      { temp: 20, code: 0, wind: 10, from: 0 },
-      { temp: 21, code: 0, wind: 10, from: 0 },
+      { temp: 14, sky: 'clear', wind: 10, from: 0 },
+      { temp: 16, sky: 'clear', wind: 10, from: 0 },
+      { temp: 20, sky: 'clear', wind: 10, from: 0 },
+      { temp: 21, sky: 'clear', wind: 10, from: 0 },
     ]);
     const w = weatherDuring(h, outdoorRun())!;
     expect(w.temp).toBeCloseTo(18, 1);
     expect(w.wind).toBeCloseTo(10, 5);
     expect(w.sky).toBe('clear');
     expect(w.night).toBe(false);
-    expect(w.credit).toBe(OPEN_METEO_CREDIT);
+    expect(w.credit).toBe(CREDIT);
   });
 
   test('the wildest sky of the hours it touched wins', () => {
     const h = hours('2026-10-14T06:00:00Z', [
-      { temp: 15, code: 95, wind: 5, from: 0 },
-      { temp: 15, code: 2, wind: 5, from: 0 },
-      { temp: 15, code: 63, wind: 5, from: 0 },
-      { temp: 15, code: 99, wind: 5, from: 0 },
+      { temp: 15, sky: 'thunder', wind: 5, from: 0 },
+      { temp: 15, sky: 'partly', wind: 5, from: 0 },
+      { temp: 15, sky: 'rain', wind: 5, from: 0 },
+      { temp: 15, sky: 'thunder', wind: 5, from: 0 },
     ]);
     // 07:00 to 08:00 touches the 07:00 and 08:00 hours, not the thunder either side.
     expect(weatherDuring(h, outdoorRun())!.sky).toBe('rain');
@@ -152,10 +120,10 @@ describe('weatherDuring', () => {
 
   test('the wind direction averages as a vector', () => {
     const h = hours('2026-10-14T06:00:00Z', [
-      { temp: 15, code: 0, wind: 12, from: 300 },
-      { temp: 15, code: 0, wind: 12, from: 300 },
-      { temp: 15, code: 0, wind: 12, from: 60 },
-      { temp: 15, code: 0, wind: 12, from: 60 },
+      { temp: 15, sky: 'clear', wind: 12, from: 300 },
+      { temp: 15, sky: 'clear', wind: 12, from: 300 },
+      { temp: 15, sky: 'clear', wind: 12, from: 60 },
+      { temp: 15, sky: 'clear', wind: 12, from: 60 },
     ]);
     // Half the samples from WNW, half from ENE: from the north overall, never from the south.
     const w = weatherDuring(h, outdoorRun())!;
@@ -164,9 +132,9 @@ describe('weatherDuring', () => {
 
   test('a calm has no direction', () => {
     const h = hours('2026-10-14T06:00:00Z', [
-      { temp: 15, code: 0, wind: 1, from: 90 },
-      { temp: 15, code: 0, wind: 1, from: 90 },
-      { temp: 15, code: 0, wind: 1, from: 90 },
+      { temp: 15, sky: 'clear', wind: 1, from: 90 },
+      { temp: 15, sky: 'clear', wind: 1, from: 90 },
+      { temp: 15, sky: 'clear', wind: 1, from: 90 },
     ]);
     expect(weatherDuring(h, outdoorRun())!.windFrom).toBeNull();
   });
@@ -174,9 +142,9 @@ describe('weatherDuring', () => {
   test('after dark a clear sky shows the moon', () => {
     // 21:00 in Athens.
     const h = hours('2026-10-14T17:00:00Z', [
-      { temp: 15, code: 1, wind: 5, from: 0 },
-      { temp: 15, code: 1, wind: 5, from: 0 },
-      { temp: 15, code: 1, wind: 5, from: 0 },
+      { temp: 15, sky: 'clear', wind: 5, from: 0 },
+      { temp: 15, sky: 'clear', wind: 5, from: 0 },
+      { temp: 15, sky: 'clear', wind: 5, from: 0 },
     ]);
     const w = weatherDuring(h, outdoorRun('2026-10-14T18:00:00Z'))!;
     expect(w.night).toBe(true);
@@ -193,12 +161,12 @@ describe('weatherDuring', () => {
       },
     ]);
     const h = hours('2026-10-14T06:00:00Z', [
-      { temp: 10, code: 0, wind: 5, from: 0 },
-      { temp: 10, code: 0, wind: 5, from: 0 },
-      { temp: 10, code: 0, wind: 5, from: 0 },
-      { temp: 20, code: 0, wind: 5, from: 0 },
-      { temp: 20, code: 0, wind: 5, from: 0 },
-      { temp: 20, code: 0, wind: 5, from: 0 },
+      { temp: 10, sky: 'clear', wind: 5, from: 0 },
+      { temp: 10, sky: 'clear', wind: 5, from: 0 },
+      { temp: 10, sky: 'clear', wind: 5, from: 0 },
+      { temp: 20, sky: 'clear', wind: 5, from: 0 },
+      { temp: 20, sky: 'clear', wind: 5, from: 0 },
+      { temp: 20, sky: 'clear', wind: 5, from: 0 },
     ]);
     const second = race.legs.findIndex((l, i) => i > 0 && l.kind === 'run');
     expect(weatherDuring(h, legActivity(race, 0))!.temp).toBeCloseTo(10, 2);
@@ -207,30 +175,12 @@ describe('weatherDuring', () => {
 
   test('null when the readings miss the activity', () => {
     const h = hours('2026-10-15T06:00:00Z', [
-      { temp: 15, code: 0, wind: 5, from: 0 },
-      { temp: 15, code: 0, wind: 5, from: 0 },
+      { temp: 15, sky: 'clear', wind: 5, from: 0 },
+      { temp: 15, sky: 'clear', wind: 5, from: 0 },
     ]);
     expect(weatherDuring(h, outdoorRun())).toBeNull();
-    expect(weatherDuring({ ...h, time: [], temp: [], code: [], wind: [], windFrom: [] }, outdoorRun())).toBeNull();
+    expect(weatherDuring({ ...h, time: [], temp: [], sky: [], wind: [], windFrom: [] }, outdoorRun())).toBeNull();
   });
-});
-
-test('skyOf reads the WMO codes', () => {
-  expect([0, 1, 2, 3, 45, 53, 61, 81, 66, 73, 86, 95].map(skyOf)).toEqual([
-    'clear',
-    'clear',
-    'partly',
-    'cloudy',
-    'fog',
-    'drizzle',
-    'rain',
-    'rain',
-    'rain',
-    'snow',
-    'snow',
-    'thunder',
-  ]);
-  expect(skyOf(42)).toBeNull();
 });
 
 test('sunAltitude: overhead at an equinox noon on the equator, below the horizon at midnight', () => {

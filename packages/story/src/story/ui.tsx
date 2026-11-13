@@ -266,17 +266,13 @@ export function CreditRow({
 
 /**
  * Closing-card credit. Strava's brand guidelines allow the plain-text "Powered by Strava", no larger
- * or more prominent than our own name, and never animated, so this stays static at one size. Open-Meteo's
- * licence (CC BY 4.0) asks for a credit wherever its weather shows.
+ * or more prominent than our own name, and never animated, so this stays static at one size. The weather
+ * source's credit, when the story shows its weather, goes on a line of its own underneath.
  */
 export function SourceCredits({ activity, bottom }: { activity: Activity; bottom: number }) {
   const t = useTheme();
-  const weather = useStoryWeather();
-  const parts = [
-    'Made with endou',
-    activity.source.from === 'strava' ? 'Powered by Strava' : null,
-    weather?.credit ?? null,
-  ].filter(Boolean);
+  const credit = useStoryWeather()?.credit;
+  const parts = ['Made with endou', activity.source.from === 'strava' ? 'Powered by Strava' : null].filter(Boolean);
   return (
     <div
       style={{
@@ -291,6 +287,7 @@ export function SourceCredits({ activity, bottom }: { activity: Activity; bottom
       }}
     >
       {parts.join(' · ')}
+      {credit && <div style={{ fontSize: 22, lineHeight: '30px', color: dim(t, 0.5) }}>{credit}</div>}
     </div>
   );
 }

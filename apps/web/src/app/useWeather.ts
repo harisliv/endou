@@ -1,29 +1,10 @@
-// The weather during the picked activity: from Open-Meteo for Strava activities, made up for the demo and the
-// sample. Asked for only when a story will show it (an outdoor activity, weather switched on), once per activity.
+// The weather during the picked activity: from Visual Crossing through endou's backend for Strava activities
+// (convex/weather.ts), made up for the demo and the sample. Asked for only when a story will show it (an
+// outdoor activity, weather switched on), once per activity.
 
-import type { Activity } from '@endou/core/model';
-import { parseWeatherHours, weatherDuring, weatherUrls, type WeatherHours } from '@endou/core/weather';
+import type { WeatherHours } from '@endou/core/weather';
 import { useEffect, useState } from 'react';
 import type { Picked } from './feed';
-
-/**
- * The hourly readings around an activity from the first Open-Meteo API that has them, or null. The browser asks
- * directly, as it does for map tiles: Open-Meteo sees the activity's date, a place rounded to about a kilometre,
- * and the athlete's IP address.
- */
-export async function openMeteoWeather(activity: Activity): Promise<WeatherHours | null> {
-  for (const url of weatherUrls(activity)) {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const hours = parseWeatherHours(await res.json());
-      if (weatherDuring(hours, activity)) return hours;
-    } catch {
-      // Offline, or an answer we can't read: try the next API.
-    }
-  }
-  return null;
-}
 
 /** One lookup per activity for the whole visit; a failed one is forgotten, so the next pick asks again. */
 const asked = new Map<string, Promise<WeatherHours | null>>();
