@@ -5,6 +5,7 @@ import { movingAt, type Activity } from '@endou/core/model';
 import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
 import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
+import type { Weather } from '@endou/core/weather';
 import { computeSplits, elevationProfile, relativeSpeeds, type Split, type SplitBy } from '@endou/core/splits';
 import { formatClock, formatDistance, formatPace, formatReps } from '@endou/core/story/format';
 import {
@@ -58,7 +59,7 @@ import {
   CARD_FADE,
   useCardEntrances,
   useEffects,
-  DeviceCredit,
+  CreditRow,
   display,
   RouteStroke,
   SIDE,
@@ -82,6 +83,8 @@ export type PiecesStoryProps = {
   maxHr: number;
   /** Animation effects per section; the defaults when left out. */
   effects?: StoryEffects;
+  /** The weather during the activity, shown under the title; outdoor stories only. */
+  weather?: Weather | null;
   length: StoryLength;
   /** Split by split in the palette (the default), or the whole route as one line with its splits charted under it. */
   draw?: RouteDraw;
@@ -135,8 +138,8 @@ export function piecesTotalsStart(props: Pick<PiecesStoryProps, 'activity' | 'sp
   return Math.max(0, Math.min(start, pacing(props.length).outroEnd));
 }
 
-export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, effects, ...props }) => (
-  <StoryProviders theme={theme} maxHr={maxHr} effects={effects}>
+export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, effects, weather, ...props }) => (
+  <StoryProviders theme={theme} maxHr={maxHr} effects={effects} weather={weather}>
     {theme.layout === 'wire' ? (
       <Wire {...props} />
     ) : props.draw === 'whole' ? (
@@ -1412,7 +1415,11 @@ function Header({
         <span style={display(t, 'heavy', 112, 120)}>{title}</span>
         <span style={display(t, 'bold', 132, 120)}>{formatClock(seconds, activity.moving >= 3600)}</span>
       </div>
-      <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
+      <CreditRow
+        activity={activity}
+        style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }}
+        weatherStyle={{ opacity: labelIn }}
+      />
     </>
   );
 }

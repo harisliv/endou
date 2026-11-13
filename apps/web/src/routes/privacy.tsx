@@ -10,7 +10,7 @@ const MAIL = <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.co
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy policy" effective="21 October 2026">
+    <LegalPage title="Privacy policy" effective="11 November 2026">
       <p>
         endou turns your own workout into a short video. This policy explains what data that involves, where it goes and
         what you can do about it. It does not modify or replace{' '}
@@ -39,10 +39,10 @@ function Privacy() {
         <li>
           <b>What we store</b>: your account (email, name), your Strava connection (Strava athlete id, name, profile
           picture link and the access tokens that let endou read your Strava data, encrypted), and your story
-          preferences (the themes you pick, the story length and, if you enter it, your max heart rate, used only to
-          colour heart-rate zones). Signed out, preferences stay in your browser&apos;s local storage instead. For an
-          activity whose laps you check, we store the Strava activity id and the lap types you set (warm-up, main, rest,
-          cool-down), nothing else about the activity.
+          preferences (the themes you pick, the story length, whether stories show the weather and, if you enter it,
+          your max heart rate, used only to colour heart-rate zones). Signed out, preferences stay in your
+          browser&apos;s local storage instead. For an activity whose laps you check, we store the Strava activity id
+          and the lap types you set (warm-up, main, rest, cool-down), nothing else about the activity.
         </li>
         <li>
           <b>What we never store</b>: your activities, activity lists, GPS tracks, laps or any other workout data. They
@@ -97,6 +97,11 @@ function Privacy() {
         <li>
           <b>OpenFreeMap</b> supplies map images. Your browser requests the map tiles for the area of your route, which
           shares your IP address and that area with them.
+        </li>
+        <li>
+          <b>Open-Meteo</b> supplies the weather shown on stories of outdoor activities. Your browser sends them the
+          activity&apos;s date and a point from the middle of the route rounded to about 1 km, which shares your IP
+          address and that place with them. Turn off <b>Show weather</b> in the story options and nothing is sent.
         </li>
         <li>
           <b>Google Fonts</b> supplies the typefaces used in videos; your browser downloads them from Google, which sees

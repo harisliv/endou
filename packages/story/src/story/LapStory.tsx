@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion';
 import { movingAt, type Activity, type Lap } from '@endou/core/model';
 import type { StoryEffects } from '@endou/core/story/effects';
+import type { Weather } from '@endou/core/weather';
 import { alpha, dim, onColor, type Theme } from '@endou/core/story/themes';
 import { formatClock, formatDistance, formatPace } from '@endou/core/story/format';
 import {
@@ -33,7 +34,7 @@ import { FPS, pacing, pointAt, WIDTH, HEIGHT, type Beat, type StoryLength } from
 import {
   Backdrop,
   useCardEntrances,
-  DeviceCredit,
+  CreditRow,
   display,
   fade,
   Heart,
@@ -44,6 +45,7 @@ import {
   storyRoot,
   StoryProviders,
   useHrColor,
+  useStoryWeather,
   useTheme,
 } from './ui';
 
@@ -58,6 +60,8 @@ export type LapStoryProps = {
   maxHr: number;
   /** Animation effects per section; the defaults when left out. */
   effects?: StoryEffects;
+  /** The weather during the activity, shown under the title; outdoor stories only. */
+  weather?: Weather | null;
   length: StoryLength;
 };
 
@@ -81,8 +85,8 @@ const effortColor = (t: Theme, lap: Lap) =>
   lap.role === 'main' ? t.accent : lap.role === 'rest' ? dim(t, 0.42) : dim(t, 0.75);
 const lapName = (tl: LapTimeline, i: number) => (tl.numbers[i] === null ? 'REST' : `LAP ${tl.numbers[i]}`);
 
-export const LapStory: React.FC<LapStoryProps> = ({ theme, maxHr, effects, ...props }) => (
-  <StoryProviders theme={theme} maxHr={maxHr} effects={effects}>
+export const LapStory: React.FC<LapStoryProps> = ({ theme, maxHr, effects, weather, ...props }) => (
+  <StoryProviders theme={theme} maxHr={maxHr} effects={effects} weather={weather}>
     <Laps {...props} />
   </StoryProviders>
 );
@@ -268,7 +272,7 @@ function Header({
           {formatClock(movingAt(activity, state.t), activity.moving >= 3600)}
         </span>
       </div>
-      <DeviceCredit activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
+      <CreditRow activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 392 }} />
     </div>
   );
 }
@@ -299,6 +303,8 @@ function SplitChips({
   frame: number;
 }) {
   const t = useTheme();
+  // The weather line sits across from the Garmin credit, where the chips would be; they move down under it.
+  const weather = useStoryWeather();
   const done = tl.laps
     .map((lap, i) => ({ lap, i }))
     .filter(({ lap, i }) => frame >= tl.frames[i + 1] && lap.role === 'main');
@@ -311,7 +317,7 @@ function SplitChips({
         position: 'absolute',
         left: SIDE,
         right: SIDE,
-        top: 420,
+        top: weather ? 476 : 420,
         display: 'flex',
         justifyContent: 'flex-end',
         gap: 14,
@@ -607,7 +613,7 @@ function LapTotals({
       <div style={{ ...appear(6), ...display(t, 'heavy', 200, 210) }}>
         {formatClock(activity.moving * countUp(6), activity.moving >= 3600)}
       </div>
-      <DeviceCredit activity={activity} />
+      <CreditRow activity={activity} weatherStyle={appear(8)} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 72, marginTop: 8 }}>
         {activity.distance > 0 && <Stat label="DISTANCE" value={dist.value} unit={dist.unit} style={appear(12)} />}

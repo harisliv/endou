@@ -19,7 +19,7 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import type { Picked } from './feed';
 import { Icon } from './icons';
-import { AnimationRows, HeartRateRows, RouteRows } from './OptionsSheet';
+import { AnimationRows, HeartRateRows, RouteRows, WeatherRows } from './OptionsSheet';
 import { ThemePicker } from './ThemeGallery';
 import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
@@ -304,6 +304,7 @@ function Steps({
               {s.story.props.length} seconds: {LENGTH_HINT[s.story.props.length]}.
             </p>
             <HeartRateRows s={s} />
+            <WeatherRows s={s} />
           </>
         )}
 

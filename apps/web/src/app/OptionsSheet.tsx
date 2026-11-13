@@ -1,5 +1,5 @@
 // Story options as a bottom sheet over the stage: favorite, view, leg, splits, how the route draws, place name,
-// trimming, heart rate and the animation effects.
+// trimming, heart rate, weather and the animation effects.
 
 import { HR_ZONE_COLORS } from '@endou/core/hrZones';
 import { effectSeconds, LAP_EFFECTS, TOTALS_EFFECTS, type Effect } from '@endou/core/story/effects';
@@ -7,6 +7,7 @@ import type { Activity } from '@endou/core/model';
 import { splitUnit, type SplitBy } from '@endou/core/splits';
 import { VIEW_LABEL, type View } from '@endou/core/story/select';
 import { formatClock, formatDistance } from '@endou/core/story/format';
+import { SKY_LABEL, weatherText, type Weather } from '@endou/core/weather';
 import type { AreaLevel } from '@endou/story/map/buildMap';
 import type { RouteDraw } from '@endou/story/story/PiecesStory';
 import type { ReactNode } from 'react';
@@ -108,6 +109,7 @@ export function OptionsSheet({
           )}
           <RouteRows s={s} />
           <HeartRateRows s={s} />
+          <WeatherRows s={s} />
           <AnimationRows s={s} />
           {s.scene && (
             <p className="text-[13px] text-muted-foreground">
@@ -257,6 +259,38 @@ export function HeartRateRows({ s }: { s: StoryState }) {
         </Row>
       )}
     </>
+  );
+}
+
+/** "Partly cloudy · 20°C · wind 9 km/h N", for the weather switch. */
+function weatherSummary(w: Weather): string {
+  const { temp, wind } = weatherText(w);
+  return [SKY_LABEL[w.sky], temp, wind === 'CALM' ? 'calm' : wind.replace('WIND', 'wind').replace('KM/H', 'km/h')].join(
+    ' · ',
+  );
+}
+
+/** The weather switch, on stories of an activity recorded outdoors: its route, or laps on a track. */
+export function WeatherRows({ s }: { s: StoryState }) {
+  const { weather } = s;
+  if (!weather.fits) return null;
+  const note =
+    weather.status === 'loading'
+      ? 'Looking it up…'
+      : weather.status === 'unavailable'
+        ? 'Not available for this activity'
+        : weather.reading && weatherSummary(weather.reading);
+  return (
+    <Row
+      label={
+        <span className="flex flex-col">
+          Show weather
+          {note && <small className="text-xs text-muted-foreground">{note}</small>}
+        </span>
+      }
+    >
+      <Switch checked={weather.on} onCheckedChange={s.setShowWeather} aria-label="Show weather" />
+    </Row>
   );
 }
 

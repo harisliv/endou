@@ -1,13 +1,17 @@
 // Where the activity list and streams come from: Strava through Convex, or the made-up demo activities.
+// The weather comes with them: from Open-Meteo for Strava activities, made up for the demo ones.
 
 import type { Activity } from '@endou/core/model';
 import { buildActivity, sportLabel } from '@endou/core/strava/group';
 import type { StravaActivity, StravaStreams } from '@endou/core/strava/types';
+import { isOutdoor, type WeatherHours } from '@endou/core/weather';
 import { sportIconOf, type SportIconName } from './SportIcon';
 
 export type ActivityFeed = {
   list(page: number): Promise<{ activities: StravaActivity[]; hasMore: boolean }>;
   streams(id: number): Promise<StravaStreams>;
+  /** Hourly weather around an outdoor activity, or null when there is none to be had. */
+  weather(activity: Activity): Promise<WeatherHours | null>;
 };
 
 /** A story's activity, with what the stage shows about it and the Strava ids it came from (none for the sample). */
@@ -18,11 +22,14 @@ export type Picked = {
   title: string;
   icon: SportIconName;
   ids: number[];
+  /** Looks up the weather during the activity; null when it wasn't outdoors. */
+  weather: (() => Promise<WeatherHours | null>) | null;
 };
 
 export const demoFeed: ActivityFeed = {
   list: async () => (await import('@endou/story/strava/demo')).demoActivities(),
   streams: async (id) => (await import('@endou/story/strava/demo')).demoStreams(id),
+  weather: async (activity) => (await import('@endou/story/strava/demo')).demoWeather(activity),
 };
 
 /** One activity, or back-to-back ones joined into a race. */
@@ -36,6 +43,7 @@ export async function pickActivities(feed: ActivityFeed, list: StravaActivity[])
     title: list.length > 1 ? list.map((a) => sportLabel(a.sportType)).join(' → ') : list[0].name,
     icon: sportIconOf(list),
     ids: list.map((a) => a.id),
+    weather: isOutdoor(activity) ? () => feed.weather(activity) : null,
   };
 }
 

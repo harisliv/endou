@@ -68,6 +68,8 @@ export default defineSchema({
     favorites: v.optional(v.array(favorite)),
     /** Animation effect ids per story section. */
     effects: v.optional(storyEffects),
+    /** Show the weather on outdoor stories; absent on older rows, which means yes. */
+    weather: v.optional(v.boolean()),
   }).index('by_user', ['userId']),
 
   // Lap roles the athlete confirmed for one story; deleted with the Strava connection or the activity.

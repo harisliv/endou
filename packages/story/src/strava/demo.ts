@@ -1,11 +1,15 @@
 // Made-up Strava activities. In development ?demo serves them in place of the API, so the picker
 // and every story can be tried without a Strava account; everywhere, App plays one of them as the
-// sample story behind the start screen until the athlete picks an activity.
+// sample story behind the start screen until the athlete picks an activity. Their weather is made up
+// too, so neither asks Open-Meteo.
 
+import type { Activity } from '@endou/core/model';
 import type { StravaActivity, StravaLap, StravaMe, StravaStreams } from '@endou/core/strava/types';
+import type { WeatherHours } from '@endou/core/weather';
 
 type Demo = { summary: StravaActivity; streams: StravaStreams };
 
+const HOUR = 3_600_000;
 const DAY = 86_400_000;
 const BASE = Date.parse('2026-10-14T07:00:00Z');
 const CENTER: [number, number] = [37.9715, 23.7365];
@@ -265,4 +269,30 @@ export async function demoStreams(id: number): Promise<StravaStreams> {
   const d = all().find((x) => x.summary.id === id);
   if (!d) throw new Error('No such demo activity.');
   return d.streams;
+}
+
+/** A made-up sky for each day, in turn: WMO code, wind (km/h) and where it blows from, and how much cooler or warmer. */
+const DEMO_DAYS = [
+  { code: 2, wind: 9, from: 20, warmer: 0 },
+  { code: 0, wind: 6, from: 200, warmer: 2 },
+  { code: 3, wind: 14, from: 330, warmer: -2 },
+  { code: 1, wind: 12, from: 45, warmer: 1 },
+  { code: 61, wind: 22, from: 225, warmer: -4 },
+];
+
+/** Made-up hourly weather around a demo activity: an Athens October day, warmest mid-afternoon. */
+export function demoWeather(activity: Activity): WeatherHours {
+  const start = Date.parse(activity.startTime);
+  const day = DEMO_DAYS[Math.floor(start / DAY) % DEMO_DAYS.length];
+  const hours: WeatherHours = { time: [], temp: [], code: [], wind: [], windFrom: [], credit: null };
+  const end = start + activity.duration * 1000 + 2 * HOUR;
+  for (let t = Math.floor(start / HOUR) * HOUR - 2 * HOUR; t <= end; t += HOUR) {
+    const local = (t / HOUR + 3) % 24;
+    hours.time.push(t);
+    hours.temp.push(19 + day.warmer + 5 * Math.sin(((local - 9) / 24) * 2 * Math.PI));
+    hours.code.push(day.code);
+    hours.wind.push(day.wind + 2 * Math.sin(t / HOUR));
+    hours.windFrom.push(day.from);
+  }
+  return hours;
 }

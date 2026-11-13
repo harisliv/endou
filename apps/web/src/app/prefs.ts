@@ -15,6 +15,8 @@ export type Preferences = {
   favorites: Favorite[];
   /** Animation effect picked for each story section. */
   effects: StoryEffects;
+  /** Show the weather on outdoor stories. */
+  weather: boolean;
 };
 
 const KEYS = {
@@ -23,6 +25,7 @@ const KEYS = {
   maxHr: 'endou.maxHr',
   favorites: 'endou.favorites',
   effects: 'endou.effects',
+  weather: 'endou.weather',
 } as const;
 
 export const validMaxHr = (v: number) => v >= 100 && v <= 240;
@@ -62,6 +65,7 @@ export function loadLocalPreferences(): Preferences {
     maxHr: validMaxHr(hr) ? hr : null,
     favorites: Array.isArray(favorites) ? favorites : [],
     effects: validEffects(readJson(KEYS.effects, DEFAULT_EFFECTS)),
+    weather: read(KEYS.weather) !== 'off',
   };
 }
 
@@ -71,4 +75,5 @@ export function saveLocalPreferences(p: Preferences) {
   if (p.maxHr !== null) write(KEYS.maxHr, String(p.maxHr));
   write(KEYS.favorites, JSON.stringify(p.favorites));
   write(KEYS.effects, JSON.stringify(p.effects));
+  write(KEYS.weather, p.weather ? 'on' : 'off');
 }

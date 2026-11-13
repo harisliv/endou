@@ -295,6 +295,7 @@ describe('disconnect, deauthorize, delete', () => {
       maxHr: 190,
       favorites: [],
       effects: null,
+      weather: null,
     });
   });
 
