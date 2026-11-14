@@ -7,7 +7,7 @@ import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, ramp, type Theme } 
 import type { StoryMap } from '../map/buildMap';
 import type { Weather } from '@endou/core/weather';
 import { computeSplits, elevationProfile, relativeSpeeds, type Split, type SplitBy } from '@endou/core/splits';
-import { formatClock, formatDistance, formatPace, formatReps } from '@endou/core/story/format';
+import { formatClock, formatDistance, formatPace, formatReps, type Pace } from '@endou/core/story/format';
 import {
   GROUP_BADGE_R,
   layoutGroups,
@@ -37,19 +37,27 @@ import {
   wireCardFit,
   wireCover,
   wireCurtain,
+  wireDepth,
   type WireFit,
-  wireDrop,
+  type WireFlag,
+  wireFlagBox,
+  wireFlagRoom,
+  wireFlags,
+  wireFlagScale,
   wireGrid,
   wireLabels,
   WIRE_LABEL_SIZE,
   wireLift,
+  wireFlagSpots,
   wireModel,
+  type WireModel,
   wirePointAt,
   wireRoute,
   wireRouteRect,
   wireScreen,
   wireSketch,
   wireSketchPaths,
+  type WireTag,
   wireView,
   wireYaw,
 } from '@endou/core/story/wire';
@@ -806,8 +814,11 @@ function SplitsChart({
   );
 }
 
-/** Where the wireframe route fits, all the way round the turntable; the grid and map around it may run past. */
-const WIRE_BOX = { x: 90, y: 500, w: 900, h: 880 };
+/**
+ * Where the wireframe route and the lowest flag tops fit, all the way round the turntable; the grid and map
+ * around it may run past. Its top leaves room for the tags above the posts.
+ */
+const WIRE_BOX = { x: 90, y: 560, w: 900, h: 820 };
 /** Drawn whole, the route fits above its splits chart. */
 const WIRE_WHOLE_BOX = { x: 90, y: 480, w: 900, h: 640 };
 /** Where the route sits on the closing card: the room between the header and the totals. */
@@ -824,6 +835,13 @@ function wireFrame(fit: WireFit) {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
+/** The wireframe's camera and the closing card's fit; split by split, they keep room above the route for the flags. */
+function wireCamera(model: WireModel, draw: RouteDraw) {
+  const lift = draw === 'whole' ? 0 : wireFlagRoom(model);
+  const viewAt = wireView(model, draw === 'whole' ? WIRE_WHOLE_BOX : WIRE_BOX, lift);
+  return { viewAt, fit: wireCardFit(model, viewAt, WIRE_CARD_BOX, lift) };
+}
+
 /** The route-space area the wireframe's map must cover to fill the screen, for fetching its tiles. */
 export function wireMapCover(
   activity: Activity,
@@ -832,8 +850,8 @@ export function wireMapCover(
   draw: RouteDraw = 'splits',
 ) {
   const model = wireModel(activity.points, xs, ys);
-  const viewAt = wireView(model, draw === 'whole' ? WIRE_WHOLE_BOX : WIRE_BOX);
-  return wireRouteRect(model, wireCover(viewAt, wireFrame(wireCardFit(model, viewAt, WIRE_CARD_BOX))));
+  const { viewAt, fit } = wireCamera(model, draw);
+  return wireRouteRect(model, wireCover(viewAt, wireFrame(fit)));
 }
 /** The map around the grid draws at these shares of the strength it has on the grid: the near ring, then the edge. */
 const FAR_SKETCH = 0.6;
@@ -870,6 +888,60 @@ const nameRoom = (bottom: number) => ({
 /** Where names may sit on the closing card's screen, between the header and the totals. */
 const NAME_CARD = { x: NAME_SIDE, y: 470, w: WIDTH - 2 * NAME_SIDE, h: 500 };
 
+/** Flags' tags stay under the header and over the live stats as the story plays, */
+const FLAG_FRAME = { x: 24, y: NAME_TOP, w: WIDTH - 48, h: LIVE_TOP - 40 - NAME_TOP };
+/** and under the header and over the totals on the closing card. */
+const FLAG_CARD = { x: 24, y: 452, w: WIDTH - 48, h: 548 };
+/** A tag's badge diameter, which is also its pace's size: smaller when there are many. */
+const flagSize = (n: number) => (n <= 10 ? 44 : n <= 20 ? 36 : 30);
+/** The pace starts this far from the badge. */
+const FLAG_TEXT_GAP = 10;
+/** Display-face digits run about this share of their size wide (`fs` evens faces out), enough to keep tags apart. */
+const DIGIT_WIDTH = 0.56;
+const tagText = (pace: Pace, size: number) =>
+  FLAG_TEXT_GAP + DIGIT_WIDTH * size * (pace.value.length + 0.12 + pace.unit.length * 0.5);
+
+/**
+ * The order flags are placed in, most wanted first: every fifth split and the last, then the rest spread
+ * evenly, so when they don't all fit, the ones left out are scattered rather than all at the end. Rests get none.
+ */
+function flagOrder(splits: Split[]): number[] {
+  const ks = splits.flatMap((s, k) => (s.rest ? [] : [k]));
+  const spread: number[] = [];
+  const add = (j: number) => {
+    if (!spread.includes(ks[j])) spread.push(ks[j]);
+  };
+  if (ks.length) [0, ks.length - 1].forEach(add);
+  for (let parts = 2; spread.length < ks.length; parts *= 2)
+    for (let j = 1; j < parts; j += 2) add(Math.round((j * (ks.length - 1)) / parts));
+  const first = (k: number) => (k + 1) % 5 === 0 || k === ks[ks.length - 1];
+  return [...spread.filter(first), ...spread.filter((k) => !first(k))];
+}
+
+type Flag = WireFlag & { tag: WireTag };
+
+/** Each split's flag, or null where it has none: placed once, over the whole turntable and the closing card. */
+function placeFlags(
+  model: WireModel,
+  splits: Split[],
+  kind: Activity['legs'][number]['kind'],
+  { viewAt, fit }: ReturnType<typeof wireCamera>,
+): (Flag | null)[] {
+  const order = flagOrder(splits).flatMap((k) => {
+    const at = wireFlagSpots(model, splits[k].firstPoint, splits[k].lastPoint);
+    return at.length ? [{ k, at }] : [];
+  });
+  const size = flagSize(order.length);
+  const tags = order.map(({ k, at }) => ({ at, size, text: tagText(formatPace(kind, splits[k].speed), size) }));
+  const placed = wireFlags(model, viewAt, tags, FLAG_FRAME, { fit, box: FLAG_CARD });
+  const flags: (Flag | null)[] = splits.map(() => null);
+  order.forEach(({ k }, i) => {
+    const f = placed[i];
+    if (f) flags[k] = { ...f, tag: tags[i] };
+  });
+  return flags;
+}
+
 /** Names sit where they are clear as the story plays (`nameRoom`) and on the closing card, in the artwork's pixels. */
 function nameBox(fit: WireFit, bottom: number) {
   const room = nameRoom(bottom);
@@ -883,7 +955,8 @@ function nameBox(fit: WireFit, bottom: number) {
 /**
  * The wireframe: no map. The route stands up in 3D by its own altitude over a ground grid, drawing split
  * by split in the theme's palette with thin drop lines under it, while it slowly turns like an object on a
- * turntable. The camera keeps its distance and never follows the route, so it is never a flyover.
+ * turntable. As each split is done, a flag rises from its middle: a post above the route with the km badge and
+ * pace on top. The camera keeps its distance and never follows the route, so it is never a flyover.
  * Drawn whole, the route is one line in the accent with no split marks, and the splits are charted under it.
  */
 function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
@@ -900,10 +973,15 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
   const chartColors = useChartColors(splits);
   const nameBottom = whole ? CHART_TOP - 40 : NAME_BOTTOM;
   const model = useMemo(() => wireModel(activity.points, map.xs, map.ys), [activity, map]);
-  const viewAt = useMemo(() => wireView(model, whole ? WIRE_WHOLE_BOX : WIRE_BOX), [model, whole]);
+  const camera = useMemo(() => wireCamera(model, whole ? 'whole' : 'splits'), [model, whole]);
+  const { viewAt, fit } = camera;
   const v = viewAt(wireYaw(frame, length));
   const grid = useMemo(() => wireGrid(model, v), [model, v]);
-  const fit = useMemo(() => wireCardFit(model, viewAt, WIRE_CARD_BOX), [model, viewAt]);
+  const kind = activity.legs[0].kind;
+  const flags = useMemo(
+    () => (whole ? [] : placeFlags(model, splits, kind, camera)),
+    [whole, model, splits, kind, camera],
+  );
   const sketch = useMemo(
     () => wireSketch(model, map.sketch, wireCover(viewAt, wireFrame(fit))),
     [model, map, viewAt, fit],
@@ -911,17 +989,18 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
   const near = wireSketchPaths(v, sketch.near);
   const far = wireSketchPaths(v, sketch.far);
   const edge = wireSketchPaths(v, sketch.edge);
-  const names = useMemo(
-    () =>
-      wireLabels(model, map.sketch, map.areaName, viewAt(wireYaw(endFrame(length), length)), nameBox(fit, nameBottom)),
-    [model, map, viewAt, length, fit, nameBottom],
-  );
+  const names = useMemo(() => {
+    const end = viewAt(wireYaw(endFrame(length), length));
+    // Names keep off the tags on the closing card.
+    const tags = flags.flatMap((f) => (f ? [wireFlagBox(end, model, f, f.tag)] : []));
+    return wireLabels(model, map.sketch, map.areaName, end, nameBox(fit, nameBottom), tags);
+  }, [model, map, viewAt, length, fit, nameBottom, flags]);
   const parkTint = useMemo(() => mapColors(t).park, [t]);
   // With the streets drawn, the grid steps back to a faint frame of reference.
   const gridStrength = near.street || near.major ? 0.5 : 1;
 
   // A steps story lands each split whole, one after another; a full one draws the route in.
-  const { first, last, duration, progress, reach, stepIn, ran, reachedAt, drawing } = useRouteDraw(
+  const { steps, first, last, duration, progress, reach, stepIn, ran, reachedAt, drawing } = useRouteDraw(
     activity,
     splits,
     frame,
@@ -938,6 +1017,22 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
   // The finished route moves up and fits the room above the totals, as big as it fits.
   const artTransform = `translate(${fit.x * outro} ${fit.y * outro}) scale(${1 + (fit.scale - 1) * outro})`;
   const lifted = model.height > 0;
+  // A split's flag rises once it is done: as the line reaches its end, or once it has landed in a steps story.
+  const flagAt = (k: number) =>
+    steps
+      ? reachedAt(splits[k].firstPoint) + WIRE_STEP_FADE
+      : reachedAt(Math.max(splits[k].firstPoint, splits[k].lastPoint - 1));
+  const flagMarks = flags
+    .flatMap((f, k) => {
+      const since = Math.min(1000, frame - flagAt(k));
+      const foot = f && since >= 0 ? route.pts[f.at] : null;
+      if (!f || !foot) return [];
+      const grow = Easing.out(Easing.cubic)(Math.min(1, since / LEADER_FRAMES));
+      const top: [number, number, number] = [foot[0], foot[1], foot[2] + (f.top - foot[2]) * grow];
+      return [{ k, f, foot, top, since, depth: wireDepth(v, top) }];
+    })
+    // Far flags first, so near ones draw over them.
+    .sort((a, b) => b.depth - a.depth);
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
@@ -1026,22 +1121,35 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
               </g>
             );
           })}
-          {/* A taller line marks the end of each split once the route gets there, with its number on top. */}
-          {splits.map((s, k) => {
-            const at = route.pts[Math.min(s.lastPoint, route.pts.length - 1)];
-            const u = stepIn(k);
-            if (whole || s.rest || !at || reach < s.lastPoint || u <= 0 || k === splits.length - 1) return null;
-            const [x, y] = wireScreen(v, at);
-            const label = s.label.replace(/^(KM|LAP) /, '');
+          {/* Each done split's flag: a post up from its middle, the km badge and pace on top, smaller when far. */}
+          {flagMarks.map(({ k, f, foot, top, since }) => {
+            const [fx, fy] = wireScreen(v, foot);
+            const [tx, ty] = wireScreen(v, top);
+            const s = wireFlagScale(v, top);
+            const size = f.tag.size * s;
+            const tagIn = interpolate(since, [LEADER_FRAMES * 0.6, LEADER_FRAMES + 6], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            });
             return (
-              <g key={`m${k}`} opacity={u}>
-                {lifted && (
-                  <path d={wireDrop(v, at)} {...stroke} stroke={colors[k]} strokeOpacity={0.85} strokeWidth={2} />
+              <g key={`f${k}`}>
+                <path d={`M${fx} ${fy}L${tx} ${ty}`} {...stroke} stroke={colors[k]} strokeWidth={2.5 * s} />
+                <circle cx={fx} cy={fy} r={5} fill={colors[k]} />
+                {tagIn > 0 && (
+                  <g opacity={tagIn}>
+                    <PaceTag
+                      x={tx}
+                      y={ty - size / 2}
+                      size={size}
+                      color={colors[k]}
+                      km={splits[k].label.replace(/^(KM|LAP) /, '')}
+                      pace={formatPace(kind, splits[k].speed)}
+                      side={f.side}
+                      gap={FLAG_TEXT_GAP * s}
+                      halo
+                    />
+                  </g>
                 )}
-                <circle cx={x} cy={y} r={6} fill={t.bg} stroke={colors[k]} strokeWidth={2} />
-                <text x={x} y={y - 18} textAnchor="middle" {...svgDisplay(t, 'medium', 26)} fill={dim(t, 0.75)}>
-                  {label}
-                </text>
               </g>
             );
           })}
@@ -1304,7 +1412,6 @@ function CalloutMark({
   size: number;
   since: number;
 }) {
-  const t = useTheme();
   const c = piece.callout!;
   const left = c.side === 'left';
   const r = size * 0.5;
@@ -1319,8 +1426,6 @@ function CalloutMark({
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const km = split.label.replace(/^(KM|LAP) /, '');
-  const pace = formatPace(kind, split.speed);
   return (
     <g>
       <circle cx={c.anchor[0]} cy={c.anchor[1]} r={5} fill={color} />
@@ -1334,30 +1439,85 @@ function CalloutMark({
         opacity={0.9}
       />
       <g opacity={labelIn} transform={`translate(${(1 - labelIn) * (left ? 16 : -16)} 0)`}>
-        <circle cx={bx} cy={c.y} r={r} fill={color} />
-        <text
+        <PaceTag
           x={bx}
-          y={c.y + r * (km.length > 2 ? 0.28 : 0.36)}
-          textAnchor="middle"
-          {...svgDisplay(t, 'heavy', km.length > 2 ? r * 0.8 : r * 1.05)}
-          fill={onColor(color)}
-        >
-          {km}
-        </text>
+          y={c.y}
+          size={size}
+          color={color}
+          km={split.label.replace(/^(KM|LAP) /, '')}
+          pace={formatPace(kind, split.speed)}
+          side={c.side}
+        />
+      </g>
+    </g>
+  );
+}
+
+/** A split's km badge centred at (x, y), its pace and unit beside it to `side`; `size` is the badge's diameter and the pace's size. */
+function PaceTag({
+  x,
+  y,
+  size,
+  color,
+  km,
+  pace,
+  side,
+  gap = FLAG_TEXT_GAP,
+  halo = false,
+}: {
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+  km: string;
+  pace: Pace;
+  side: 'left' | 'right';
+  gap?: number;
+  /** Outline the pace in the background colour, so it reads over the lines under it. */
+  halo?: boolean;
+}) {
+  const t = useTheme();
+  const r = size * 0.5;
+  const left = side === 'left';
+  const pacePos = {
+    x: left ? x - r - gap : x + r + gap,
+    y: y + size * 0.36,
+    textAnchor: left ? 'end' : 'start',
+  } as const;
+  return (
+    <>
+      {halo && (
         <text
-          x={left ? bx - r - 10 : bx + r + 10}
-          y={c.y + size * 0.36}
-          textAnchor={left ? 'end' : 'start'}
+          {...pacePos}
           {...svgDisplay(t, 'bold', size)}
-          fill={t.ink}
+          fill={t.bg}
+          stroke={t.bg}
+          strokeWidth={size * 0.2}
+          strokeLinejoin="round"
         >
           {pace.value}
-          <tspan dx={size * 0.12} {...svgDisplay(t, 'medium', size * 0.5)} fill={dim(t, 0.6)}>
+          <tspan dx={size * 0.12} {...svgDisplay(t, 'medium', size * 0.5)}>
             {pace.unit}
           </tspan>
         </text>
-      </g>
-    </g>
+      )}
+      <circle cx={x} cy={y} r={r} fill={color} />
+      <text
+        x={x}
+        y={y + r * (km.length > 2 ? 0.28 : 0.36)}
+        textAnchor="middle"
+        {...svgDisplay(t, 'heavy', km.length > 2 ? r * 0.8 : r * 1.05)}
+        fill={onColor(color)}
+      >
+        {km}
+      </text>
+      <text {...pacePos} {...svgDisplay(t, 'bold', size)} fill={t.ink}>
+        {pace.value}
+        <tspan dx={size * 0.12} {...svgDisplay(t, 'medium', size * 0.5)} fill={dim(t, 0.6)}>
+          {pace.unit}
+        </tspan>
+      </text>
+    </>
   );
 }
 

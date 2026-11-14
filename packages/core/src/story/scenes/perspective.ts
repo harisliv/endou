@@ -28,6 +28,14 @@ export function project(v: View, x: number, y: number, z = 0): [number, number] 
   return [v.cx + (v.focal * rx) / depth, v.cy - (v.focal * up) / depth];
 }
 
+/** How far in front of the camera a point is: what `project` divides by, so bigger is farther. */
+export function depth(v: View, x: number, y: number, z = 0): number {
+  const ry = x * Math.sin(v.yaw) + y * Math.cos(v.yaw);
+  const cp = Math.cos(v.pitch);
+  const sp = Math.sin(v.pitch);
+  return (ry + v.dist * cp) * cp - (z - v.dist * sp) * sp;
+}
+
 /** The ground point (z = 0) a screen point shows, or null when it is at or above the horizon. */
 export function unproject(v: View, sx: number, sy: number): [number, number] | null {
   const u = (sx - v.cx) / v.focal;
