@@ -8,7 +8,7 @@
 
 import type { Sketch, SketchLabel } from '../map/types';
 import type { TrackPoint } from '../model';
-import { project, unproject, type View } from './scenes/perspective';
+import { depth, project, unproject, type View } from './scenes/perspective';
 import { endFrame, type StoryLength } from './timeline';
 
 export type Vec3 = [number, number, number];
@@ -184,15 +184,17 @@ function turntable(): number[] {
 /**
  * One focal length and centre that keep the route, and its shadow on the ground, inside `box` all the
  * way round the turntable, so the camera never zooms. The grid and the map around it may run past the
- * box: they are only the setting, and they fade.
+ * box: they are only the setting, and they fade. With a `lift`, the box also holds every point raised to
+ * that height, the room the flags' posts take above the route.
  */
-export function wireView(model: WireModel, box: Box): (yaw: number) => View {
+export function wireView(model: WireModel, box: Box, lift = 0): (yaw: number) => View {
   const { x0, y0, x1, y1 } = model.ground;
   const camera = { pitch: PITCH, dist: Math.max(x1 - x0, y1 - y0) * DISTANCE };
   const outline: Vec3[] = [];
   for (let k = 0; k < model.kept.length; k += 4) {
     const p = model.pts[model.kept[k]]!;
     outline.push(p, [p[0], p[1], 0]);
+    if (lift > p[2]) outline.push([p[0], p[1], lift]);
   }
   if (!outline.length) outline.push([x0, y0, 0], [x1, y1, 0]);
   let bx0 = Infinity,
@@ -221,8 +223,9 @@ export type WireFit = { x: number; y: number; scale: number };
 /**
  * How the closing card places the artwork: the route and its shadow, at the turntable's last angle, as big
  * as fits in `box` (but never past the size it plays at) and centred in it. One move at the end, not a camera.
+ * A `lift` keeps the room above the route for the flags' posts, as in `wireView`.
  */
-export function wireCardFit(model: WireModel, viewAt: (yaw: number) => View, box: Box): WireFit {
+export function wireCardFit(model: WireModel, viewAt: (yaw: number) => View, box: Box, lift = 0): WireFit {
   const v = viewAt(END_YAW);
   let x0 = Infinity,
     y0 = Infinity,
@@ -230,7 +233,7 @@ export function wireCardFit(model: WireModel, viewAt: (yaw: number) => View, box
     y1 = -Infinity;
   for (const i of model.kept) {
     const p = model.pts[i]!;
-    for (const z of [p[2], 0]) {
+    for (const z of [p[2], 0, Math.max(p[2], lift)]) {
       const [sx, sy] = project(v, p[0], p[1], z);
       x0 = Math.min(x0, sx);
       x1 = Math.max(x1, sx);
@@ -410,6 +413,160 @@ export function wireGrid(model: WireModel, v: View): { d: string; depth: number 
 
 /** Where a point lands on screen, in the air. */
 export const wireScreen = (v: View, p: Vec3): [number, number] => project(v, p[0], p[1], p[2]);
+
+/** How far a point is from the camera, to draw the far things first. */
+export const wireDepth = (v: View, p: Vec3) => depth(v, p[0], p[1], p[2]);
+
+// ---- flags ----
+
+/** A split's flag: a post rising from route point `at` to world height `top`, its tag on top, the text to `side`. */
+export type WireFlag = { at: number; top: number; side: 'left' | 'right' };
+/**
+ * A flag's tag at full size, in screen pixels: the badge's diameter and the width of the text beside it, and the
+ * route points its post may stand on, best first (`wireFlagSpots`).
+ */
+export type WireTag = { at: number[]; size: number; text: number };
+
+/** The lowest posts rise this share of the ground's size above their own point of the route; taller ones step up by this much. */
+const FLAG_CLEAR = 0.05;
+const FLAG_STEP = 0.04;
+const FLAG_LEVELS = 10;
+/** Tags draw bigger near the camera and smaller far from it, within these bounds. */
+const FLAG_NEAREST = 1.2;
+const FLAG_FARTHEST = 0.8;
+/** Tags keep this many pixels apart, and posts this many pixels off other flags' tags. */
+const FLAG_GAP = 8;
+const POST_GAP = 6;
+
+const groundSize = (model: WireModel) => Math.max(model.ground.x1 - model.ground.x0, model.ground.y1 - model.ground.y0);
+
+/** World height the lowest flag tops reach at most (above the route's highest point): the room the camera keeps in view. */
+export const wireFlagRoom = (model: WireModel) => model.height + FLAG_CLEAR * groundSize(model);
+
+/** Where along its split a flag may stand, as shares of the split, best first: the middle, then out from it. */
+const FLAG_SPOTS = [0.5, 0.35, 0.65, 0.2, 0.8];
+
+/**
+ * The drawn points a split's flag may stand on, for points `from` to `to` (end exclusive): the one nearest
+ * the middle first, then others out toward its ends, for when the middle has no room. Empty when none is drawn.
+ */
+export function wireFlagSpots(model: WireModel, from: number, to: number): number[] {
+  const drawn: number[] = [];
+  for (let k = keptFrom(model.kept, from); k < model.kept.length && model.kept[k] < to; k++) drawn.push(model.kept[k]);
+  const spots: number[] = [];
+  for (const share of FLAG_SPOTS) {
+    const want = from + (to - 1 - from) * share;
+    let best: number | null = null;
+    for (const i of drawn) if (best === null || Math.abs(i - want) < Math.abs(best - want)) best = i;
+    if (best !== null && !spots.includes(best)) spots.push(best);
+  }
+  return spots;
+}
+
+/** How big a tag draws at world point `p`, by its distance from the camera. */
+export function wireFlagScale(v: View, p: Vec3): number {
+  return Math.min(FLAG_NEAREST, Math.max(FLAG_FARTHEST, v.dist / wireDepth(v, p)));
+}
+
+/** The screen rectangle a flag's tag covers: the badge stands on the post's top, the text beside it. */
+export function wireFlagBox(v: View, model: WireModel, flag: WireFlag, tag: WireTag): Rect {
+  const p = model.pts[flag.at]!;
+  const top: Vec3 = [p[0], p[1], flag.top];
+  const [x, y] = wireScreen(v, top);
+  const k = wireFlagScale(v, top);
+  const r = (tag.size / 2) * k;
+  const w = tag.text * k;
+  return flag.side === 'right'
+    ? { x0: x - r, y0: y - 2 * r, x1: x + r + w, y1: y }
+    : { x0: x - r - w, y0: y - 2 * r, x1: x + r, y1: y };
+}
+
+const within = (r: Rect, b: Box) => r.x0 >= b.x && r.y0 >= b.y && r.x1 <= b.x + b.w && r.y1 <= b.y + b.h;
+const apart = (r: Rect, o: Rect, gap: number) =>
+  r.x1 + gap <= o.x0 || o.x1 + gap <= r.x0 || r.y1 + gap <= o.y0 || o.y1 + gap <= r.y0;
+
+type Segment = [[number, number], [number, number]];
+
+/** Whether segment `s` passes through rectangle `r` grown by `gap` on every side (Liang–Barsky clipping). */
+function crosses([a, b]: Segment, r: Rect, gap: number): boolean {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  let t0 = 0;
+  let t1 = 1;
+  for (const [p, q] of [
+    [-dx, a[0] - (r.x0 - gap)],
+    [dx, r.x1 + gap - a[0]],
+    [-dy, a[1] - (r.y0 - gap)],
+    [dy, r.y1 + gap - a[1]],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/** A flag's post on screen, from its foot on the route to the bottom of its badge. */
+function flagPost(v: View, model: WireModel, flag: WireFlag): Segment {
+  const p = model.pts[flag.at]!;
+  return [wireScreen(v, p), wireScreen(v, [p[0], p[1], flag.top])];
+}
+
+/**
+ * Where each split's flag stands, worked out once per story. Tags are placed in the order given, most wanted
+ * first: each post rises above its point of the route to the lowest step at which its tag, from the first of its spots that
+ * works and with the text toward the middle of the screen or else away from it, stays inside `frame` and clear
+ * of the flags already placed (their tags and their posts, and its own post clear of their tags) at every angle
+ * of the turntable, and inside `card.box` on the closing card. A tag that fits nowhere gets no flag (null).
+ */
+export function wireFlags(
+  model: WireModel,
+  viewAt: (yaw: number) => View,
+  tags: WireTag[],
+  frame: Box,
+  card?: { fit: WireFit; box: Box },
+): (WireFlag | null)[] {
+  const views = turntable().map(viewAt);
+  const end = viewAt(END_YAW);
+  const rise = FLAG_CLEAR * groundSize(model);
+  const step = FLAG_STEP * groundSize(model);
+  const middle = frame.x + frame.w / 2;
+  const placed: { box: Rect; post: Segment }[][] = views.map(() => []);
+  const onCard = (r: Rect): Rect => {
+    const { x, y, scale } = card!.fit;
+    return { x0: x + scale * r.x0, y0: y + scale * r.y0, x1: x + scale * r.x1, y1: y + scale * r.y1 };
+  };
+  return tags.map((tag) => {
+    const spots = tag.at.filter((at) => model.pts[at]);
+    for (let level = 0; level < FLAG_LEVELS; level++)
+      for (const at of spots) {
+        const p = model.pts[at]!;
+        const inward = project(end, p[0], p[1], p[2] + rise)[0] > middle ? 'left' : 'right';
+        for (const side of [inward, inward === 'left' ? 'right' : 'left'] as const) {
+          const flag: WireFlag = { at, top: p[2] + rise + level * step, side };
+          const marks = views.map((v) => ({ box: wireFlagBox(v, model, flag, tag), post: flagPost(v, model, flag) }));
+          const clear = marks.every(
+            ({ box, post }, i) =>
+              within(box, frame) &&
+              placed[i].every(
+                (o) =>
+                  apart(box, o.box, FLAG_GAP) && !crosses(o.post, box, POST_GAP) && !crosses(post, o.box, POST_GAP),
+              ),
+          );
+          if (!clear) continue;
+          if (card && !within(onCard(wireFlagBox(end, model, flag, tag)), card.box)) continue;
+          marks.forEach((m, i) => placed[i].push(m));
+          return flag;
+        }
+      }
+    return null;
+  });
+}
 
 // ---- the map sketch ----
 
@@ -619,7 +776,8 @@ export type WireLabel = {
  * The few names worth showing, once per story: the mountains, parks, water and main roads near the route
  * (within `LABEL_NEAR` of its size), closest first, then its streets, each once, at its spot nearest the route
  * that is on screen (inside `frame`) on the closing card, seen from `end`; spaced apart, with the text clear of
- * the route on that card, and never the area name the header shows (`skip`).
+ * the route and of the screen rectangles in `avoid` (the flags' tags) on that card, and never the area name
+ * the header shows (`skip`).
  */
 export function wireLabels(
   model: WireModel,
@@ -627,6 +785,7 @@ export function wireLabels(
   skip: string | null,
   end: View,
   frame: Box,
+  avoid: Rect[] = [],
 ): WireLabel[] {
   if (!sketch?.labels.length || model.kept.length === 0) return [];
   const g = model.ground;
@@ -650,7 +809,11 @@ export function wireLabels(
   const clearOfRoute = (text: string, x: number, y: number) => {
     const [sx, sy] = project(end, x, y, 0);
     const half = (text.length * LABEL_CHAR) / 2 + LABEL_PAD;
-    return !onCard.some(([px, py]) => Math.abs(px - sx) < half && py > sy - 8 - LABEL_PAD && py < sy + 10 + LABEL_PAD);
+    const box = { x0: sx - half, y0: sy - 8 - LABEL_PAD, x1: sx + half, y1: sy + 10 + LABEL_PAD };
+    return (
+      !onCard.some(([px, py]) => Math.abs(px - sx) < half && py > box.y0 && py < box.y1) &&
+      avoid.every((o) => apart(box, o, 0))
+    );
   };
   const spots = sketch.labels
     .filter((l) => !skip || l.text.toLowerCase() !== skip.toLowerCase())

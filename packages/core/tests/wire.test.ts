@@ -12,8 +12,12 @@ import {
   wireCurtain,
   wireEdgeRect,
   wireFarRect,
+  wireFlagBox,
+  wireFlagRoom,
+  wireFlags,
   wireGrid,
   wireLabels,
+  wireFlagSpots,
   wireModel,
   wireRoute,
   wireSketch,
@@ -216,6 +220,124 @@ describe('wire camera', () => {
 
 /** A sketch of just these lines. */
 const lines = (ls: SketchLine[]) => ({ lines: ls, areas: [], labels: [] });
+
+describe('wire flags', () => {
+  const FRAME = { x: 24, y: 470, w: 1032, h: 930 };
+  /** The loop cut into `n` equal splits, one tag each. */
+  function setup(n: number, size = 44) {
+    const { a, xs, ys } = loop(40);
+    const m = wireModel(a.points, xs, ys);
+    const at = wireView(m, { x: 90, y: 560, w: 900, h: 820 }, wireFlagRoom(m));
+    const N = a.points.length;
+    const tags = Array.from({ length: n }, (_, k) => ({
+      at: wireFlagSpots(m, Math.floor((k * N) / n), Math.floor(((k + 1) * N) / n)),
+      size,
+      text: 120,
+    }));
+    return { m, at, tags };
+  }
+  const apart = (p: { x0: number; y0: number; x1: number; y1: number }, q: typeof p) =>
+    p.x1 <= q.x0 || q.x1 <= p.x0 || p.y1 <= q.y0 || q.y1 <= p.y0;
+
+  test("a split's flag would rather stand on the drawn point nearest its middle, else out toward its ends", () => {
+    const { m } = setup(1);
+    const spots = wireFlagSpots(m, 100, 300);
+    expect(spots.length).toBeGreaterThan(2);
+    for (const i of spots) {
+      expect(m.kept).toContain(i);
+      expect(i).toBeGreaterThanOrEqual(100);
+      expect(i).toBeLessThan(300);
+    }
+    expect(Math.abs(spots[0] - 199.5)).toBeLessThan(5);
+    expect(new Set(spots).size).toBe(spots.length);
+    expect(wireFlagSpots(m, 10, 10)).toEqual([]);
+  });
+
+  test('the camera keeps the lowest flag tops in its box all the way round', () => {
+    const { m, at } = setup(1);
+    const room = wireFlagRoom(m);
+    expect(room).toBeGreaterThan(m.height);
+    for (let frame = 0; frame <= endFrame(30); frame += 60) {
+      const v = at(wireYaw(frame, 30));
+      for (const i of m.kept) {
+        const p = m.pts[i]!;
+        const [x, y] = project(v, p[0], p[1], room);
+        expect(x).toBeGreaterThanOrEqual(89);
+        expect(y).toBeGreaterThanOrEqual(559);
+      }
+    }
+  });
+
+  test('flags stand above the route, their tags on screen and apart at every angle', () => {
+    const { m, at, tags } = setup(8);
+    const flags = wireFlags(m, at, tags, FRAME);
+    expect(flags.every(Boolean)).toBe(true);
+    for (const f of flags) if (f) expect(f.top).toBeGreaterThan(m.pts[f.at]![2]);
+    // Placed against a dozen angles, the tags still hold between them.
+    for (let frame = 0; frame <= endFrame(30); frame += 15) {
+      const v = at(wireYaw(frame, 30));
+      const boxes = flags.map((f, i) => wireFlagBox(v, m, f!, tags[i]));
+      for (const b of boxes) {
+        expect(b.x0).toBeGreaterThanOrEqual(FRAME.x - 2);
+        expect(b.x1).toBeLessThanOrEqual(FRAME.x + FRAME.w + 2);
+        expect(b.y0).toBeGreaterThanOrEqual(FRAME.y - 2);
+        expect(b.y1).toBeLessThanOrEqual(FRAME.y + FRAME.h + 2);
+      }
+      for (let i = 0; i < boxes.length; i++)
+        for (let j = i + 1; j < boxes.length; j++) expect(apart(boxes[i], boxes[j])).toBe(true);
+      // No post runs through another flag's tag.
+      for (const [i, f] of flags.entries()) {
+        const p = m.pts[f!.at]!;
+        const [ax, ay] = project(v, p[0], p[1], p[2]);
+        const [bx, by] = project(v, p[0], p[1], f!.top);
+        for (let s = 0; s <= 40; s++) {
+          const x = ax + ((bx - ax) * s) / 40;
+          const y = ay + ((by - ay) * s) / 40;
+          for (const [j, b] of boxes.entries())
+            if (j !== i) expect(x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1).toBe(false);
+        }
+      }
+    }
+  });
+
+  test('too many to fit: the first ones asked for get flags, the rest none', () => {
+    const { m, at, tags } = setup(60);
+    const flags = wireFlags(m, at, tags, FRAME);
+    expect(flags[0]).not.toBeNull();
+    expect(flags.filter(Boolean).length).toBeGreaterThan(4);
+    expect(flags.some((f) => f === null)).toBe(true);
+  });
+
+  test('on the closing card, tags stay in its box', () => {
+    const { m, at, tags } = setup(8);
+    const card = { fit: wireCardFit(m, at, { x: 90, y: 480, w: 900, h: 500 }, wireFlagRoom(m)), box: FRAME };
+    const tight = { ...card, box: { x: 24, y: 452, w: 1032, h: 548 } };
+    const flags = wireFlags(m, at, tags, FRAME, tight);
+    const end = at(wireYaw(endFrame(30), 30));
+    for (const [i, f] of flags.entries()) {
+      if (!f) continue;
+      const b = wireFlagBox(end, m, f, tags[i]);
+      const { x, y, scale } = card.fit;
+      expect(y + scale * b.y0).toBeGreaterThanOrEqual(452 - 0.5);
+      expect(x + scale * b.x1).toBeLessThanOrEqual(24 + 1032 + 0.5);
+    }
+  });
+
+  test('names keep off the tags', () => {
+    const { m, at } = setup(1);
+    const end = at(wireYaw(endFrame(30), 30));
+    const sketch = { lines: [], areas: [], labels: [{ kind: 'peak' as const, text: 'Agriliki', x: -45, y: 545 }] };
+    const everywhere = { x: -1e5, y: -1e5, w: 2e5, h: 2e5 };
+    const [name] = wireLabels(m, sketch, null, end, everywhere);
+    expect(name.text).toBe('Agriliki');
+    const [sx, sy] = project(end, name.at[0], name.at[1], 0);
+    // A tag just beside the name, touching its end, pushes it off; one well clear of it doesn't.
+    const touching = { x0: sx + 60, y0: sy - 20, x1: sx + 200, y1: sy + 20 };
+    const clear = { x0: sx + 300, y0: sy - 20, x1: sx + 440, y1: sy + 20 };
+    expect(wireLabels(m, sketch, null, end, everywhere, [touching])).toEqual([]);
+    expect(wireLabels(m, sketch, null, end, everywhere, [clear]).map((l) => l.text)).toEqual(['Agriliki']);
+  });
+});
 
 describe('map sketch', () => {
   const rect = { x0: 0, y0: 0, x1: 10, y1: 10 };
