@@ -3,6 +3,7 @@ import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotio
 import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
 import { movingAt, type Activity } from '@endou/core/model';
 import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
+import { nameCaps, type MapNames } from '@endou/core/story/mapNames';
 import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import type { Weather } from '@endou/core/weather';
@@ -96,6 +97,8 @@ export type PiecesStoryProps = {
   length: StoryLength;
   /** Split by split in the palette (the default), or the whole route as one line with its splits charted under it. */
   draw?: RouteDraw;
+  /** Which names the wireframe's map shows; the defaults when left out. */
+  mapNames?: MapNames;
 };
 export type RouteDraw = 'splits' | 'whole';
 /** Frames between one piece setting off and the next, so they arrive almost together. */
@@ -959,7 +962,15 @@ function nameBox(fit: WireFit, bottom: number) {
  * pace on top. The camera keeps its distance and never follows the route, so it is never a flyover.
  * Drawn whole, the route is one line in the accent with no split marks, and the splits are charted under it.
  */
-function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
+function Wire({
+  activity,
+  map,
+  splitBy,
+  showHr,
+  length,
+  draw,
+  mapNames,
+}: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
@@ -993,8 +1004,8 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
     const end = viewAt(wireYaw(endFrame(length), length));
     // Names keep off the tags on the closing card.
     const tags = flags.flatMap((f) => (f ? [wireFlagBox(end, model, f, f.tag)] : []));
-    return wireLabels(model, map.sketch, map.areaName, end, nameBox(fit, nameBottom), tags);
-  }, [model, map, viewAt, length, fit, nameBottom, flags]);
+    return wireLabels(model, map.sketch, map.areaName, end, nameBox(fit, nameBottom), tags, mapNames);
+  }, [model, map, viewAt, length, fit, nameBottom, flags, mapNames]);
   const parkTint = useMemo(() => mapColors(t).park, [t]);
   // With the streets drawn, the grid steps back to a faint frame of reference.
   const gridStrength = near.street || near.major ? 0.5 : 1;
@@ -1089,7 +1100,7 @@ function Wire({ activity, map, splitBy, showHr, length, draw }: Omit<PiecesStory
             const fill = n.kind === 'water' ? alpha(t.accent, 0.7 * a) : dim(t, 0.55 * a);
             return (
               <text key={`n${n.text}`} x={x} y={y + 8} {...text} fill={fill}>
-                {n.text.toUpperCase()}
+                {nameCaps(n.text)}
               </text>
             );
           })}

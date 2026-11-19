@@ -6,6 +6,15 @@ export const lapRole = v.union(v.literal('warmup'), v.literal('main'), v.literal
 /** Animation effect ids per story section (`StoryEffects` in @endou/core/story/effects). */
 export const storyEffects = v.object({ laps: v.string(), totals: v.string() });
 
+/** Which names the wireframe's map shows (`MapNames` in @endou/core/story/mapNames). */
+export const mapNames = v.object({
+  reach: v.string(),
+  count: v.number(),
+  hills: v.boolean(),
+  localScript: v.boolean(),
+  overRoute: v.boolean(),
+});
+
 /** A story look saved for one kind of session (`Favorite` in @endou/core/story/favorites). */
 export const favorite = v.object({
   id: v.string(),
@@ -70,6 +79,8 @@ export default defineSchema({
     effects: v.optional(storyEffects),
     /** Show the weather on outdoor stories; absent on older rows, which means yes. */
     weather: v.optional(v.boolean()),
+    /** Which names the wireframe's map shows; absent on older rows, which means the defaults. */
+    mapNames: v.optional(mapNames),
   }).index('by_user', ['userId']),
 
   // Lap roles the athlete confirmed for one story; deleted with the Strava connection or the activity.

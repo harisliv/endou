@@ -2,7 +2,7 @@
 
 import { v } from 'convex/values';
 import { mutation, query } from './_generated/server';
-import { favorite, storyEffects } from './schema';
+import { favorite, mapNames, storyEffects } from './schema';
 import { currentUser } from './users';
 
 export const get = query({
@@ -22,6 +22,7 @@ export const get = query({
         favorites: prefs.favorites ?? [],
         effects: prefs.effects ?? null,
         weather: prefs.weather ?? null,
+        mapNames: prefs.mapNames ?? null,
       }
     );
   },
@@ -35,11 +36,22 @@ export const set = mutation({
     favorites: v.array(favorite),
     effects: v.optional(storyEffects),
     weather: v.optional(v.boolean()),
+    mapNames: v.optional(mapNames),
   },
-  handler: async (ctx, { theme, storyLength, maxHr, favorites, effects, weather }) => {
+  handler: async (ctx, args) => {
+    const { theme, storyLength, maxHr, favorites, effects, weather, mapNames } = args;
     const user = await currentUser(ctx);
     if (!user) throw new Error('Not signed in');
-    const value = { userId: user._id, theme, storyLength, maxHr: maxHr ?? undefined, favorites, effects, weather };
+    const value = {
+      userId: user._id,
+      theme,
+      storyLength,
+      maxHr: maxHr ?? undefined,
+      favorites,
+      effects,
+      weather,
+      mapNames,
+    };
     const prefs = await ctx.db
       .query('preferences')
       .withIndex('by_user', (q) => q.eq('userId', user._id))

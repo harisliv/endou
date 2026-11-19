@@ -8,6 +8,7 @@
 
 import type { Sketch, SketchLabel } from '../map/types';
 import type { TrackPoint } from '../model';
+import { DEFAULT_MAP_NAMES, LATIN, PEAK_MIN_M, reachShare, type MapNames } from './mapNames';
 import { depth, project, unproject, type View } from './scenes/perspective';
 import { endFrame, type StoryLength } from './timeline';
 
@@ -753,12 +754,8 @@ export function wireSketchPaths(v: View, layer: SketchLayer): Record<keyof Sketc
 
 // ---- names on the map ----
 
-/** Most names on the map. */
-const MAX_LABELS = 4;
 /** Names keep at least this far apart, as a share of the grid's size. */
 const LABEL_GAP = 0.2;
-/** Only what lies this near the route is named, as a share of the route's longest side. */
-const LABEL_NEAR = 0.15;
 /** Names are drawn this big, upright and spaced out, centred over their spot; the route keeps this far off them. */
 export const WIRE_LABEL_SIZE = 26;
 const LABEL_CHAR = WIRE_LABEL_SIZE * 0.85;
@@ -774,10 +771,11 @@ export type WireLabel = {
 
 /**
  * The few names worth showing, once per story: the mountains, parks, water and main roads near the route
- * (within `LABEL_NEAR` of its size), closest first, then its streets, each once, at its spot nearest the route
- * that is on screen (inside `frame`) on the closing card, seen from `end`; spaced apart, with the text clear of
- * the route and of the screen rectangles in `avoid` (the flags' tags) on that card, and never the area name
- * the header shows (`skip`).
+ * (within `names.reach` of its size), closest first, then its streets, each once, at its spot nearest the route
+ * that is on screen (inside `frame`) on the closing card, seen from `end`; at most `names.count`, spaced apart,
+ * with the text clear of the screen rectangles in `avoid` (the flags' tags) and, unless `names.overRoute`, of
+ * the route on that card, and never the area name the header shows (`skip`). Peaks under `PEAK_MIN_M` count
+ * only with `names.hills`, and names with no Latin spelling only with `names.localScript`.
  */
 export function wireLabels(
   model: WireModel,
@@ -786,8 +784,9 @@ export function wireLabels(
   end: View,
   frame: Box,
   avoid: Rect[] = [],
+  names: MapNames = DEFAULT_MAP_NAMES,
 ): WireLabel[] {
-  if (!sketch?.labels.length || model.kept.length === 0) return [];
+  if (!sketch?.labels.length || model.kept.length === 0 || names.count === 0) return [];
   const g = model.ground;
   const size = Math.max(g.x1 - g.x0, g.y1 - g.y0);
   const far = wireFarRect(model);
@@ -800,7 +799,7 @@ export function wireLabels(
   const route = model.kept.filter((_, k) => k % 3 === 0).map((i) => model.pts[i]!);
   const xs = route.map((p) => p[0]);
   const ys = route.map((p) => p[1]);
-  const near = LABEL_NEAR * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const near = reachShare(names.reach) * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   // The route on the closing card: the line itself, its shadow and the curtain between them.
   const onCard = model.kept.flatMap((i) => {
     const p = model.pts[i]!;
@@ -811,12 +810,17 @@ export function wireLabels(
     const half = (text.length * LABEL_CHAR) / 2 + LABEL_PAD;
     const box = { x0: sx - half, y0: sy - 8 - LABEL_PAD, x1: sx + half, y1: sy + 10 + LABEL_PAD };
     return (
-      !onCard.some(([px, py]) => Math.abs(px - sx) < half && py > box.y0 && py < box.y1) &&
+      (names.overRoute || !onCard.some(([px, py]) => Math.abs(px - sx) < half && py > box.y0 && py < box.y1)) &&
       avoid.every((o) => apart(box, o, 0))
     );
   };
   const spots = sketch.labels
-    .filter((l) => !skip || l.text.toLowerCase() !== skip.toLowerCase())
+    .filter(
+      (l) =>
+        (!skip || l.text.toLowerCase() !== skip.toLowerCase()) &&
+        (names.hills || l.kind !== 'peak' || (l.ele ?? 0) >= PEAK_MIN_M) &&
+        (names.localScript || LATIN.test(l.text)),
+    )
     .map((l) => {
       const [x, y] = toWorld(model, [l.x, l.y]);
       return { l, x, y, d: Math.min(...route.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
@@ -826,7 +830,7 @@ export function wireLabels(
     .sort((a, b) => Number(a.l.kind === 'street') - Number(b.l.kind === 'street') || a.d - b.d);
   const picked: WireLabel[] = [];
   for (const { l, x, y } of spots) {
-    if (picked.length >= MAX_LABELS) break;
+    if (picked.length >= names.count) break;
     if (picked.some((p) => p.text === l.text)) continue;
     if (picked.some((p) => Math.hypot(p.at[0] - x, p.at[1] - y) < size * LABEL_GAP)) continue;
     if (!clearOfRoute(l.text, x, y)) continue;

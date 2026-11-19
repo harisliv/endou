@@ -25,6 +25,7 @@ import {
   wireView,
   wireYaw,
 } from '../src/story/wire';
+import { DEFAULT_MAP_NAMES, nameCaps, validMapNames, type MapNames } from '../src/story/mapNames';
 import { run } from './fixtures';
 
 /**
@@ -326,7 +327,11 @@ describe('wire flags', () => {
   test('names keep off the tags', () => {
     const { m, at } = setup(1);
     const end = at(wireYaw(endFrame(30), 30));
-    const sketch = { lines: [], areas: [], labels: [{ kind: 'peak' as const, text: 'Agriliki', x: -45, y: 545 }] };
+    const sketch = {
+      lines: [],
+      areas: [],
+      labels: [{ kind: 'peak' as const, text: 'Agriliki', x: -45, y: 545, ele: 557 }],
+    };
     const everywhere = { x: -1e5, y: -1e5, w: 2e5, h: 2e5 };
     const [name] = wireLabels(m, sketch, null, end, everywhere);
     expect(name.text).toBe('Agriliki');
@@ -533,7 +538,7 @@ describe('map sketch', () => {
         lines: [],
         areas: [],
         labels: [
-          { kind: 'peak', text: 'Agriliki', x: -45, y: 545 },
+          { kind: 'peak', text: 'Agriliki', x: -45, y: 545, ele: 557 },
           { kind: 'water', text: 'Athens', x: 250, y: 545 },
           road('Attiki Odos', 250, 540),
           road('Attiki Odos', 250, 570),
@@ -552,6 +557,72 @@ describe('map sketch', () => {
     // and the garden in the middle of the loop are too far off, and the street waits for the rest.
     expect(labels.map((l) => l.text)).toEqual(['Attiki Odos', 'Agriliki', 'Lofou']);
     expect(labels.map((l) => l.kind)).toEqual(['road', 'peak', 'street']);
+  });
+
+  test('names: the reach and how many are up to the athlete', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    const everywhere = { x: -1e5, y: -1e5, w: 2e5, h: 2e5 };
+    const end = wireView(m, BOX)(0);
+    // The loop is 500 across: near reaches 75 from it, close 40, wide 150.
+    const sketch = {
+      lines: [],
+      areas: [],
+      labels: [
+        { kind: 'water' as const, text: 'Lake', x: 250, y: 530 },
+        { kind: 'park' as const, text: 'Grove', x: -50, y: -50 },
+        { kind: 'road' as const, text: 'Ring Road', x: 250, y: -120 },
+        { kind: 'water' as const, text: 'Bay', x: 900, y: 250 },
+      ],
+    };
+    const names = (o: Partial<MapNames>) =>
+      wireLabels(m, sketch, null, end, everywhere, [], { ...DEFAULT_MAP_NAMES, ...o }).map((l) => l.text);
+    expect(names({})).toEqual(['Lake', 'Grove']);
+    expect(names({ reach: 'close' })).toEqual(['Lake']);
+    expect(names({ reach: 'wide' })).toEqual(['Lake', 'Grove', 'Ring Road']);
+    expect(names({ reach: 'screen' })).toEqual(['Lake', 'Grove', 'Ring Road', 'Bay']);
+    expect(names({ reach: 'screen', count: 2 })).toEqual(['Lake', 'Grove']);
+    expect(names({ reach: 'screen', count: 0 })).toEqual([]);
+  });
+
+  test('names: small hills, names in other scripts and names on the route only when asked', () => {
+    const { a, xs, ys } = loop(20);
+    const m = wireModel(a.points, xs, ys);
+    const everywhere = { x: -1e5, y: -1e5, w: 2e5, h: 2e5 };
+    const end = wireView(m, BOX)(0);
+    const sketch = {
+      lines: [],
+      areas: [],
+      labels: [
+        { kind: 'peak' as const, text: 'Lycabettus', x: 250, y: 545, ele: 277 },
+        { kind: 'peak' as const, text: 'Unknown Hill', x: -45, y: 545 },
+        { kind: 'water' as const, text: 'Ιλισσός', x: 550, y: 550 },
+        { kind: 'road' as const, text: 'Main Street', x: 250, y: 0 },
+      ],
+    };
+    const names = (o: Partial<MapNames>) =>
+      wireLabels(m, sketch, null, end, everywhere, [], { ...DEFAULT_MAP_NAMES, count: 8, ...o }).map((l) => l.text);
+    expect(names({})).toEqual([]);
+    expect(names({ hills: true })).toEqual(['Lycabettus', 'Unknown Hill']);
+    expect(names({ localScript: true })).toEqual(['Ιλισσός']);
+    expect(names({ overRoute: true })).toEqual(['Main Street']);
+  });
+
+  test('names in capitals: Greek drops its accents, Latin keeps them', () => {
+    expect(nameCaps('Ιλισσός')).toBe('ΙΛΙΣΣΟΣ');
+    expect(nameCaps('Café du Lac')).toBe('CAFÉ DU LAC');
+  });
+
+  test('map names from storage: unknown values fall back to the defaults', () => {
+    expect(validMapNames(null)).toEqual(DEFAULT_MAP_NAMES);
+    expect(validMapNames({ reach: 'wide', count: 6, hills: true, localScript: 'yes', overRoute: true })).toEqual({
+      ...DEFAULT_MAP_NAMES,
+      reach: 'wide',
+      count: 6,
+      hills: true,
+      overRoute: true,
+    });
+    expect(validMapNames({ reach: 'far', count: 5 })).toEqual(DEFAULT_MAP_NAMES);
   });
 
   test('the route alone sets the zoom, so it fills the box', () => {

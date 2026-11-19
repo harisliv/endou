@@ -1,9 +1,10 @@
 // Story options as a bottom sheet over the stage: favorite, view, leg, splits, how the route draws, place name,
-// trimming, heart rate, weather and the animation effects.
+// trimming, the wireframe's map names, heart rate, weather and the animation effects.
 
 import { HR_ZONE_COLORS } from '@endou/core/hrZones';
 import { effectSeconds, LAP_EFFECTS, TOTALS_EFFECTS, type Effect } from '@endou/core/story/effects';
 import type { Activity } from '@endou/core/model';
+import { NAME_COUNTS, NAME_REACHES, PEAK_MIN_M, type NameReach } from '@endou/core/story/mapNames';
 import { splitUnit, type SplitBy } from '@endou/core/splits';
 import { VIEW_LABEL, type View } from '@endou/core/story/select';
 import { formatClock, formatDistance } from '@endou/core/story/format';
@@ -13,6 +14,7 @@ import type { RouteDraw } from '@endou/story/story/PiecesStory';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/animate-ui/components/base/switch';
+import { Toggle, ToggleGroup } from '@/components/animate-ui/components/base/toggle-group';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -108,6 +110,7 @@ export function OptionsSheet({
             </Row>
           )}
           <RouteRows s={s} />
+          <MapNameRows s={s} />
           <HeartRateRows s={s} />
           <WeatherRows s={s} />
           <AnimationRows s={s} />
@@ -217,6 +220,118 @@ export function RouteRows({ s }: { s: StoryState }) {
         </>
       )}
     </>
+  );
+}
+
+/** "3.3 km", "450 m": how far a reach goes on this route. */
+function reachText(m: number): string {
+  if (m >= 1000) return `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`;
+  return `${Math.max(10, Math.round(m / 10) * 10)} m`;
+}
+
+/** A ring that grows with the reach, and the screen's outline for no limit. */
+function ReachGlyph({ step }: { step: number }) {
+  return (
+    <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
+      {step < NAME_REACHES.length - 1 ? (
+        <>
+          <circle cx="8" cy="8" r={2 + step * 1.8} fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <circle cx="8" cy="8" r="1.4" fill="currentColor" />
+        </>
+      ) : (
+        <>
+          <rect x="3.5" y="1" width="9" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <circle cx="8" cy="8" r="1.4" fill="currentColor" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** The names on the wireframe's map: how far from the route, how many, and which ones count. */
+export function MapNameRows({ s }: { s: StoryState }) {
+  if (!s.showRoute || s.theme?.layout !== 'wire') return null;
+  const { mapNames: n } = s;
+  const meters = s.reachMeters(n.reach);
+  const reach =
+    n.count === 0
+      ? 'No names on the map.'
+      : meters === null
+        ? 'Anything the closing card shows.'
+        : `Up to ${reachText(meters)} from your route.`;
+  return (
+    <div className="flex flex-col gap-2 border-t border-white/10 pt-4">
+      <div className="flex flex-col gap-2">
+        <span id="map-names-reach">Names on the map</span>
+        <ToggleGroup
+          aria-labelledby="map-names-reach"
+          className="w-full rounded-2xl border border-white/12 bg-panel p-[3px] *:flex-1 [&_[data-slot=motion-highlight]]:rounded-[13px]"
+          value={[n.reach]}
+          disabled={n.count === 0}
+          onValueChange={(v: string[]) => v[0] && s.setMapNames({ reach: v[0] as NameReach })}
+        >
+          {NAME_REACHES.map((r, i) => (
+            <Toggle
+              key={r.id}
+              value={r.id}
+              className="h-[50px] w-full flex-col gap-1 rounded-[13px] px-0 text-[12px] font-semibold text-white/70 data-[pressed]:text-background"
+            >
+              <ReachGlyph step={i} />
+              {r.label}
+            </Toggle>
+          ))}
+        </ToggleGroup>
+        <small className="text-xs text-muted-foreground" aria-live="polite">
+          {reach}
+        </small>
+      </div>
+      <Row label="Most names">
+        <Choice
+          value={String(n.count)}
+          onChange={(v) => s.setMapNames({ count: Number(v) })}
+          items={NAME_COUNTS.map((c) => ({ value: String(c), label: c === 0 ? 'None' : `${c} names` }))}
+        />
+      </Row>
+      {n.count > 0 && (
+        <>
+          <Row label={`Hills under ${PEAK_MIN_M} m`}>
+            <Switch
+              checked={n.hills}
+              onCheckedChange={(v) => s.setMapNames({ hills: v })}
+              aria-label={`Name hills under ${PEAK_MIN_M} m`}
+            />
+          </Row>
+          <Row
+            label={
+              <span className="flex flex-col">
+                Names with no Latin spelling
+                <small className="text-xs text-muted-foreground">Like Ιλισσός</small>
+              </span>
+            }
+          >
+            <Switch
+              checked={n.localScript}
+              onCheckedChange={(v) => s.setMapNames({ localScript: v })}
+              aria-label="Names with no Latin spelling"
+            />
+          </Row>
+          <Row
+            label={
+              <span className="flex flex-col">
+                Names over the route
+                <small className="text-xs text-muted-foreground">They can sit on the line</small>
+              </span>
+            }
+          >
+            <Switch
+              checked={n.overRoute}
+              onCheckedChange={(v) => s.setMapNames({ overRoute: v })}
+              aria-label="Names over the route"
+            />
+          </Row>
+        </>
+      )}
+    </div>
   );
 }
 

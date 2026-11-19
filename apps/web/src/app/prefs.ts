@@ -3,6 +3,7 @@
 
 import { DEFAULT_EFFECTS, validEffects, type StoryEffects } from '@endou/core/story/effects';
 import type { Favorite } from '@endou/core/story/favorites';
+import { DEFAULT_MAP_NAMES, validMapNames, type MapNames } from '@endou/core/story/mapNames';
 import type { ThemeFamily } from '@endou/core/story/themes';
 import { STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 
@@ -17,6 +18,8 @@ export type Preferences = {
   effects: StoryEffects;
   /** Show the weather on outdoor stories. */
   weather: boolean;
+  /** Which names the wireframe's map shows. */
+  mapNames: MapNames;
 };
 
 const KEYS = {
@@ -26,6 +29,7 @@ const KEYS = {
   favorites: 'endou.favorites',
   effects: 'endou.effects',
   weather: 'endou.weather',
+  mapNames: 'endou.mapNames',
 } as const;
 
 export const validMaxHr = (v: number) => v >= 100 && v <= 240;
@@ -66,6 +70,7 @@ export function loadLocalPreferences(): Preferences {
     favorites: Array.isArray(favorites) ? favorites : [],
     effects: validEffects(readJson(KEYS.effects, DEFAULT_EFFECTS)),
     weather: read(KEYS.weather) !== 'off',
+    mapNames: validMapNames(readJson(KEYS.mapNames, DEFAULT_MAP_NAMES)),
   };
 }
 
@@ -76,4 +81,5 @@ export function saveLocalPreferences(p: Preferences) {
   write(KEYS.favorites, JSON.stringify(p.favorites));
   write(KEYS.effects, JSON.stringify(p.effects));
   write(KEYS.weather, p.weather ? 'on' : 'off');
+  write(KEYS.mapNames, JSON.stringify(p.mapNames));
 }

@@ -37,7 +37,14 @@ export type SketchArea = { zone: 'near' | 'far'; xy: number[] };
  * others fit), at a route-space point where the tiles put it. A road or river has a point every so often along
  * it, so its name can sit where it is clear.
  */
-export type SketchLabel = { kind: 'peak' | 'park' | 'water' | 'road' | 'street'; text: string; x: number; y: number };
+export type SketchLabel = {
+  kind: 'peak' | 'park' | 'water' | 'road' | 'street';
+  text: string;
+  x: number;
+  y: number;
+  /** A peak's height in metres, when the map has it. */
+  ele?: number;
+};
 
 /** The map around the route for the wireframe: lines, tinted areas and names. */
 export type Sketch = { lines: SketchLine[]; areas: SketchArea[]; labels: SketchLabel[] };

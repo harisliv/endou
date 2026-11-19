@@ -1,5 +1,6 @@
 import { geoMercator } from 'd3-geo';
 import type { Activity } from '@endou/core/model';
+import { LATIN } from '@endou/core/story/mapNames';
 import type { MapColors } from '@endou/core/story/themes';
 import {
   fetchTiles,
@@ -478,8 +479,6 @@ function thinLines(
   return out;
 }
 
-/** Mountains are named from this height up; every hill has a name in the tiles. */
-const LABEL_PEAK_MIN_M = 300;
 /** Parks, forests and reserves; not historic sites or protected areas in general. */
 const LABEL_PARKS = new Set(['park', 'national_park', 'nature_reserve', 'wildlife_refuge', 'conservation']);
 /** Rivers and canals; streams are too many. */
@@ -487,13 +486,13 @@ const LABEL_WATERWAYS = new Set(['river', 'canal']);
 const LABEL_ROADS = new Set(['motorway', 'trunk', 'primary']);
 /** Named only where nothing else fits. */
 const LABEL_STREETS = new Set(['secondary', 'tertiary', 'minor']);
-/** Latin-script names only, so a Greek road number (Α6) is left out like a Greek name. */
-const LATIN = /^[\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]+$/u;
 
 /**
  * The names of the landscape around the route, where the tiles put them: mountains, parks and forests at their
  * label point, seas, bays and lakes at theirs, and rivers, main roads and streets at a spot every so often along
- * them. Motorway junctions carry their own names in the tiles; those are left out.
+ * them. Motorway junctions carry their own names in the tiles; those are left out. Every peak and every script
+ * is kept, with a peak's height, so the story's name options (`wireLabels`) can switch without a new map. A Latin
+ * name or road number wins over the local one.
  */
 function sketchLabels(master: ReturnType<typeof geoMercator>, features: TileFeature[]): SketchLabel[] {
   const seen = new Set<string>();
@@ -502,7 +501,7 @@ function sketchLabels(master: ReturnType<typeof geoMercator>, features: TileFeat
     const cls = String(f.props.class);
     const road = f.layer === 'transportation_name' && f.type === 2 && f.props.subclass !== 'junction';
     const kind: SketchLabel['kind'] | null =
-      f.layer === 'mountain_peak' && f.type === 1 && cls === 'peak' && Number(f.props.ele) >= LABEL_PEAK_MIN_M
+      f.layer === 'mountain_peak' && f.type === 1 && cls === 'peak'
         ? 'peak'
         : f.layer === 'park' && f.type === 1 && LABEL_PARKS.has(cls)
           ? 'park'
@@ -513,8 +512,16 @@ function sketchLabels(master: ReturnType<typeof geoMercator>, features: TileFeat
               : road && LABEL_STREETS.has(cls)
                 ? 'street'
                 : null;
-    const text = kind && (nameOf(f) || (kind === 'road' ? String(f.props.ref ?? '').trim() : ''));
-    if (!kind || !text || !LATIN.test(text)) continue;
+    if (!kind) continue;
+    const names = [
+      nameOf(f),
+      kind === 'road' ? String(f.props.ref ?? '').trim() : '',
+      String(f.props.name ?? '').trim(),
+    ];
+    const text = names.find((n) => n && LATIN.test(n)) ?? names.find(Boolean);
+    if (!text) continue;
+    const ele =
+      kind === 'peak' && f.props.ele != null && Number.isFinite(Number(f.props.ele)) ? Number(f.props.ele) : undefined;
     for (const line of f.geometry) {
       let last: [number, number] | null = null;
       for (const c of line) {
@@ -525,7 +532,13 @@ function sketchLabels(master: ReturnType<typeof geoMercator>, features: TileFeat
         const key = `${kind}:${text}:${Math.round(x / SKETCH_LABEL_EVERY_PX)}:${Math.round(y / SKETCH_LABEL_EVERY_PX)}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        labels.push({ kind, text, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+        labels.push({
+          kind,
+          text,
+          x: Math.round(x * 10) / 10,
+          y: Math.round(y * 10) / 10,
+          ...(ele === undefined ? {} : { ele }),
+        });
       }
     }
   }

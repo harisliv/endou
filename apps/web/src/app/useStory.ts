@@ -7,6 +7,7 @@ import { isWorkout, mainSpan, withWorkout, type WorkoutLabels } from '@endou/cor
 import { legActivity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { EffectSection } from '@endou/core/story/effects';
+import { reachMeters, type MapNames } from '@endou/core/story/mapNames';
 import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } from '@endou/core/story/favorites';
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
@@ -178,11 +179,31 @@ export function useStory(
 
   const story: Story | null = useMemo(() => {
     if (!activity || !theme) return null;
-    const o = { theme, length: prefs.length, showHr: options.showHr, maxHr, effects: prefs.effects, weather };
+    const o = {
+      theme,
+      length: prefs.length,
+      showHr: options.showHr,
+      maxHr,
+      effects: prefs.effects,
+      weather,
+      mapNames: prefs.mapNames,
+    };
     if (scene) return lapStory(activity, scene, options.poolLength, o);
     if (!routeActivity || !currentMap) return null;
     return routeStory(routeActivity, currentMap, options.splitBy, o, options.routeDraw);
-  }, [activity, theme, prefs.length, prefs.effects, options, maxHr, scene, routeActivity, currentMap, weather]);
+  }, [
+    activity,
+    theme,
+    prefs.length,
+    prefs.effects,
+    prefs.mapNames,
+    options,
+    maxHr,
+    scene,
+    routeActivity,
+    currentMap,
+    weather,
+  ]);
 
   const look: StoryLook | null = theme && {
     view: scene ?? 'route',
@@ -222,6 +243,10 @@ export function useStory(
     /** Whether this story can show the weather, whether it does, and what it was. */
     weather: { fits: weatherFits, on: prefs.weather, status: weatherHours.status, reading: weather },
     setShowWeather: (v: boolean) => setPrefs((p) => ({ ...p, weather: v })),
+    /** Which names the wireframe's map shows, and how far each reach goes on this route in metres. */
+    mapNames: prefs.mapNames,
+    reachMeters: (reach: MapNames['reach']) => (routeActivity ? reachMeters(routeActivity.points, reach) : null),
+    setMapNames: (change: Partial<MapNames>) => setPrefs((p) => ({ ...p, mapNames: { ...p.mapNames, ...change } })),
 
     /** The favorites that fit this activity. */
     matches,

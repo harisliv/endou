@@ -2,6 +2,7 @@
 // copy in Convex once signed in. Changes go to both.
 
 import { validEffects } from '@endou/core/story/effects';
+import { validMapNames } from '@endou/core/story/mapNames';
 import { STORY_LENGTHS } from '@endou/core/story/timeline';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { useEffect, useRef, useState } from 'react';
@@ -35,6 +36,8 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
       effects: remote.effects ? validEffects(remote.effects) : latest.current.effects,
       // And one saved before weather existed keeps the browser's choice.
       weather: remote.weather ?? latest.current.weather,
+      // And one saved before map names existed keeps the browser's.
+      mapNames: remote.mapNames ? validMapNames(remote.mapNames) : latest.current.mapNames,
     };
     latest.current = next;
     setPrefsState(next);
@@ -54,6 +57,7 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
         favorites: p.favorites,
         effects: p.effects,
         weather: p.weather,
+        mapNames: p.mapNames,
       });
   };
   return [prefs, setPrefs];
