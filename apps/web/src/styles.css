@@ -122,16 +122,28 @@
     background: #05070b;
     transform: translateZ(0);
   }
+  /* A wide window too short for the frame: a phone-width screen in the middle, not a stretched one. */
+  @media (min-width: 761px) and (max-height: 559.98px) {
+    .screen {
+      max-width: 430px;
+      margin: 0 auto;
+    }
+  }
   @media (min-width: 761px) and (min-height: 560px) {
     body {
       background-color: #07090e;
       background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
       background-size: 22px 22px;
     }
+    /*
+     * Phone-shaped while the window is tall enough; on a short window (a 13-14" laptop, or a zoomed-in
+     * browser) it keeps a real phone's width and gets shorter (the screen inside never under 375 px), so the app's
+     * layout never squeezes into a sliver.
+     */
     .device {
       --h: min(868px, calc(100svh - 48px));
       height: var(--h);
-      aspect-ratio: 414 / 868;
+      width: max(400px, calc(var(--h) * 414 / 868));
       margin: max(24px, calc((100svh - var(--h)) / 2)) auto;
       padding: 12px;
       border-radius: 58px;
