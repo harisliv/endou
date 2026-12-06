@@ -277,6 +277,86 @@ describe('Strava reads', () => {
   });
 });
 
+describe('cover photo', () => {
+  const CDN = 'https://dgtzuqphqg23d.cloudfront.net/abc-600x800.jpg';
+  const PIXELS = new Uint8Array([255, 216, 255, 217]);
+  let asked: { url: string; init?: RequestInit }[];
+
+  /** Strava names `address` as activity 11's primary photo, and the photo host answers with `answer`. */
+  function withPhoto(
+    address: string | null,
+    answer = () => new Response(PIXELS, { headers: { 'content-type': 'image/jpeg' } }),
+  ) {
+    asked = [];
+    const strava = fetch;
+    vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'https://www.strava.com/api/v3/activities/11') {
+        asked.push({ url, init });
+        return Response.json({ photos: { primary: address ? { urls: { '100': 'x', '600': address } } : null } });
+      }
+      if (url === address) {
+        asked.push({ url, init });
+        return answer();
+      }
+      return strava(input, init);
+    });
+  }
+
+  async function connected() {
+    const { t, as } = setup();
+    await connect(as('ann'), 'code-athlete-1');
+    return { t, ann: as('ann') };
+  }
+
+  test('passes the 600 px primary photo through, without sending the token to the photo host', async () => {
+    const { ann } = await connected();
+    withPhoto(CDN);
+    const cover = await ann.action(api.strava.coverPhoto, { id: 11 });
+    expect(cover?.type).toBe('image/jpeg');
+    expect(new Uint8Array(cover!.bytes)).toEqual(PIXELS);
+    expect(asked[1].init?.headers).toBeUndefined();
+    expect(asked[1].init?.redirect).toBe('manual');
+  });
+
+  test('is null for an activity without a photo', async () => {
+    const { ann } = await connected();
+    withPhoto(null);
+    expect(await ann.action(api.strava.coverPhoto, { id: 11 })).toBeNull();
+  });
+
+  test('downloads nothing from an address outside the photo hosts', async () => {
+    const { ann } = await connected();
+    for (const address of [
+      'http://dgtzuqphqg23d.cloudfront.net/a.jpg',
+      'https://cloudfront.net.example.com/a.jpg',
+      'https://user:pw@dgtzuqphqg23d.cloudfront.net/a.jpg',
+      'https://169.254.169.254/latest',
+      'placeholder',
+    ]) {
+      withPhoto(address);
+      expect(await ann.action(api.strava.coverPhoto, { id: 11 })).toBeNull();
+      expect(asked).toHaveLength(1);
+    }
+  });
+
+  test('refuses what is not a picture, and a photo host saying 401 keeps the connection', async () => {
+    const { t, ann } = await connected();
+    withPhoto(CDN, () => new Response('<html>', { headers: { 'content-type': 'text/html' } }));
+    await expect(ann.action(api.strava.coverPhoto, { id: 11 })).rejects.toThrow('Could not get the photo');
+    withPhoto(CDN, () => new Response(null, { status: 401 }));
+    await expect(ann.action(api.strava.coverPhoto, { id: 11 })).rejects.toThrow('Could not get the photo');
+    expect(await t.run((ctx) => ctx.db.query('stravaConnections').collect())).toHaveLength(1);
+  });
+
+  test('needs a signed-in user with a connection', async () => {
+    const { t, as } = setup();
+    await expect(t.action(api.strava.coverPhoto, { id: 11 })).rejects.toThrow('Not signed in');
+    await as('ann').mutation(api.users.ensure, {});
+    await expect(as('ann').action(api.strava.coverPhoto, { id: 11 })).rejects.toThrow('Strava is not connected');
+  });
+});
+
 describe('disconnect, deauthorize, delete', () => {
   test('Disconnect revokes and deletes the connection and lap roles; the account and preferences stay', async () => {
     const { t, as } = setup();

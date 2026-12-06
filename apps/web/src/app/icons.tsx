@@ -15,6 +15,7 @@ const ICONS = {
   trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7',
   pencil: 'M5 19l.8-3.8L15.5 5.5a2 2 0 0 1 3 3L8.8 18.2zM13.5 7.5l3 3',
   close: 'M6 6l12 12M18 6L6 18',
+  photo: 'M4 5h16v14H4zM4 16.5l5-5 4.5 4.5 2.5-2.5 4 4M15.5 9h.01',
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -13,8 +13,10 @@ import { Slider } from '@/components/ui/slider';
 import type { Picked } from './feed';
 import { Icon } from './icons';
 import { OptionsSheet } from './OptionsSheet';
+import { PhotosSheet } from './PhotosSheet';
 import { LENGTH_HINT, StoryWizard, type Flow } from './StoryWizard';
 import { ThemePicker } from './ThemeGallery';
+import type { PhotosState } from './usePhotos';
 import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
 
@@ -32,6 +34,7 @@ export function Stage({
   error,
   s,
   workout,
+  photos,
   onBack,
 }: {
   mode: 'browse' | 'story';
@@ -40,6 +43,7 @@ export function Stage({
   error: string | null;
   s: StoryState;
   workout: Workout;
+  photos: PhotosState;
   onBack: () => void;
 }) {
   const { story, theme, family } = s;
@@ -47,6 +51,7 @@ export function Stage({
   const [player, setPlayer] = useState<PlayerRef | null>(null);
   const [playing, setPlaying] = useState(true);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [wizard, setWizard] = useState<{ flow: Flow; open: boolean }>({ flow: 'setup', open: false });
   const openWizard = (flow: Flow) => {
     setOptionsOpen(false);
@@ -87,9 +92,24 @@ export function Stage({
     if (!player || !story || !was || !effects || format !== 'video') return;
     if (was.laps === effects.laps && was.totals === effects.totals) return;
     const from = was.laps !== effects.laps ? 0 : Math.max(0, totalsFrame(story) - FPS);
+    // Seeking a playing player leaves it set to resume, which would undo the next Pause tap.
+    player.pause();
     player.seekTo(from);
     player.play();
   }, [effects?.laps, effects?.totals]);
+
+  // New photos play once their sheet is out of the way, from just before they arrive.
+  const shown = story?.props.photos;
+  const lastShown = useRef(shown);
+  useEffect(() => {
+    if (photosOpen) return;
+    const was = lastShown.current;
+    lastShown.current = shown;
+    if (!player || !story || !shown || was === shown || format !== 'video') return;
+    player.pause();
+    player.seekTo(Math.max(0, totalsFrame(story) - FPS));
+    player.play();
+  }, [shown, photosOpen]);
 
   // A rendered file goes stale as soon as the story settings change.
   useEffect(() => {
@@ -100,6 +120,7 @@ export function Stage({
   useEffect(() => {
     if (mode !== 'browse') return;
     setOptionsOpen(false);
+    setPhotosOpen(false);
     setWizard((w) => ({ ...w, open: false }));
   }, [mode]);
 
@@ -171,6 +192,7 @@ export function Stage({
     format === 'video' &&
     playing &&
     !optionsOpen &&
+    !photosOpen &&
     !wizard.open &&
     exportState.kind === 'idle' &&
     !status;
@@ -303,6 +325,30 @@ export function Stage({
                           onLength={s.setLength}
                         />
                       )}
+                      {picked && (
+                        <button
+                          type="button"
+                          className={`pill flex-none gap-1.5 px-3 aria-expanded:bg-white/90 aria-expanded:text-background ${format === 'image' ? 'h-11 text-[15px]' : ''}`}
+                          aria-expanded={photosOpen}
+                          aria-label={photos.chosen.length ? `Photos, ${photos.chosen.length} chosen` : 'Photos'}
+                          onClick={() => setPhotosOpen(true)}
+                        >
+                          {/* Beside the transport on the narrowest phones, the word gives its room to the slider. */}
+                          {format === 'video' ? (
+                            <>
+                              <Icon name="photo" className="size-[18px] min-[360px]:hidden" />
+                              <span className="max-[359px]:hidden">Photos</span>
+                            </>
+                          ) : (
+                            'Photos'
+                          )}
+                          {photos.chosen.length > 0 && (
+                            <span className="flex size-[18px] items-center justify-center rounded-full bg-swim text-[11px] font-bold text-primary-foreground">
+                              {photos.chosen.length}
+                            </span>
+                          )}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className={`pill border-transparent bg-swim text-primary-foreground ${format === 'image' ? 'h-11 flex-1 text-[15px]' : ''}`}
@@ -332,6 +378,7 @@ export function Stage({
                 onWizard={openWizard}
               />
             )}
+            {picked && <PhotosSheet open={photosOpen} onOpenChange={setPhotosOpen} photos={photos} />}
             {picked && (
               <StoryWizard
                 flow={wizard.flow}

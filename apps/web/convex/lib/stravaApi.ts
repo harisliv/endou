@@ -165,5 +165,44 @@ export async function activityStreams(token: string, id: number): Promise<Strava
   };
 }
 
+/** Where Strava keeps activity photos. A URL anywhere else is not downloaded. */
+const PHOTO_HOSTS = /\.(cloudfront\.net|strava\.com)$/;
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+/** A Convex value holds 1 MiB at most; the 600 px photo is a fraction of that. */
+const PHOTO_MAX_BYTES = 900_000;
+
+export type CoverPhoto = { bytes: ArrayBuffer; type: string };
+
+function photoUrl(address: string): string | null {
+  if (!URL.canParse(address)) return null;
+  const url = new URL(address);
+  const ok = url.protocol === 'https:' && !url.username && !url.password && !url.port && PHOTO_HOSTS.test(url.hostname);
+  return ok ? url.href : null;
+}
+
+/**
+ * The activity's cover photo (`photos.primary`, about 600 px), or null when it has none. Its bytes are passed
+ * on to the athlete's browser, which can only draw a picture into a video when it may read it, and are not kept.
+ * The address only ever comes from Strava's own answer about the athlete's activity.
+ */
+export async function activityCover(token: string, id: number): Promise<CoverPhoto | null> {
+  const activity = (await get(`/activities/${id}`, token)) as {
+    photos?: { primary?: { urls?: Record<string, string> } | null };
+  };
+  const address = activity.photos?.primary?.urls?.['600'];
+  const url = address ? photoUrl(address) : null;
+  if (!url) return null;
+  // No token here, and no following redirects to somewhere unchecked.
+  const res = await fetch(url, { redirect: 'manual' });
+  const type = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
+  // Not 401 whatever the photo host answers: that would read as the athlete revoking access.
+  const unreadable = new StravaError('Could not get the photo from Strava.', 502);
+  if (!res.ok || !PHOTO_TYPES.includes(type)) throw unreadable;
+  if (Number(res.headers.get('content-length') ?? 0) > PHOTO_MAX_BYTES) throw unreadable;
+  const bytes = await res.arrayBuffer();
+  if (bytes.byteLength > PHOTO_MAX_BYTES) throw unreadable;
+  return { bytes, type };
+}
+
 export const athleteName = (t: TokenResponse) =>
   [t.athlete?.firstname, t.athlete?.lastname].filter(Boolean).join(' ') || 'Strava athlete';

@@ -6,6 +6,7 @@ import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion';
 import { movingAt, type Activity, type Lap } from '@endou/core/model';
 import type { StoryEffects } from '@endou/core/story/effects';
 import type { Weather } from '@endou/core/weather';
+import { MAX_PHOTOS, PHOTO_IN_FRAMES, type StoryPhoto } from '@endou/core/story/photos';
 import { alpha, dim, onColor, type Theme } from '@endou/core/story/themes';
 import { formatClock, formatDistance, formatPace } from '@endou/core/story/format';
 import {
@@ -48,6 +49,7 @@ import {
   useStoryWeather,
   useTheme,
 } from './ui';
+import { PhotoLayer, type Scrim } from './photos';
 
 export type LapStoryProps = {
   activity: Activity;
@@ -63,7 +65,20 @@ export type LapStoryProps = {
   /** The weather during the activity, shown under the title; outdoor stories only. */
   weather?: Weather | null;
   length: StoryLength;
+  /** Pictures the story ends on, behind the totals; none when left out. */
+  photos?: StoryPhoto[];
 };
+
+/** There is no route to set aside, so the picture stays clear all the way from the title to the totals. */
+const LAP_SCRIM: Scrim = [
+  [0, 0.74],
+  [430, 0.64],
+  [600, 0],
+  [780, 0],
+  [1000, 0.7],
+  [1240, 0.86],
+  [HEIGHT, 0.96],
+];
 
 /** Frames the venue takes to fade in. */
 const SCENE_FADE = FPS;
@@ -91,7 +106,14 @@ export const LapStory: React.FC<LapStoryProps> = ({ theme, maxHr, effects, weath
   </StoryProviders>
 );
 
-function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProps, 'theme' | 'maxHr' | 'effects'>) {
+function Laps({
+  activity,
+  scene,
+  poolLength,
+  showHr,
+  length,
+  photos,
+}: Omit<LapStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
@@ -112,8 +134,23 @@ function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProp
     easing: Easing.out(Easing.cubic),
   });
   const resting = lap.role === 'rest' && state.phase === 'draw';
+  /** The shortest stories are the totals card alone. */
+  const cardOnly = p.beat === 'totals' || p.beat === 'card';
+  const shots = photos?.length ? photos.slice(0, MAX_PHOTOS) : null;
+  const endingStart = Math.max(0, p.outroEnd);
+  // How far the photo ending has taken over from the venue.
+  const outro = !shots
+    ? 0
+    : cardOnly
+      ? 1
+      : interpolate(frame, [endingStart, endingStart + PHOTO_IN_FRAMES], [0, 1], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+          easing: Easing.inOut(Easing.cubic),
+        });
+  const Card = shots ? PhotoLapTotals : LapTotals;
   const totals = state.phase === 'totals' && (
-    <LapTotals
+    <Card
       activity={activity}
       scene={scene}
       tl={tl}
@@ -123,8 +160,28 @@ function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProp
       frame={frame - p.outroEnd}
     />
   );
-  // The shortest stories are the totals card alone.
-  if (p.beat === 'totals' || p.beat === 'card') return <AbsoluteFill style={storyRoot(t)}>{totals}</AbsoluteFill>;
+  const header = (
+    <Header
+      activity={activity}
+      scene={scene}
+      tl={tl}
+      state={state}
+      frame={frame}
+      titled={p.beat === 'reveal'}
+      outro={outro}
+      endingStart={endingStart}
+    />
+  );
+  if (cardOnly) {
+    if (!shots) return <AbsoluteFill style={storyRoot(t)}>{totals}</AbsoluteFill>;
+    return (
+      <AbsoluteFill style={storyRoot(t)}>
+        <PhotoLayer photos={shots} start={0} length={length} scrim={LAP_SCRIM} />
+        {header}
+        {totals}
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
@@ -170,19 +227,24 @@ function Laps({ activity, scene, poolLength, showHr, length }: Omit<LapStoryProp
         )}
       </AbsoluteFill>
 
-      <Header activity={activity} scene={scene} tl={tl} state={state} frame={frame} titled={p.beat === 'reveal'} />
+      {shots && <PhotoLayer photos={shots} start={endingStart} length={length} scrim={LAP_SCRIM} />}
+      {header}
       <SplitChips tl={tl} scene={scene} metric={metric} state={state} frame={frame} />
-      <LapPanel
-        activity={activity}
-        scene={scene}
-        tl={tl}
-        state={state}
-        frame={frame}
-        showHr={showHr}
-        metric={metric}
-        series={series}
-        poolLength={poolLength}
-      />
+      {outro < 1 && (
+        <AbsoluteFill style={{ opacity: shots ? 1 - outro : undefined }}>
+          <LapPanel
+            activity={activity}
+            scene={scene}
+            tl={tl}
+            state={state}
+            frame={frame}
+            showHr={showHr}
+            metric={metric}
+            series={series}
+            poolLength={poolLength}
+          />
+        </AbsoluteFill>
+      )}
 
       {totals}
     </AbsoluteFill>
@@ -196,6 +258,8 @@ function Header({
   state,
   frame,
   titled,
+  outro,
+  endingStart,
 }: {
   activity: Activity;
   scene: LapScene;
@@ -204,16 +268,21 @@ function Header({
   frame: number;
   /** Keep the session title up instead of naming the lap. */
   titled: boolean;
+  /** How far a photo ending has taken over: the header's backing and clock leave, the title stays. */
+  outro: number;
+  endingStart: number;
 }) {
   const t = useTheme();
   const lap = tl.laps[state.lap];
-  const intro = state.phase === 'intro' || titled;
+  const ending = outro > 0;
+  const intro = state.phase === 'intro' || titled || ending;
   const date = new Date(activity.startTime).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   });
-  const labelIn = interpolate(frame - (intro ? 0 : tl.frames[state.lap]), [0, 8], [0, 1], {
+  const since = ending ? endingStart : intro ? 0 : tl.frames[state.lap];
+  const labelIn = interpolate(frame - since, [0, 8], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.out(Easing.cubic),
@@ -228,9 +297,12 @@ function Header({
         top: 0,
         width: WIDTH,
         height: 560,
-        backgroundImage: fade(t, '180deg', [55, 100]),
+        backgroundImage: ending ? undefined : fade(t, '180deg', [55, 100]),
       }}
     >
+      {ending && outro < 1 && (
+        <AbsoluteFill style={{ backgroundImage: fade(t, '180deg', [55, 100]), opacity: 1 - outro }} />
+      )}
       <div
         style={{
           position: 'absolute',
@@ -268,7 +340,7 @@ function Header({
         >
           {intro ? TITLE[scene].split(' ')[0] : lapName(tl, state.lap)}
         </span>
-        <span style={display(t, 'bold', 132, 120)}>
+        <span style={{ ...display(t, 'bold', 132, 120), opacity: ending ? 1 - outro : undefined }}>
           {formatClock(movingAt(activity, state.t), activity.moving >= 3600)}
         </span>
       </div>
@@ -553,6 +625,117 @@ function LapStrip({ tl, state, frame }: { tl: LapTimeline; state: LapFrame; fram
   );
 }
 
+/** The average power over the whole session, when the ride recorded it. */
+const averageWatts = (activity: Activity) => {
+  const ws = activity.points.map((p) => p.watts).filter((w): w is number => w !== null);
+  return ws.length ? Math.round(ws.reduce((a, b) => a + b, 0) / ws.length) : null;
+};
+
+/** The number of the best work lap, when there is more than one to compare. */
+const bestLap = (tl: LapTimeline, scene: LapScene, metric: RideMetric | null) => {
+  const score = (l: Lap) => (scene === 'indoor' ? (lapMetric(l, metric) ?? 0) : l.avgSpeed);
+  const work = tl.laps
+    .map((lap, i) => ({ lap, n: tl.numbers[i] }))
+    .filter((r): r is { lap: Lap; n: number } => r.n !== null && r.lap.role === 'main');
+  return work.length > 1 ? work.reduce((a, b) => (score(b.lap) > score(a.lap) ? b : a)) : null;
+};
+
+/** A lap's distance and pace, or a ride lap's power and cadence. */
+const lapDetail = (l: Lap, scene: LapScene, metric: RideMetric | null) => {
+  if (scene === 'indoor') {
+    const v = lapMetric(l, metric);
+    return [
+      v !== null && metric ? `${formatMetric(v, metric)} ${METRIC_UNIT[metric]}` : null,
+      l.avgCadence ? `${l.avgCadence} rpm` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  const p = formatPace(scene === 'pool' ? 'swim' : 'run', l.avgSpeed);
+  return `${Math.round(l.distance)} m · ${p.value}${p.unit}`;
+};
+
+/**
+ * The closing card over a photo: the totals in the lower part, with one bar per lap and the best one named
+ * in place of the table, so the picture shows.
+ */
+function PhotoLapTotals({ activity, scene, tl, metric, showHr, beat, frame }: Parameters<typeof LapTotals>[0]) {
+  const t = useTheme();
+  const hrColor = useHrColor();
+  const { countUp, appear } = useCardEntrances(frame, beat);
+  const best = bestLap(tl, scene, metric);
+  const avgWatts = scene === 'indoor' ? averageWatts(activity) : null;
+  const dist = formatDistance(activity.distance * countUp(16));
+  const score = (l: Lap) => (scene === 'indoor' ? (lapMetric(l, metric) ?? 0) : l.avgSpeed);
+  const top = Math.max(0.1, ...tl.laps.map(score));
+  const width = WIDTH - SIDE * 2;
+  const height = 90;
+  const gap = tl.laps.length > 30 ? 3 : 6;
+  const total = tl.laps.reduce((sum, l) => sum + (l.end - l.start), 0) || 1;
+  const usable = width - gap * (tl.laps.length - 1);
+
+  return (
+    <AbsoluteFill>
+      <div style={{ position: 'absolute', left: SIDE, right: SIDE, top: 1010 }}>
+        <div style={{ ...appear(10), ...smallCaps(t), fontSize: 28 }}>MOVING TIME</div>
+        <div style={{ ...appear(10), ...display(t, 'heavy', 168, 172) }}>
+          {formatClock(activity.moving * countUp(10), activity.moving >= 3600)}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 40, marginTop: 8 }}>
+          {activity.distance > 0 && <Stat label="DISTANCE" value={dist.value} unit={dist.unit} style={appear(16)} />}
+          {avgWatts !== null && (
+            <Stat
+              label="AVG POWER"
+              value={String(Math.round(avgWatts * countUp(18)))}
+              unit="W"
+              color={t.accent}
+              style={appear(18)}
+            />
+          )}
+          {showHr && activity.avgHr !== null && (
+            <Stat
+              label="AVG HR"
+              value={String(Math.round(activity.avgHr * countUp(20)))}
+              unit="bpm"
+              color={hrColor(activity.avgHr)}
+              style={appear(20)}
+            />
+          )}
+        </div>
+        {tl.laps.length > 1 && (
+          <svg width={width} height={height} style={{ display: 'block', marginTop: 28, opacity: appear(24).opacity }}>
+            {tl.laps.map((l, i) => {
+              const w = Math.max(3, ((l.end - l.start) / total) * usable);
+              const x =
+                tl.laps.slice(0, i).reduce((sum, m) => sum + Math.max(3, ((m.end - m.start) / total) * usable), 0) +
+                i * gap;
+              const h = l.role === 'rest' ? 8 : Math.max(12, (score(l) / top) * height);
+              return (
+                <rect
+                  key={i}
+                  x={x}
+                  y={height - h}
+                  width={w}
+                  height={h}
+                  rx={Math.min(4, w / 3)}
+                  fill={effortColor(t, l)}
+                />
+              );
+            })}
+          </svg>
+        )}
+        {best && (
+          <div style={{ ...appear(26), ...smallCaps(t), marginTop: 24, whiteSpace: 'nowrap' }}>
+            BEST <span style={{ color: t.accent }}>LAP {best.n}</span> · {formatClock(best.lap.end - best.lap.start)} ·{' '}
+            {lapDetail(best.lap, scene, metric)}
+          </div>
+        )}
+      </div>
+      <SourceCredits activity={activity} bottom={300} />
+    </AbsoluteFill>
+  );
+}
+
 function LapTotals({
   activity,
   scene,
@@ -581,31 +764,12 @@ function LapTotals({
   let rows = numbered.length > 14 ? numbered.filter((r) => r.lap.role === 'main') : numbered;
   const hidden = rows.length > 14 ? rows.length - 13 : 0;
   if (hidden) rows = rows.slice(0, 13);
-  const score = (l: Lap) => (scene === 'indoor' ? (lapMetric(l, metric) ?? 0) : l.avgSpeed);
-  const work = numbered.filter((r) => r.lap.role === 'main');
-  const best = work.length > 1 ? work.reduce((a, b) => (score(b.lap) > score(a.lap) ? b : a)).n : null;
+  const best = bestLap(tl, scene, metric)?.n ?? null;
   const rowH = Math.min(64, Math.floor(800 / (rows.length + (hidden ? 1 : 0))));
   const font = Math.round(rowH * 0.72);
 
-  const avgWatts = (() => {
-    const ws = activity.points.map((p) => p.watts).filter((w): w is number => w !== null);
-    return ws.length ? Math.round(ws.reduce((a, b) => a + b, 0) / ws.length) : null;
-  })();
+  const avgWatts = averageWatts(activity);
   const dist = formatDistance(activity.distance * countUp(12));
-
-  const detail = (l: Lap) => {
-    if (scene === 'indoor') {
-      const v = lapMetric(l, metric);
-      return [
-        v !== null && metric ? `${formatMetric(v, metric)} ${METRIC_UNIT[metric]}` : null,
-        l.avgCadence ? `${l.avgCadence} rpm` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-    }
-    const p = formatPace(scene === 'pool' ? 'swim' : 'run', l.avgSpeed);
-    return `${Math.round(l.distance)} m · ${p.value}${p.unit}`;
-  };
 
   return (
     <AbsoluteFill style={{ backgroundColor: alpha(t.bg, bg), padding: `250px ${SIDE}px 0` }}>
@@ -657,7 +821,7 @@ function LapTotals({
               <span style={{ ...display(t, 'bold', font), width: font * 2.4, color: effortColor(t, lap) }}>L{n}</span>
               <span style={{ ...display(t, 'bold', font), width: font * 3.2 }}>{formatClock(lap.end - lap.start)}</span>
               <span style={{ flex: 1, fontSize: Math.max(18, font * 0.55), color: dim(t, 0.72), whiteSpace: 'nowrap' }}>
-                {detail(lap)}
+                {lapDetail(lap, scene, metric)}
               </span>
               {isBest && (
                 <span
