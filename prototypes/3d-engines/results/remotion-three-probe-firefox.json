@@ -1,0 +1,1215 @@
+{
+ "browser": "firefox",
+ "version": "159.0",
+ "rows": [
+  {
+   "case": "webgl, preserveDrawingBuffer false",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "webgl, preserveDrawingBuffer true",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "transparent canvas over DOM",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "EffectComposer, as is",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "EffectComposer + redraw hold",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "drei <Html>",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Node.removeChild: The node to be removed is not a child of this node",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "drei <Text> (troika)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 2176
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 2176
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "drei <Line>",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "useFrame clock",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      72,
+      0,
+      0
+     ],
+     "corner": [
+      72,
+      0,
+      0
+     ],
+     "right": [
+      72,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      88,
+      0,
+      0
+     ],
+     "corner": [
+      88,
+      0,
+      0
+     ],
+     "right": [
+      88,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      97,
+      0,
+      0
+     ],
+     "corner": [
+      97,
+      0,
+      0
+     ],
+     "right": [
+      97,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "state set in useEffect",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      255,
+      255,
+      255
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 40000
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      20,
+      0,
+      0
+     ],
+     "corner": [
+      20,
+      0,
+      0
+     ],
+     "right": [
+      20,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "state set in useLayoutEffect",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      20,
+      0,
+      0
+     ],
+     "corner": [
+      20,
+      0,
+      0
+     ],
+     "right": [
+      20,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      200,
+      0,
+      0
+     ],
+     "corner": [
+      200,
+      0,
+      0
+     ],
+     "right": [
+      200,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "CSS opacity 0.5 on canvas",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      126,
+      128,
+      0
+     ],
+     "corner": [
+      126,
+      128,
+      0
+     ],
+     "right": [
+      126,
+      128,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      126,
+      128,
+      0
+     ],
+     "corner": [
+      126,
+      128,
+      0
+     ],
+     "right": [
+      126,
+      128,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      126,
+      128,
+      0
+     ],
+     "corner": [
+      126,
+      128,
+      0
+     ],
+     "right": [
+      126,
+      128,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "CSS transform scale(0.5)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "CSS filter grayscale(1)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      183,
+      183,
+      183
+     ],
+     "corner": [
+      183,
+      183,
+      183
+     ],
+     "right": [
+      183,
+      183,
+      183
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      183,
+      183,
+      183
+     ],
+     "corner": [
+      183,
+      183,
+      183
+     ],
+     "right": [
+      183,
+      183,
+      183
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      183,
+      183,
+      183
+     ],
+     "corner": [
+      183,
+      183,
+      183
+     ],
+     "right": [
+      183,
+      183,
+      183
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "CSS mix-blend-mode screen",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "CSS border-radius 50%",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "CSS clip-path inset",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "[JavaScript Warning: \"WebGL context was lost.\" {file: \"http://localhost:5303/assets/dist-LtzbbR3I.js\" line: 4341}]"
+   ]
+  },
+  {
+   "case": "ThreeWebGPUCanvas",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "THREE.WebGPURenderer: WebGPU is not available, running under WebGL2 backend.",
+    "[JavaScript Warning: \"WebGPU is disabled by blocklist.\" {file: \"http://localhost:5303/assets/probe-9KNipYAD.js\" line: 1192}]",
+    "THREE.WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead."
+   ]
+  }
+ ]
+}

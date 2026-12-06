@@ -8,7 +8,7 @@
 
 import type { Sketch, SketchLabel } from '../map/types';
 import type { TrackPoint } from '../model';
-import { DEFAULT_MAP_NAMES, LATIN, PEAK_MIN_M, reachShare, type MapNames } from './mapNames';
+import { DEFAULT_MAP_NAMES, LATIN, nameId, nameIdText, PEAK_MIN_M, reachShare, type MapNames } from './mapNames';
 import { depth, project, unproject, type View } from './scenes/perspective';
 import { endFrame, type StoryLength } from './timeline';
 
@@ -769,6 +769,40 @@ export type WireLabel = {
   ring: keyof WireSketch;
 };
 
+/** The screen rectangle a name covers, seen from `v`, with its breathing room. */
+function labelBox(v: View, text: string, x: number, y: number): Rect {
+  const [sx, sy] = project(v, x, y, 0);
+  const half = (text.length * LABEL_CHAR) / 2 + LABEL_PAD;
+  return { x0: sx - half, y0: sy - 8 - LABEL_PAD, x1: sx + half, y1: sy + 10 + LABEL_PAD };
+}
+
+/**
+ * What placing names needs to know about the closing card, seen from `end`: whether a spot is on screen (inside
+ * `frame`), how far it is from the route, whether a name there keeps off the route line, and its ring.
+ */
+function nameGround(model: WireModel, end: View, frame: Box) {
+  const g = model.ground;
+  const far = wireFarRect(model);
+  const inside = (r: Rect, x: number, y: number) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+  const route = model.kept.filter((_, k) => k % 3 === 0).map((i) => model.pts[i]!);
+  // The route on the closing card: the line itself, its shadow and the curtain between them.
+  const onCard = model.kept.flatMap((i) => {
+    const p = model.pts[i]!;
+    return [project(end, p[0], p[1], p[2]), project(end, p[0], p[1], p[2] / 2), project(end, p[0], p[1], 0)];
+  });
+  return {
+    route,
+    inside,
+    onScreen: (x: number, y: number) => {
+      const [sx, sy] = project(end, x, y, 0);
+      return sx >= frame.x && sx <= frame.x + frame.w && sy >= frame.y && sy <= frame.y + frame.h;
+    },
+    distance: (x: number, y: number) => Math.min(...route.map((p) => Math.hypot(p[0] - x, p[1] - y))),
+    offRoute: (box: Rect) => !onCard.some(([px, py]) => px > box.x0 && px < box.x1 && py > box.y0 && py < box.y1),
+    ring: (x: number, y: number): keyof WireSketch => (inside(g, x, y) ? 'near' : inside(far, x, y) ? 'far' : 'edge'),
+  };
+}
+
 /**
  * The few names worth showing, once per story: the mountains, parks, water and main roads near the route
  * (within `names.reach` of its size), closest first, then its streets, each once, at its spot nearest the route
@@ -789,30 +823,14 @@ export function wireLabels(
   if (!sketch?.labels.length || model.kept.length === 0 || names.count === 0) return [];
   const g = model.ground;
   const size = Math.max(g.x1 - g.x0, g.y1 - g.y0);
-  const far = wireFarRect(model);
   const edge = wireEdgeRect(model);
-  const inside = (r: Rect, x: number, y: number) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
-  const onScreen = (x: number, y: number) => {
-    const [sx, sy] = project(end, x, y, 0);
-    return sx >= frame.x && sx <= frame.x + frame.w && sy >= frame.y && sy <= frame.y + frame.h;
-  };
-  const route = model.kept.filter((_, k) => k % 3 === 0).map((i) => model.pts[i]!);
-  const xs = route.map((p) => p[0]);
-  const ys = route.map((p) => p[1]);
+  const ground = nameGround(model, end, frame);
+  const xs = ground.route.map((p) => p[0]);
+  const ys = ground.route.map((p) => p[1]);
   const near = reachShare(names.reach) * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  // The route on the closing card: the line itself, its shadow and the curtain between them.
-  const onCard = model.kept.flatMap((i) => {
-    const p = model.pts[i]!;
-    return [project(end, p[0], p[1], p[2]), project(end, p[0], p[1], p[2] / 2), project(end, p[0], p[1], 0)];
-  });
-  const clearOfRoute = (text: string, x: number, y: number) => {
-    const [sx, sy] = project(end, x, y, 0);
-    const half = (text.length * LABEL_CHAR) / 2 + LABEL_PAD;
-    const box = { x0: sx - half, y0: sy - 8 - LABEL_PAD, x1: sx + half, y1: sy + 10 + LABEL_PAD };
-    return (
-      (names.overRoute || !onCard.some(([px, py]) => Math.abs(px - sx) < half && py > box.y0 && py < box.y1)) &&
-      avoid.every((o) => apart(box, o, 0))
-    );
+  const clear = (text: string, x: number, y: number) => {
+    const box = labelBox(end, text, x, y);
+    return (names.overRoute || ground.offRoute(box)) && avoid.every((o) => apart(box, o, 0));
   };
   const spots = sketch.labels
     .filter(
@@ -823,9 +841,9 @@ export function wireLabels(
     )
     .map((l) => {
       const [x, y] = toWorld(model, [l.x, l.y]);
-      return { l, x, y, d: Math.min(...route.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
+      return { l, x, y, d: ground.distance(x, y) };
     })
-    .filter(({ x, y, d }) => d <= near && inside(edge, x, y) && onScreen(x, y))
+    .filter(({ x, y, d }) => d <= near && ground.inside(edge, x, y) && ground.onScreen(x, y))
     // Streets only fill in where nothing else fits.
     .sort((a, b) => Number(a.l.kind === 'street') - Number(b.l.kind === 'street') || a.d - b.d);
   const picked: WireLabel[] = [];
@@ -833,11 +851,98 @@ export function wireLabels(
     if (picked.length >= names.count) break;
     if (picked.some((p) => p.text === l.text)) continue;
     if (picked.some((p) => Math.hypot(p.at[0] - x, p.at[1] - y) < size * LABEL_GAP)) continue;
-    if (!clearOfRoute(l.text, x, y)) continue;
-    const ring = inside(g, x, y) ? 'near' : inside(far, x, y) ? 'far' : 'edge';
-    picked.push({ kind: l.kind, text: l.text, at: [x, y], ring });
+    if (!clear(l.text, x, y)) continue;
+    picked.push({ kind: l.kind, text: l.text, at: [x, y], ring: ground.ring(x, y) });
   }
   return picked;
+}
+
+// ---- names picked by hand ----
+
+/** One name the athlete can pick: `inView` when the closing card has somewhere on screen to write it. */
+export type WireName = { id: string; kind: SketchLabel['kind']; text: string; inView: boolean };
+
+type NameSpot = { x: number; y: number; d: number };
+
+/** Every name in the map's data once, with its on-screen spots, nearest the route first. */
+function nameSpots(model: WireModel, sketch: Sketch, ground: ReturnType<typeof nameGround>) {
+  const byId = new Map<string, { kind: SketchLabel['kind']; text: string; spots: NameSpot[]; d: number }>();
+  for (const l of sketch.labels) {
+    const id = nameId(l.kind, l.text);
+    let name = byId.get(id);
+    if (!name) byId.set(id, (name = { kind: l.kind, text: l.text, spots: [], d: Infinity }));
+    // A main road anywhere makes it a main road.
+    if (l.kind === 'road') name.kind = 'road';
+    const [x, y] = toWorld(model, [l.x, l.y]);
+    const d = ground.distance(x, y);
+    name.d = Math.min(name.d, d);
+    if (ground.onScreen(x, y)) name.spots.push({ x, y, d });
+  }
+  for (const name of byId.values()) name.spots.sort((a, b) => a.d - b.d);
+  return byId;
+}
+
+/** Every name found around this activity, for the athlete to pick from: those on screen first, nearest first. */
+export function wireNameChoices(model: WireModel, sketch: Sketch | undefined, end: View, frame: Box): WireName[] {
+  if (!sketch?.labels.length || model.kept.length === 0) return [];
+  return [...nameSpots(model, sketch, nameGround(model, end, frame))]
+    .sort(([, a], [, b]) => Number(!a.spots.length) - Number(!b.spots.length) || a.d - b.d)
+    .map(([id, n]) => ({ id, kind: n.kind, text: n.text, inView: n.spots.length > 0 }));
+}
+
+/**
+ * Why a picked name isn't on the map: this map's data doesn't have it (another leg, say), the closing card shows
+ * none of it, or every spot it has is taken by a flag or another name.
+ */
+export type MissedName = { id: string; text: string; reason: 'not-found' | 'off-screen' | 'no-room' };
+
+/**
+ * The names the athlete ticked, each once. Their pick replaces the reach, count and filters: any distance,
+ * any height or script, the header's area name too. Each still has to be on screen on the closing card and keep
+ * off the flags' tags (`avoid`) and the other names, there and at the turntable's other angles (`turn`). It takes
+ * its spot nearest the route that is also clear of the line, else sits on the line. Names with the fewest spots
+ * are placed first. Those that can't be placed come back in `missed`.
+ */
+export function wirePickedLabels(
+  model: WireModel,
+  sketch: Sketch | undefined,
+  picks: string[],
+  end: View,
+  frame: Box,
+  avoid: Rect[] = [],
+  turn: View[] = [],
+): { labels: WireLabel[]; missed: MissedName[] } {
+  const labels: WireLabel[] = [];
+  const missed: MissedName[] = [];
+  if (!sketch?.labels.length || model.kept.length === 0)
+    return { labels, missed: picks.map((id) => ({ id, text: nameIdText(id), reason: 'not-found' })) };
+  const ground = nameGround(model, end, frame);
+  const all = nameSpots(model, sketch, ground);
+  const views = [end, ...turn];
+  const taken: Rect[][] = views.map(() => []);
+  const order = [...new Set(picks)].sort((a, b) => (all.get(a)?.spots.length ?? 0) - (all.get(b)?.spots.length ?? 0));
+  for (const id of order) {
+    const name = all.get(id);
+    if (!name?.spots.length) {
+      missed.push({ id, text: name?.text ?? nameIdText(id), reason: name ? 'off-screen' : 'not-found' });
+      continue;
+    }
+    const free = ({ x, y }: NameSpot) =>
+      avoid.every((o) => apart(labelBox(end, name.text, x, y), o, 0)) &&
+      views.every((v, i) => {
+        const box = labelBox(v, name.text, x, y);
+        return taken[i].every((o) => apart(box, o, 0));
+      });
+    const spot =
+      name.spots.find((s) => ground.offRoute(labelBox(end, name.text, s.x, s.y)) && free(s)) ?? name.spots.find(free);
+    if (!spot) {
+      missed.push({ id, text: name.text, reason: 'no-room' });
+      continue;
+    }
+    views.forEach((v, i) => taken[i].push(labelBox(v, name.text, spot.x, spot.y)));
+    labels.push({ kind: name.kind, text: name.text, at: [spot.x, spot.y], ring: ground.ring(spot.x, spot.y) });
+  }
+  return { labels, missed };
 }
 
 export type Rect = { x0: number; y0: number; x1: number; y1: number };

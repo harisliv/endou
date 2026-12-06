@@ -1,0 +1,12 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+body { margin: 0; background: #0a0d14; color: #eef2f8; }
+main { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; box-sizing: border-box; }
+.phone { height: min(calc(100dvh - 150px), calc((100vw - 32px) * 16 / 9)); aspect-ratio: 9 / 16; border-radius: 28px; overflow: hidden; border: 1px solid #2a3142; }
+.controls { width: min(420px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.row input[type='range'] { flex: 1; min-width: 0; }
+.time { font-variant-numeric: tabular-nums; min-width: 48px; }
+button, select { font: inherit; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #333c52; background: #161c29; color: inherit; }
+button.primary { margin-left: auto; background: #fc5200; border-color: #fc5200; font-weight: 600; }
+a { color: #6cc8ff; }
+p { margin: 0; color: #ff8a8a; }

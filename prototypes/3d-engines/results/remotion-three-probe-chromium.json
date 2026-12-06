@@ -1,0 +1,1248 @@
+{
+ "browser": "chromium",
+ "version": "158.0.8127.37",
+ "rows": [
+  {
+   "case": "webgl, preserveDrawingBuffer false",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "webgl, preserveDrawingBuffer true",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "transparent canvas over DOM",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "EffectComposer, as is",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "EffectComposer + redraw hold",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "drei <Html>",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "drei <Text> (troika)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 2176
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 2176
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "drei <Line>",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "useFrame clock",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      28,
+      0,
+      0
+     ],
+     "corner": [
+      28,
+      0,
+      0
+     ],
+     "right": [
+      28,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      38,
+      0,
+      0
+     ],
+     "corner": [
+      38,
+      0,
+      0
+     ],
+     "right": [
+      38,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      45,
+      0,
+      0
+     ],
+     "corner": [
+      45,
+      0,
+      0
+     ],
+     "right": [
+      45,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "state set in useEffect",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      255,
+      255,
+      255
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 40000
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      20,
+      0,
+      0
+     ],
+     "corner": [
+      20,
+      0,
+      0
+     ],
+     "right": [
+      20,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "state set in useLayoutEffect",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      20,
+      0,
+      0
+     ],
+     "corner": [
+      20,
+      0,
+      0
+     ],
+     "right": [
+      20,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      200,
+      0,
+      0
+     ],
+     "corner": [
+      200,
+      0,
+      0
+     ],
+     "right": [
+      200,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "CSS opacity 0.5 on canvas",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      127,
+      128,
+      0
+     ],
+     "corner": [
+      127,
+      128,
+      0
+     ],
+     "right": [
+      127,
+      128,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      127,
+      128,
+      0
+     ],
+     "corner": [
+      127,
+      128,
+      0
+     ],
+     "right": [
+      127,
+      128,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      127,
+      128,
+      0
+     ],
+     "corner": [
+      127,
+      128,
+      0
+     ],
+     "right": [
+      127,
+      128,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "CSS transform scale(0.5)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "CSS filter grayscale(1)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      182,
+      182,
+      182
+     ],
+     "corner": [
+      182,
+      182,
+      182
+     ],
+     "right": [
+      182,
+      182,
+      182
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      182,
+      182,
+      182
+     ],
+     "corner": [
+      182,
+      182,
+      182
+     ],
+     "right": [
+      182,
+      182,
+      182
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      182,
+      182,
+      182
+     ],
+     "corner": [
+      182,
+      182,
+      182
+     ],
+     "right": [
+      182,
+      182,
+      182
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "CSS mix-blend-mode screen",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "CSS border-radius 50%",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "CSS clip-path inset",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  },
+  {
+   "case": "ThreeWebGPUCanvas",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "THREE.WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "THREE.Renderer: \"renderAsync()\" has been deprecated. Use \"render()\" and \"await renderer.init();\" when creating the renderer.",
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>endou 3D — Babylon.js</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; background: #0b0f16; color: #e8eef6; font: 14px/1.4 Inter, system-ui, sans-serif; display: flex; justify-content: center; }
+      main { display: flex; flex-direction: column; gap: 10px; padding: 12px; width: min(100vw, calc((100dvh - 150px) * 9 / 16 + 24px)); box-sizing: border-box; }
+      canvas { width: 100%; aspect-ratio: 9 / 16; border-radius: 24px; background: #000; box-shadow: 0 0 0 6px #1b2230, 0 20px 50px #0008; }
+      .row { display: flex; gap: 8px; align-items: center; }
+      input[type='range'] { flex: 1; min-width: 0; }
+      button, a.button { background: #fff; color: #0b0f16; border: 0; border-radius: 999px; padding: 10px 16px; font: 600 14px Inter, system-ui, sans-serif; text-decoration: none; }
+      button:disabled { opacity: 0.4; }
+      #status { color: #93a1b5; font-size: 12px; word-break: break-word; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas id="view"></canvas>
+      <div class="row">
+        <button id="play" disabled>Play</button>
+        <input id="scrub" type="range" min="0" max="449" value="0" disabled aria-label="Scrub" />
+        <span id="time">0.0s</span>
+      </div>
+      <div class="row">
+        <button id="export" disabled>Export MP4</button>
+        <a id="download" class="button" hidden>Save video</a>
+        <span id="status"></span>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

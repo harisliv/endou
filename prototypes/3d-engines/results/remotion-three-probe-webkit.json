@@ -1,0 +1,1197 @@
+{
+ "browser": "webkit",
+ "version": "27.2",
+ "rows": [
+  {
+   "case": "webgl, preserveDrawingBuffer false",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "webgl, preserveDrawingBuffer true",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "transparent canvas over DOM",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "EffectComposer, as is",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "EffectComposer + redraw hold",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "drei <Html>",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "The object can not be found here."
+   ]
+  },
+  {
+   "case": "drei <Text> (troika)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 2176
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 2176
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "drei <Line>",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 12000
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "useFrame clock",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      243,
+      0,
+      0
+     ],
+     "corner": [
+      243,
+      0,
+      0
+     ],
+     "right": [
+      243,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      6,
+      0,
+      0
+     ],
+     "corner": [
+      6,
+      0,
+      0
+     ],
+     "right": [
+      6,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      32,
+      0,
+      0
+     ],
+     "corner": [
+      32,
+      0,
+      0
+     ],
+     "right": [
+      32,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "state set in useEffect",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      255
+     ],
+     "corner": [
+      255,
+      255,
+      255
+     ],
+     "right": [
+      255,
+      255,
+      255
+     ],
+     "lit": 40000
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      20,
+      0,
+      0
+     ],
+     "corner": [
+      20,
+      0,
+      0
+     ],
+     "right": [
+      20,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "state set in useLayoutEffect",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      0,
+      0
+     ],
+     "corner": [
+      0,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      20,
+      0,
+      0
+     ],
+     "corner": [
+      20,
+      0,
+      0
+     ],
+     "right": [
+      20,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      200,
+      0,
+      0
+     ],
+     "corner": [
+      200,
+      0,
+      0
+     ],
+     "right": [
+      200,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "CSS opacity 0.5 on canvas",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      128,
+      128,
+      0
+     ],
+     "corner": [
+      128,
+      128,
+      0
+     ],
+     "right": [
+      128,
+      128,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      128,
+      128,
+      0
+     ],
+     "corner": [
+      128,
+      128,
+      0
+     ],
+     "right": [
+      128,
+      128,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      128,
+      128,
+      0
+     ],
+     "corner": [
+      128,
+      128,
+      0
+     ],
+     "right": [
+      128,
+      128,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "CSS transform scale(0.5)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "CSS filter grayscale(1)",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "CSS mix-blend-mode screen",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      255,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      255,
+      0
+     ],
+     "right": [
+      255,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "CSS border-radius 50%",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "CSS clip-path inset",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      255,
+      0,
+      0
+     ],
+     "right": [
+      255,
+      0,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+   ]
+  },
+  {
+   "case": "ThreeWebGPUCanvas",
+   "frames": [
+    {
+     "frame": 0,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 1,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    },
+    {
+     "frame": 10,
+     "centre": [
+      0,
+      255,
+      0
+     ],
+     "corner": [
+      0,
+      255,
+      0
+     ],
+     "right": [
+      0,
+      255,
+      0
+     ],
+     "lit": 0
+    }
+   ],
+   "error": null,
+   "console": [
+    "THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.",
+    "THREE.WebGPURenderer: PCFSoftShadowMap has been removed. Using PCFShadowMap instead.",
+    "THREE.Renderer: \"renderAsync()\" has been deprecated. Use \"render()\" and \"await renderer.init();\" when creating the renderer."
+   ]
+  }
+ ]
+}

@@ -37,6 +37,8 @@ export type StoryOptions = {
   weather?: Weather | null;
   /** Which names the wireframe's map shows; the defaults when left out. */
   mapNames?: MapNames;
+  /** Names ticked by hand, replacing `mapNames`; automatic when null or left out. */
+  namePicks?: string[] | null;
 };
 
 export function lapStory(activity: Activity, scene: LapScene, poolLength: number, o: StoryOptions): Story {

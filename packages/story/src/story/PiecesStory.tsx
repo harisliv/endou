@@ -3,7 +3,7 @@ import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotio
 import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
 import { movingAt, type Activity } from '@endou/core/model';
 import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
-import { nameCaps, type MapNames } from '@endou/core/story/mapNames';
+import { nameCaps, nameId, type MapNames } from '@endou/core/story/mapNames';
 import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import type { Weather } from '@endou/core/weather';
@@ -47,6 +47,9 @@ import {
   wireFlagScale,
   wireGrid,
   wireLabels,
+  wireNameChoices,
+  wirePickedLabels,
+  type MissedName,
   WIRE_LABEL_SIZE,
   wireLift,
   wireFlagSpots,
@@ -99,6 +102,8 @@ export type PiecesStoryProps = {
   draw?: RouteDraw;
   /** Which names the wireframe's map shows; the defaults when left out. */
   mapNames?: MapNames;
+  /** Names the athlete ticked by hand (`nameId`s), replacing `mapNames`; automatic when null or left out. */
+  namePicks?: string[] | null;
 };
 export type RouteDraw = 'splits' | 'whole';
 /** Frames between one piece setting off and the next, so they arrive almost together. */
@@ -955,6 +960,56 @@ function nameBox(fit: WireFit, bottom: number) {
   return { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
 }
 
+/** Where names are judged: the closing card, its screen room, the flags' tags on it and the turntable's other angles. */
+function nameSpace(
+  model: WireModel,
+  { viewAt, fit }: ReturnType<typeof wireCamera>,
+  flags: (Flag | null)[],
+  whole: boolean,
+) {
+  // The longest story's turn, so a name sits in the same place at every length.
+  const end = viewAt(wireYaw(endFrame(30), 30));
+  return {
+    end,
+    box: nameBox(fit, whole ? CHART_TOP - 40 : NAME_BOTTOM),
+    // Names keep off the tags on the closing card.
+    tags: flags.flatMap((f) => (f ? [wireFlagBox(end, model, f, f.tag)] : [])),
+    turn: [0, endFrame(30) / 2].map((frame) => viewAt(wireYaw(frame, 30))),
+  };
+}
+
+/** The names on the map: the athlete's own picks when they made them, else the automatic ones. */
+function namesOnMap(
+  model: WireModel,
+  map: StoryMap,
+  space: ReturnType<typeof nameSpace>,
+  mapNames: MapNames | undefined,
+  picks: string[] | null | undefined,
+) {
+  const { end, box, tags, turn } = space;
+  if (picks) return wirePickedLabels(model, map.sketch, picks, end, box, tags, turn);
+  return { labels: wireLabels(model, map.sketch, map.areaName, end, box, tags, mapNames), missed: [] as MissedName[] };
+}
+
+/**
+ * For the options sheet: every name found around a wireframe story, the ids of those its video shows, and the
+ * picked ones it can't. Worked out the same way the story draws them.
+ */
+export function wireNameReport({ activity, map, splitBy, draw, mapNames, namePicks }: PiecesStoryProps) {
+  const whole = draw === 'whole';
+  const model = wireModel(activity.points, map.xs, map.ys);
+  const camera = wireCamera(model, whole ? 'whole' : 'splits');
+  const splits = computeSplits(activity, splitBy);
+  const flags = whole ? [] : placeFlags(model, splits, activity.legs[0].kind, camera);
+  const space = nameSpace(model, camera, flags, whole);
+  const { labels, missed } = namesOnMap(model, map, space, mapNames, namePicks);
+  return {
+    choices: wireNameChoices(model, map.sketch, space.end, space.box),
+    shown: labels.map((l) => nameId(l.kind, l.text)),
+    missed,
+  };
+}
+
 /**
  * The wireframe: no map. The route stands up in 3D by its own altitude over a ground grid, drawing split
  * by split in the theme's palette with thin drop lines under it, while it slowly turns like an object on a
@@ -970,6 +1025,7 @@ function Wire({
   length,
   draw,
   mapNames,
+  namePicks,
 }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
@@ -1000,12 +1056,10 @@ function Wire({
   const near = wireSketchPaths(v, sketch.near);
   const far = wireSketchPaths(v, sketch.far);
   const edge = wireSketchPaths(v, sketch.edge);
-  const names = useMemo(() => {
-    const end = viewAt(wireYaw(endFrame(length), length));
-    // Names keep off the tags on the closing card.
-    const tags = flags.flatMap((f) => (f ? [wireFlagBox(end, model, f, f.tag)] : []));
-    return wireLabels(model, map.sketch, map.areaName, end, nameBox(fit, nameBottom), tags, mapNames);
-  }, [model, map, viewAt, length, fit, nameBottom, flags, mapNames]);
+  const names = useMemo(
+    () => namesOnMap(model, map, nameSpace(model, camera, flags, whole), mapNames, namePicks).labels,
+    [model, map, camera, flags, whole, mapNames, namePicks],
+  );
   const parkTint = useMemo(() => mapColors(t).park, [t]);
   // With the streets drawn, the grid steps back to a faint frame of reference.
   const gridStrength = near.street || near.major ? 0.5 : 1;
@@ -1099,7 +1153,7 @@ function Wire({
             // Water names take the water's colour.
             const fill = n.kind === 'water' ? alpha(t.accent, 0.7 * a) : dim(t, 0.55 * a);
             return (
-              <text key={`n${n.text}`} x={x} y={y + 8} {...text} fill={fill}>
+              <text key={`n${n.kind}:${n.text}`} x={x} y={y + 8} {...text} fill={fill}>
                 {nameCaps(n.text)}
               </text>
             );

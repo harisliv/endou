@@ -19,6 +19,7 @@ import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Picked } from './feed';
+import { MapNamePicker } from './MapNamePicker';
 import type { Flow } from './StoryWizard';
 import type { StoryState } from './useStory';
 
@@ -248,7 +249,7 @@ function ReachGlyph({ step }: { step: number }) {
   );
 }
 
-/** The names on the wireframe's map: how far from the route, how many, and which ones count. */
+/** The names on the wireframe's map: picked by hand, or by how far from the route, how many, and which count. */
 export function MapNameRows({ s }: { s: StoryState }) {
   if (!s.showRoute || s.theme?.layout !== 'wire') return null;
   const { mapNames: n } = s;
@@ -261,8 +262,19 @@ export function MapNameRows({ s }: { s: StoryState }) {
         : `Up to ${reachText(meters)} from your route.`;
   return (
     <div className="flex flex-col gap-2 border-t border-white/10 pt-4">
+      <span id="map-names-reach">Names on the map</span>
+      <MapNamePicker s={s} />
+      {s.namePicks ? null : <AutoNameRows s={s} reach={reach} />}
+    </div>
+  );
+}
+
+/** The automatic pick's controls; a hand pick replaces them all. */
+function AutoNameRows({ s, reach }: { s: StoryState; reach: string }) {
+  const { mapNames: n } = s;
+  return (
+    <>
       <div className="flex flex-col gap-2">
-        <span id="map-names-reach">Names on the map</span>
         <ToggleGroup
           aria-labelledby="map-names-reach"
           className="w-full rounded-2xl border border-white/12 bg-panel p-[3px] *:flex-1 [&_[data-slot=motion-highlight]]:rounded-[13px]"
@@ -331,7 +343,7 @@ export function MapNameRows({ s }: { s: StoryState }) {
           </Row>
         </>
       )}
-    </div>
+    </>
   );
 }
 

@@ -1,7 +1,9 @@
 // Which names the wireframe's map shows, as the athlete sets them in the options: how far from the route
 // they reach, how many, and whether small hills, names in other scripts and names on the route line count.
-// Plain data so a native app can share it; `wireLabels` in wire.ts applies it.
+// Plain data so a native app can share it; `wireLabels` in wire.ts applies it. The athlete can also tick the
+// names by hand (`wirePickedLabels`): those picks replace all of the above.
 
+import type { SketchLabel } from '../map/types';
 import type { TrackPoint } from '../model';
 
 export type NameReach = 'route' | 'close' | 'near' | 'wide' | 'screen';
@@ -48,6 +50,30 @@ export function nameCaps(text: string): string {
   const caps = text.toUpperCase();
   return /\p{Script=Greek}/u.test(caps) ? caps.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC') : caps;
 }
+
+/** The kinds a name can be picked under, in the order the list shows them. Streets keep apart from main roads. */
+export const NAME_KINDS: { id: SketchLabel['kind']; label: string }[] = [
+  { id: 'peak', label: 'Mountains and hills' },
+  { id: 'park', label: 'Parks and forests' },
+  { id: 'water', label: 'Water' },
+  { id: 'road', label: 'Main roads' },
+  { id: 'street', label: 'Streets' },
+];
+
+/**
+ * What a hand pick remembers: one name as the map draws it, of one kind, however many places the tiles put it.
+ * A road named as a main road in one stretch and a street in another is one pick.
+ */
+export const nameId = (kind: SketchLabel['kind'], text: string) =>
+  `${kind === 'street' ? 'road' : kind}:${nameCaps(text)}`;
+
+/** The name inside a pick's id, for one this map no longer has. */
+export const nameIdText = (id: string) => id.slice(id.indexOf(':') + 1);
+
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Whether a search finds a name, ignoring case and accents. */
+export const nameMatches = (text: string, query: string) => fold(text).includes(fold(query.trim()));
 
 export const reachShare = (reach: NameReach) => NAME_REACHES.find((r) => r.id === reach)!.share;
 
