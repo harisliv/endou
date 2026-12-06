@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>endou · three.js prototype</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; box-sizing: border-box; background: #07090f; color: #e8eefc; font: 14px system-ui, sans-serif; }
+      #stage { width: min(100%, calc((100dvh - 150px) * 9 / 16)); aspect-ratio: 9 / 16; border-radius: 28px; border: 6px solid #1c2233; background: #000; }
+      .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; width: min(100%, 460px); }
+      #scrub { flex: 1 1 160px; }
+      button, select { font: inherit; padding: 8px 14px; border-radius: 10px; border: 1px solid #2c3550; background: #151a29; color: inherit; }
+      #export { background: #ff5a1f; border-color: #ff5a1f; color: #fff; font-weight: 600; }
+      button:disabled { opacity: 0.5; }
+      #status { opacity: 0.7; font-size: 12px; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" width="1080" height="1920"></canvas>
+    <div class="bar">
+      <button id="play">Play</button>
+      <input id="scrub" type="range" min="0" value="0" aria-label="Frame" />
+      <button id="export" disabled>Export</button>
+    </div>
+    <div class="bar">
+      <label>Sky <select id="sky"></select></label>
+      <label><input id="night" type="checkbox" /> Night</label>
+    </div>
+    <div id="status">Loading…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

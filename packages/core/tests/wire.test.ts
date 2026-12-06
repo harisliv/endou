@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vite-plus/test';
 import { project, unproject } from '../src/story/scenes/perspective';
 import { endFrame } from '../src/story/timeline';
-import type { SketchLine } from '../src/map/types';
+import type { SketchLabel, SketchLine } from '../src/map/types';
 import {
   clipPolyline,
   clipRing,
@@ -17,6 +17,8 @@ import {
   wireFlags,
   wireGrid,
   wireLabels,
+  wireNameChoices,
+  wirePickedLabels,
   wireFlagSpots,
   wireModel,
   wireRoute,
@@ -25,7 +27,7 @@ import {
   wireView,
   wireYaw,
 } from '../src/story/wire';
-import { DEFAULT_MAP_NAMES, nameCaps, validMapNames, type MapNames } from '../src/story/mapNames';
+import { DEFAULT_MAP_NAMES, nameCaps, nameId, nameMatches, validMapNames, type MapNames } from '../src/story/mapNames';
 import { run } from './fixtures';
 
 /**
@@ -645,5 +647,98 @@ describe('map sketch', () => {
     const none = { street: [], major: [], water: [], green: [], building: [], area: [] };
     expect(wireSketch(m, undefined)).toEqual({ near: none, far: none, edge: none });
     expect(wireLabels(m, undefined, null, wireView(m, BOX)(0), BOX)).toEqual([]);
+  });
+});
+
+describe('names picked by hand', () => {
+  const { a, xs, ys } = loop(20);
+  const m = wireModel(a.points, xs, ys);
+  const everywhere = { x: -1e5, y: -1e5, w: 2e5, h: 2e5 };
+  const end = wireView(m, BOX)(0);
+  const sketch = {
+    lines: [],
+    areas: [],
+    labels: [
+      { kind: 'peak' as const, text: 'Low Hill', x: 250, y: 545, ele: 120 },
+      { kind: 'water' as const, text: 'Ιλισσός', x: 550, y: 550 },
+      { kind: 'water' as const, text: 'Far Bay', x: 900, y: 250 },
+      { kind: 'park' as const, text: 'Athens', x: -50, y: -50 },
+      { kind: 'road' as const, text: 'On Route', x: 250, y: 0 },
+      // One road, a main road on one stretch and a street on another, each spot listed by two rings of tiles.
+      { kind: 'street' as const, text: 'Kifisias', x: 250, y: -120 },
+      { kind: 'road' as const, text: 'Kifisias', x: -120, y: 250 },
+      { kind: 'road' as const, text: 'KIFISIAS', x: -120, y: 260 },
+    ],
+  };
+  const id = (kind: SketchLabel['kind'], text: string) => nameId(kind, text);
+  const all = [
+    id('peak', 'Low Hill'),
+    id('water', 'Ιλισσός'),
+    id('water', 'Far Bay'),
+    id('park', 'Athens'),
+    id('road', 'On Route'),
+    id('street', 'Kifisias'),
+  ];
+
+  test('every name is offered once, nearest the route first, a road of two classes as one main road', () => {
+    const choices = wireNameChoices(m, sketch, end, everywhere);
+    expect(choices.map((c) => c.id).sort()).toEqual([...all].sort());
+    expect(choices[0].text).toBe('On Route');
+    expect(choices.find((c) => c.text === 'Kifisias')?.kind).toBe('road');
+    expect(choices.every((c) => c.inView)).toBe(true);
+  });
+
+  test('a pick ignores reach, count and filters, and may sit on the route when it has nowhere else', () => {
+    const { labels, missed } = wirePickedLabels(m, sketch, all, end, everywhere);
+    expect(missed).toEqual([]);
+    expect(labels.map((l) => l.text).sort()).toEqual(
+      ['Athens', 'Far Bay', 'Kifisias', 'Low Hill', 'On Route', 'Ιλισσός'].sort(),
+    );
+  });
+
+  test('only the ticked names show, and none at all when none is ticked', () => {
+    expect(wirePickedLabels(m, sketch, [id('park', 'Athens')], end, everywhere).labels.map((l) => l.text)).toEqual([
+      'Athens',
+    ]);
+    expect(wirePickedLabels(m, sketch, [], end, everywhere)).toEqual({ labels: [], missed: [] });
+  });
+
+  test('a pick that cannot be placed comes back with why', () => {
+    const [sx, sy] = project(end, -300, 300, 0); // the park's spot: world space is centred, y north
+    const onlyPark = { x: sx - 5, y: sy - 5, w: 10, h: 10 };
+    const picks = [id('water', 'Far Bay'), 'peak:GONE'];
+    expect(wirePickedLabels(m, sketch, picks, end, onlyPark).missed).toEqual([
+      { id: 'water:FAR BAY', text: 'Far Bay', reason: 'off-screen' },
+      { id: 'peak:GONE', text: 'GONE', reason: 'not-found' },
+    ]);
+    expect(
+      wireNameChoices(m, sketch, end, onlyPark)
+        .filter((c) => c.inView)
+        .map((c) => c.text),
+    ).toEqual(['Athens']);
+    const under = [{ x0: sx - 1, y0: sy - 1, x1: sx + 1, y1: sy + 1 }];
+    expect(wirePickedLabels(m, sketch, [id('park', 'Athens')], end, onlyPark, under).missed).toEqual([
+      { id: 'park:ATHENS', text: 'Athens', reason: 'no-room' },
+    ]);
+  });
+
+  test('two picks never write over each other', () => {
+    const twins = {
+      lines: [],
+      areas: [],
+      labels: [
+        { kind: 'peak' as const, text: 'Twin', x: 250, y: 545 },
+        { kind: 'park' as const, text: 'Twin', x: 252, y: 545 },
+      ],
+    };
+    const { labels, missed } = wirePickedLabels(m, twins, ['peak:TWIN', 'park:TWIN'], end, everywhere);
+    expect(labels.map((l) => l.kind)).toEqual(['peak']);
+    expect(missed).toEqual([{ id: 'park:TWIN', text: 'Twin', reason: 'no-room' }]);
+  });
+
+  test('search ignores case and accents', () => {
+    expect(nameMatches('Ιλισσός', 'ιλισσοσ'.slice(0, 5))).toBe(true);
+    expect(nameMatches('Café du Lac', ' cafe ')).toBe(true);
+    expect(nameMatches('Café du Lac', 'bar')).toBe(false);
   });
 });

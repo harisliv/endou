@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "es2023", "module": "esnext", "moduleResolution": "bundler", "lib": ["es2023", "dom"],
+    "strict": true, "noEmit": true, "skipLibCheck": true, "resolveJsonModule": true, "types": ["vite/client"]
+  },
+  "include": ["src"]
+}

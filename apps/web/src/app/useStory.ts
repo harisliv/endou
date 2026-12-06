@@ -60,6 +60,11 @@ export function useStory(
   const [options, setOptions] = useState<StoryOptions>(DEFAULT_OPTIONS);
   const [map, setMap] = useState<{ key: string; map: StoryMap } | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
+  // Names ticked by hand for the wireframe's map, for one activity. They come from Strava's location data,
+  // so they stay in memory: never in preferences.
+  const [picks, setPicks] = useState<{ key: string; ids: string[] } | null>(null);
+  useEffect(() => () => setPicks(null), [picked?.key]);
+  const namePicks = picks && picks.key === picked?.key ? picks.ids : null;
   // The favorite the story follows, for the activity it was applied to.
   const [applied, setApplied] = useState<{ key: string; id: string } | null>(null);
 
@@ -187,6 +192,7 @@ export function useStory(
       effects: prefs.effects,
       weather,
       mapNames: prefs.mapNames,
+      namePicks,
     };
     if (scene) return lapStory(activity, scene, options.poolLength, o);
     if (!routeActivity || !currentMap) return null;
@@ -197,6 +203,7 @@ export function useStory(
     prefs.length,
     prefs.effects,
     prefs.mapNames,
+    namePicks,
     options,
     maxHr,
     scene,
@@ -247,6 +254,9 @@ export function useStory(
     mapNames: prefs.mapNames,
     reachMeters: (reach: MapNames['reach']) => (routeActivity ? reachMeters(routeActivity.points, reach) : null),
     setMapNames: (change: Partial<MapNames>) => setPrefs((p) => ({ ...p, mapNames: { ...p.mapNames, ...change } })),
+    /** Names ticked by hand for this activity; null while the map picks them. */
+    namePicks,
+    setNamePicks: (ids: string[] | null) => setPicks(ids && picked ? { key: picked.key, ids } : null),
 
     /** The favorites that fit this activity. */
     matches,
