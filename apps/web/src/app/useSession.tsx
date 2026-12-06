@@ -65,6 +65,7 @@ export function useSession(): Session {
   const strava = useQuery(api.strava.me, isAuthenticated ? {} : 'skip');
   const list = useAction(api.strava.activities);
   const streams = useAction(api.strava.streams);
+  const coverPhoto = useAction(api.strava.coverPhoto);
   const disconnect = useAction(api.strava.disconnect);
   const deleteAccount = useAction(api.users.deleteAccount);
   const notice = useConnectNotice();
@@ -82,9 +83,10 @@ export function useSession(): Session {
             list: (page) => plain(list({ page })),
             streams: (id) => plain(streams({ id })).then((s) => JSON.parse(s) as StravaStreams),
             weather: openMeteoWeather,
+            cover: (id) => plain(coverPhoto({ id })).then((c) => c && new Blob([c.bytes], { type: c.type })),
           }
         : null,
-    [connected, list, streams],
+    [connected, list, streams, coverPhoto],
   );
 
   if (demo) {

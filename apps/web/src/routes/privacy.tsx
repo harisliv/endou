@@ -10,7 +10,7 @@ const MAIL = <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.co
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy policy" effective="11 November 2026">
+    <LegalPage title="Privacy policy" effective="29 November 2026">
       <p>
         endou turns your own workout into a short video. This policy explains what data that involves, where it goes and
         what you can do about it. It does not modify or replace{' '}
@@ -33,8 +33,15 @@ function Privacy() {
           <b>If you connect Strava</b> (permissions <code>read</code> and <code>activity:read</code>): your name and
           profile picture link; your activity list (title, sport, start time, duration, distance, start and end
           coordinates, average heart rate, indoor flag, recording device); and, only for the activities you pick, the
-          time, GPS track, distance, speed, heart rate, power and lap data. Strava does not give us your privacy-zone
-          points or activities set to &quot;Only You&quot;.
+          time, GPS track, distance, speed, heart rate, power and lap data; and, when you open <b>Photos</b> on a story,
+          that activity&apos;s Strava cover photo. Strava does not give us your privacy-zone points or activities set to
+          &quot;Only You&quot;.
+        </li>
+        <li>
+          <b>Photos in your videos</b>: the Strava cover photo passes through our backend to your browser and is not
+          kept. Photos you add from your own device are never uploaded: they are read and drawn into the video entirely
+          on your device. Neither kind is saved by endou, and both are dropped when you move to another activity or
+          close the page.
         </li>
         <li>
           <b>What we store</b>: your account (email, name), your Strava connection (Strava athlete id, name, profile
@@ -45,9 +52,9 @@ function Privacy() {
           and the lap types you set (warm-up, main, rest, cool-down), nothing else about the activity.
         </li>
         <li>
-          <b>What we never store</b>: your activities, activity lists, GPS tracks, laps or any other workout data. They
-          pass through our backend to your browser when you make a story, are used only there, and are gone when you
-          close the page.
+          <b>What we never store</b>: your activities, activity lists, GPS tracks, laps, photos or any other workout
+          data. They pass through our backend to your browser when you make a story, are used only there, and are gone
+          when you close the page.
         </li>
         <li>
           <b>Videos</b> are rendered in your browser and saved to your device. We never receive them. You alone decide
@@ -88,7 +95,7 @@ function Privacy() {
         </li>
         <li>
           <b>Convex, Inc.</b> runs our backend and database in the US: it stores what is listed under &quot;What we
-          store&quot; and relays your requests to Strava without storing activity data.
+          store&quot; and relays your requests to Strava, including the cover photo, without storing activity data.
         </li>
         <li>
           <b>Vercel Inc.</b> hosts the endou website.

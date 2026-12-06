@@ -82,10 +82,11 @@ export function ConnectStrava({ notice }: { notice: ReactNode }) {
       {/* Strava API Policy 2.1: what we collect, how, and how to withdraw or delete, before connecting. */}
       <p className="m-0 text-xs leading-normal text-soft">
         Connecting lets endou read your activity list and, for the activities you pick, the time, distance, GPS track,
-        speed, heart rate, power and laps, plus your name and the recording device. Activities are fetched from Strava
-        only when you make a story, used only to build your video on your device, and never stored by us; we keep your
-        Strava athlete id, name and access tokens so you stay connected. Privacy zones and &quot;Only You&quot;
-        activities are never fetched. You can withdraw any time with Disconnect in the account menu (top right) or under{' '}
+        speed, heart rate, power and laps (and its cover photo if you open Photos), plus your name and the recording
+        device. Activities are fetched from Strava only when you make a story, used only to build your video on your
+        device, and never stored by us; we keep your Strava athlete id, name and access tokens so you stay connected.
+        Privacy zones and &quot;Only You&quot; activities are never fetched. You can withdraw any time with Disconnect
+        in the account menu (top right) or under{' '}
         <a className="text-foreground" href="https://www.strava.com/settings/apps" target="_blank" rel="noreferrer">
           My Apps on Strava
         </a>

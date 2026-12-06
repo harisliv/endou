@@ -20,6 +20,7 @@ import { Icon } from './icons';
 import type { Preferences } from './prefs';
 import { SportIcon } from './SportIcon';
 import { Stage } from './Stage';
+import { usePhotos } from './usePhotos';
 import type { SetPreferences } from './usePreferences';
 import { useStory } from './useStory';
 import { useWorkout } from './useWorkout';
@@ -44,7 +45,8 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
   const [accountOpen, setAccountOpen] = useState(false);
   const pickRef = useRef<string | null>(null);
   const workout = useWorkout(picked);
-  const s = useStory(picked, workout.labels, prefs, setPrefs);
+  const photos = usePhotos(picked);
+  const s = useStory(picked, workout.labels, prefs, setPrefs, photos.chosen);
 
   const go = useCallback((next: Mode) => {
     startTransition(() => {
@@ -97,6 +99,7 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
           error={error}
           s={s}
           workout={workout}
+          photos={photos}
           onBack={() => go('browse')}
         />
 

@@ -1,5 +1,5 @@
 // Connect Strava, and a thin read-only proxy to it. One endou user links at most one Strava athlete and
-// each athlete links to at most one user. Activity lists and streams go straight back to the browser;
+// each athlete links to at most one user. Activity lists, streams and cover photos go straight back to the browser;
 // only the connection (athlete id, name, sealed tokens) is stored.
 
 import type { StravaActivity, StravaStreams } from '@endou/core/strava/types';
@@ -10,9 +10,11 @@ import { action, internalMutation, internalQuery, mutation, query, type ActionCt
 import { limits } from './limits';
 import { seal, unseal } from './lib/seal';
 import {
+  activityCover,
   activityStreams,
   athleteName,
   authorizeUrl,
+  type CoverPhoto,
   listActivities,
   revoke,
   SCOPE,
@@ -270,6 +272,12 @@ export const streams = action({
   args: { id: v.number() },
   handler: async (ctx, { id }): Promise<string> =>
     JSON.stringify(await read(ctx, 2, (token): Promise<StravaStreams> => activityStreams(token, id))),
+});
+
+/** The activity's Strava cover photo, fetched when the athlete opens Photos. Passed through, never stored. */
+export const coverPhoto = action({
+  args: { id: v.number() },
+  handler: (ctx, { id }): Promise<CoverPhoto | null> => read(ctx, 1, (token) => activityCover(token, id)),
 });
 
 /** Disconnect: revoke at Strava and delete the connection and lap roles. The account, preferences and subscription stay. */
