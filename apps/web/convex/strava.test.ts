@@ -316,7 +316,6 @@ describe('cover photo', () => {
     expect(cover?.type).toBe('image/jpeg');
     expect(new Uint8Array(cover!.bytes)).toEqual(PIXELS);
     expect(asked[1].init?.headers).toBeUndefined();
-    expect(asked[1].init?.redirect).toBe('manual');
   });
 
   test('is null for an activity without a photo', async () => {
@@ -347,6 +346,31 @@ describe('cover photo', () => {
     withPhoto(CDN, () => new Response(null, { status: 401 }));
     await expect(ann.action(api.strava.coverPhoto, { id: 11 })).rejects.toThrow('Could not get the photo');
     expect(await t.run((ctx) => ctx.db.query('stravaConnections').collect())).toHaveLength(1);
+  });
+
+  test('refuses a body over the limit with no length header, and an answer from elsewhere after a redirect', async () => {
+    const { ann } = await connected();
+    // Chunks with no content-length: reading stops once it passes the limit.
+    let pulled = 0;
+    const endless = () =>
+      new Response(
+        new ReadableStream({
+          pull(c) {
+            pulled++;
+            c.enqueue(new Uint8Array(100_000));
+          },
+        }),
+        { headers: { 'content-type': 'image/jpeg' } },
+      );
+    withPhoto(CDN, endless);
+    await expect(ann.action(api.strava.coverPhoto, { id: 11 })).rejects.toThrow('Could not get the photo');
+    expect(pulled).toBeLessThan(20);
+    withPhoto(CDN, () => {
+      const res = new Response(PIXELS, { headers: { 'content-type': 'image/jpeg' } });
+      Object.defineProperty(res, 'url', { value: 'https://evil.example.com/a.jpg' });
+      return res;
+    });
+    await expect(ann.action(api.strava.coverPhoto, { id: 11 })).rejects.toThrow('Could not get the photo');
   });
 
   test('needs a signed-in user with a connection', async () => {

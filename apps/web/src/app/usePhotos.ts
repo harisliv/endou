@@ -94,7 +94,13 @@ export function usePhotos(picked: Picked | null) {
     update((s) => ({ ...s, cover: 'loading' }));
     try {
       const blobs = await picked.covers();
-      const read = await Promise.all(blobs.map(toStoryPhoto));
+      const settled = await Promise.allSettled(blobs.map(toStoryPhoto));
+      const read = settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+      // A cover that can't be decoded must not leak the URLs of those that could.
+      if (read.length < settled.length) {
+        read.forEach((p) => URL.revokeObjectURL(p.src));
+        throw new Error('A Strava photo could not be read.');
+      }
       const covers = read
         .filter((p) => keep(p, from))
         .map((p): Photo => ({ ...p, id: p.src, source: 'strava', selected: false }));

@@ -192,16 +192,42 @@ export async function activityCover(token: string, id: number): Promise<CoverPho
   const address = activity.photos?.primary?.urls?.['600'];
   const url = address ? photoUrl(address) : null;
   if (!url) return null;
-  // No token here, and no following redirects to somewhere unchecked.
-  const res = await fetch(url, { redirect: 'manual' });
+  // No token here. Convex's runtime may follow redirects whatever the request asks, so the answer has to come
+  // from a photo host too.
+  const res = await fetch(url);
   const type = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
+  const from = res.url ? photoUrl(res.url) : url;
+  const ok =
+    res.ok && !!from && PHOTO_TYPES.includes(type) && Number(res.headers.get('content-length') ?? 0) <= PHOTO_MAX_BYTES;
+  const bytes = ok ? await readCapped(res, PHOTO_MAX_BYTES) : (await res.body?.cancel(), null);
   // Not 401 whatever the photo host answers: that would read as the athlete revoking access.
-  const unreadable = new StravaError('Could not get the photo from Strava.', 502);
-  if (!res.ok || !PHOTO_TYPES.includes(type)) throw unreadable;
-  if (Number(res.headers.get('content-length') ?? 0) > PHOTO_MAX_BYTES) throw unreadable;
-  const bytes = await res.arrayBuffer();
-  if (bytes.byteLength > PHOTO_MAX_BYTES) throw unreadable;
+  if (!bytes) throw new StravaError('Could not get the photo from Strava.', 502);
   return { bytes, type };
+}
+
+/** The body, or null as soon as it passes `max` bytes, without reading the rest: a length header can be missing. */
+async function readCapped(res: Response, max: number): Promise<ArrayBuffer | null> {
+  if (!res.body) return new ArrayBuffer(0);
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
+  return out.buffer;
 }
 
 export const athleteName = (t: TokenResponse) =>

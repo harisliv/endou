@@ -116,6 +116,9 @@ export function Stage({
     setExportState((e) => (e.kind === 'ready' || e.kind === 'done' ? { kind: 'idle' } : e));
   }, [story, format]);
 
+  // Another activity drops the photos chosen for this one, so their sheet closes with it.
+  useEffect(() => setPhotosOpen(false), [picked?.key]);
+
   // Leaving the story closes the sheets.
   useEffect(() => {
     if (mode !== 'browse') return;
