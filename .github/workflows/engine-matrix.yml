@@ -187,6 +187,35 @@ jobs:
           path: out
           retention-days: 3
 
+  # Collects a Test Lab run that already happened (a phone can sit in Test Lab's queue for longer than a
+  # job may wait), without starting a new one: [phones-fetch] with the run's folder in phones-fetch.txt.
+  phones-fetch:
+    if: contains(github.event.head_commit.message, '[phones-fetch]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Copy the results
+        run: |
+          mkdir -p out
+          while read -r dir; do
+            [ -z "$dir" ] && continue
+            gcloud storage ls -r "gs://$dir/" | grep -v '/$' | tee -a out/testlab-files.txt || true
+            mkdir -p "out/$(basename "$dir")"
+            gcloud storage cp -r "gs://$dir/*" "out/$(basename "$dir")/" || true
+          done < <(grep -v '^#' lab/matrix/ci/phones-fetch.txt)
+          find out \( -name '*.mp4' -o -name '*.apk' \) -delete
+          find out -name 'device-results.jsonl' -exec ls -la {} \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-phones-fetched
+          path: out
+          retention-days: 3
+
   summary:
     needs: [build, windows, macos, android, phones]
     if: always() && !cancelled() && needs.build.result == 'success'

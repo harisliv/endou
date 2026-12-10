@@ -1,0 +1,2 @@
+# Test Lab result folders to collect: <bucket>/<folder>, one per line.
+test-lab-ju2zspbjw10pq-jr1xyd97q6hnw/run-48548160658-1
