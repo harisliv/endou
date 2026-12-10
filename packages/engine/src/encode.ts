@@ -69,6 +69,13 @@ export async function h264Config(width: number, height: number, fps: number): Pr
   return null;
 }
 
+/**
+ * For the device matrix only: lets a run ask the encoder for Annex B packets (parameter sets inside the
+ * stream, which the muxer then reads itself) instead of the default, to see whether that is the one
+ * setting that works everywhere. The engine ships with exactly one of them.
+ */
+export const experiment: { avcFormat: 'avc' | 'annexb' } = { avcFormat: 'avc' };
+
 export class EncoderStallError extends Error {
   constructor(message: string) {
     super(message);
@@ -137,6 +144,7 @@ export async function createMp4Encoder({ width, height, fps, stallMs = STALL_MS 
     latencyMode: config.latencyMode,
     keyFrameInterval: 2,
     onEncoderConfig: (c) => {
+      if (experiment.avcFormat === 'annexb') (c as VideoEncoderConfig).avc = { format: 'annexb' };
       used = JSON.parse(JSON.stringify(c));
     },
     onEncodedPacket: (packet) => {

@@ -15,11 +15,13 @@
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
 import { CHECK_FRAMES, DEMO, FRAMES, LENGTH, storyInput, type EngineRunner } from './story';
 
-type EngineId = 'ours' | 'remotion';
+// 'ours-annexb' is our engine with the encoder asked for Annex B packets: a candidate for the one setting that works everywhere.
+type EngineId = 'ours' | 'remotion' | 'ours-annexb';
+const ENGINE_IDS: readonly string[] = ['ours', 'remotion', 'ours-annexb'];
 const params = new URLSearchParams(location.search);
 const auto = params.has('auto') || location.hash === '#auto';
 const label = params.get('label') ?? 'manual';
-const engines = (params.get('engines') ?? 'ours,remotion').split(',').filter((e): e is EngineId => e === 'ours' || e === 'remotion');
+const engines = (params.get('engines') ?? 'ours,remotion,ours-annexb').split(',').filter((e): e is EngineId => ENGINE_IDS.includes(e));
 const previewSeconds = Number(params.get('preview') ?? 8);
 const exportLimit = Number(params.get('limit') ?? 300);
 const only = params.get('tests')?.split(',') ?? null;
@@ -129,7 +131,21 @@ async function encoderProbe() {
       if (trial.supported) {
         let packets = 0;
         let error: string | null = null;
-        const enc = new VideoEncoder({ output: () => void packets++, error: (e) => void (error = e.message) });
+        const enc = new VideoEncoder({
+          output: (chunk, meta) => {
+            // The stream's own description of itself (profile, size), as the encoder hands it to a muxer.
+            const d = meta?.decoderConfig;
+            if (d && !trial.description) {
+              const raw = d.description;
+              const bytes = raw ? new Uint8Array(raw instanceof ArrayBuffer ? raw : (raw as ArrayBufferView).buffer, raw instanceof ArrayBuffer ? 0 : (raw as ArrayBufferView).byteOffset, raw.byteLength) : null;
+              trial.description = bytes ? Array.from(bytes.slice(0, 96), (b) => b.toString(16).padStart(2, '0')).join('') : 'none';
+              trial.described = { codec: d.codec, codedWidth: d.codedWidth, codedHeight: d.codedHeight };
+            }
+            if (!packets) trial.firstPacket = { type: chunk.type, bytes: chunk.byteLength };
+            packets++;
+          },
+          error: (e) => void (error = e.message),
+        });
         enc.configure(config);
         for (let i = 0; i < 30 && !error; i++) {
           ctx.fillStyle = `hsl(${i * 12} 80% 50%)`;
@@ -280,7 +296,7 @@ async function runEngine(engine: EngineId) {
   let runner: EngineRunner | null = null;
   try {
     const input = await storyInput();
-    runner = engine === 'ours' ? (await import('./ours')).createRunner(input) : await (await import('./remotion')).createRunner(input);
+    runner = engine === 'remotion' ? await (await import('./remotion')).createRunner(input) : (await import('./ours')).createRunner(input, engine === 'ours-annexb');
   } catch (e) {
     log(`${engine}: could not load: ${errorText(e)}`);
     await report('result', { engine, test: 'load', ok: false, error: errorText(e) });
@@ -353,14 +369,7 @@ async function runEngine(engine: EngineId) {
 
 async function main() {
   log(`${DEMO}, ${LENGTH} s · ${label} · ${engines.join(' then ')}`);
-  if (!params.has('chained')) {
-    await report('start', { device: await deviceInfo() });
-    if (wants('encoders')) {
-      const encoders = await encoderProbe();
-      log(`H.264 encoders: ${encoders.map((e) => `${e.name} ${e.works ? 'works' : 'NO'}`).join(', ')}`);
-      await report('result', { engine: 'device', test: 'encoders', encoders });
-    }
-  }
+  if (!params.has('chained')) await report('start', { device: await deviceInfo() });
   const [engine, ...rest] = engines;
   if (engine) await runEngine(engine);
   await queue;
@@ -372,6 +381,12 @@ async function main() {
     next.set('auto', '1');
     location.replace(`${location.pathname}?${next}`);
     return;
+  }
+  // Last, so a profile that jams the device's encoder cannot touch either engine's run.
+  if (wants('encoders')) {
+    const encoders = await encoderProbe();
+    log(`H.264 encoders: ${encoders.map((e) => `${e.name} ${e.works ? 'works' : 'NO'}`).join(', ')}`);
+    await report('result', { engine: 'device', test: 'encoders', encoders });
   }
   await report('done');
   await queue;

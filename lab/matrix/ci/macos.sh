@@ -45,8 +45,8 @@ UDID=$(xcrun simctl list devices available -j | node -e "
 if [ -z "$UDID" ]; then
   echo "No iOS 26 simulator on this runner" | tee -a "$OUT/macos-setup.txt"
 else
-  # An export that stalls in the simulator stalls for good; two minutes is enough to see it.
-  QUERY="$QUERY&limit=120"
+  # An export that stalls in the simulator stalls for good; one minute is enough to see it.
+  QUERY="$QUERY&limit=60"
   xcrun simctl boot "$UDID"
   open -a Simulator
   xcrun simctl bootstatus "$UDID" -b | tail -1

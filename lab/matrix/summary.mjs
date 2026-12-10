@@ -84,7 +84,7 @@ function gzBytes(name) {
 
 // ---------- per target, per engine ----------
 
-const ENGINES = ['ours', 'remotion'];
+const ENGINES = ['ours', 'remotion', 'ours-annexb'];
 const peak = (xs) => (xs.length ? Math.max(...xs) : null);
 
 function engineSummary(t, engine) {
@@ -186,11 +186,12 @@ for (const r of summary) {
   for (const e of ENGINES) {
     const s = r.engines[e];
     if (!s) {
-      md += `| ${r.label} | ${e} | did not run | | | | | | | | | |\n`;
+      if (e !== 'ours-annexb') md += `| ${r.label} | ${e} | did not run | | | | | | | | | |\n`;
       continue;
     }
     const x = s.export;
-    const mem = s.memory.peakAppPssMB ?? s.memory.peakRssMB ?? s.memory.peakHeapMB;
+    // On a phone only the page's own heap can be read; the app's number leaves out the web view's processes.
+    const mem = r.shell?.kind === 'android-webview' ? s.memory.peakHeapMB : (s.memory.peakRssMB ?? s.memory.peakHeapMB);
     md += `| ${r.label} | ${e} | ${s.startup ? (s.startup.ok ? `ok ${s.startup.ms} ms` : `NO: ${s.startup.reason}`) : '–'} | ${x ? (x.ok ? 'ok' : `NO: ${x.error ?? JSON.stringify(x.file)}`) : s.finished ? '–' : 'did not finish'} | ${x?.realtime ? `${x.seconds} s (${x.realtime}×)` : '–'} | ${x?.MB ? `${x.MB} MB ${x.file?.codec ?? ''}` : '–'} | ${yes(s.playback?.ok)} | ${s.preview ? (s.preview.ok ? `${s.preview.fps} fps` : `NO: ${s.preview.error}`) : '–'} | ${s.preview?.screen ? `${s.preview.screen.late} of ${s.preview.screen.frames}, worst ${s.preview.screen.worstMs} ms` : '–'} | ${s.downloads ? `${mb(s.downloads.ownBytes)} MB (${mb(s.downloads.ownGzip)})${s.downloads.otherFiles ? ` + ${s.downloads.otherFiles} from other sites` : ''}` : '–'} | ${mem ?? '–'} MB | ${lookCell(r.look.vsRef?.[e])} |\n`;
   }
   md += `| ${r.label} | Remotion vs ours | | | | | | | | | | ${lookCell(r.look.remotionVsOurs)} |\n`;
