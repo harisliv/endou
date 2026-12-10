@@ -18,6 +18,9 @@ import { circlePath, linePath, roundRectPath, type Node, type Scene, type Text }
 import { pathAbs } from '../pathAbs';
 import { BOX_MARGIN, face, lineOfRuns, measure, textBox, type Run } from '../text';
 
+/** The faces the story draws with: load their metrics (text.ts `loadMetrics`) before building it. */
+export const LAP_TRACK_FACES = ['space-grotesk-400', 'space-grotesk-500', 'space-grotesk-600', 'space-grotesk-700'];
+
 export type LapTrackProps = {
   activity: Activity;
   theme: Theme;
@@ -531,7 +534,7 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
     height: HEIGHT,
     fps: FPS,
     frames: pc.durationFrames,
-    faces: ['space-grotesk-400', 'space-grotesk-500', 'space-grotesk-600', 'space-grotesk-700'],
+    faces: LAP_TRACK_FACES,
     sceneAt(frame) {
       const state = lapFrameState(frame, tl);
       const onTotals = state.phase === 'totals';

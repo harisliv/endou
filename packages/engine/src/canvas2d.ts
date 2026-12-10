@@ -18,7 +18,7 @@
 
 import type { Clip, Group, Node, Paint, Text } from './drawlist';
 import { face, glyphRun, measure } from './text';
-import { cssFamily, loadFaces } from './fonts';
+import { cssFamily, fontString, loadFaces } from './fonts';
 
 const BLEND = { normal: 'source-over', screen: 'screen', multiply: 'multiply', plus: 'lighter' } as const;
 
@@ -228,16 +228,16 @@ function checkFaces(ids: string[]) {
   const out: Record<string, { loaded: boolean; widthError: number }> = {};
   for (const id of ids) {
     const f = face(id);
-    c.font = `${f.weight} 100px ${cssFamily(id)}`;
+    c.font = fontString(id, 100);
     const painted = c.measureText(FONT_SAMPLE).width;
     // What the browser paints with when a family is missing: a loaded face must not measure like it,
     // unless it measures exactly like our own numbers (a fallback as wide as the face is not a miss).
-    c.font = `${f.weight} 100px "endou-no-such-face"`;
+    c.font = fontString(id, 100).replace(cssFamily(id), '"endou-no-such-face"');
     const missing = c.measureText(FONT_SAMPLE).width;
     const ours = measure(f, FONT_SAMPLE, 100);
     const widthError = Math.abs(painted - ours) / ours;
     out[id] = {
-      loaded: document.fonts.check(`${f.weight} 100px ${cssFamily(id)}`) && (Math.abs(painted - missing) > 1 || widthError < 0.005),
+      loaded: document.fonts.check(fontString(id, 100)) && (Math.abs(painted - missing) > 1 || widthError < 0.005),
       widthError: +widthError.toFixed(4),
     };
   }
@@ -430,7 +430,7 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
       const fkey = `${n.face}\u0001${n.size}`;
       let font = fontStrings.get(fkey);
       if (!font) {
-        font = `${face(n.face).weight} ${n.size}px ${cssFamily(n.face)}`;
+        font = fontString(n.face, n.size);
         fontStrings.set(fkey, font);
       }
       run = { ...glyphRun(face(n.face), n.text, n.size, n.tracking ?? 0), font };

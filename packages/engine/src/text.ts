@@ -1,20 +1,24 @@
 // Text layout from font metrics: fixed boxes, no flexbox, no browser measuring.
 //
-// Widths come from fonts/metrics.json (advance widths and kerning read out of the font files by
+// Widths come from fonts/metrics/<family>.json (advance widths and kerning read out of the font files by
 // scripts/font-metrics.mjs), so the layout is the same in every browser and in Node. Rules (plan §1):
 // - every text has a box with a fixed position and width; it never pushes anything else around;
 // - text that doesn't fit shrinks in steps down to the box's minimum size, then ends in an ellipsis;
 // - a line can mix runs of different faces and sizes and is still one box;
 // - a stack is a list of fixed-height rows; a row that would fall outside is left out;
 // - characters a face doesn't have are dropped before layout, so nothing paints in a system font.
+//
+// Metrics load per family, on demand: `await loadMetrics(ids)` (fonts.ts) before laying out a scene;
+// from then on everything here is synchronous.
 
-import metrics from '../fonts/metrics.json' with { type: 'json' };
 import type { Paint, Text } from './drawlist';
+import { FACE_FAMILY, FAMILY_METRICS, FACE_IDS } from './fontFiles';
 
 export type Face = {
   id: string;
   family: string;
   weight: number;
+  style: 'normal' | 'italic';
   file: string;
   /** Per em. */
   ascent: number;
@@ -30,6 +34,7 @@ export type Face = {
 type RawFace = {
   family: string;
   weight: number;
+  style: 'normal' | 'italic';
   file: string;
   unitsPerEm: number;
   ascent: number;
@@ -42,7 +47,8 @@ type RawFace = {
 };
 
 const FACES = new Map<string, Face>();
-for (const [id, raw] of Object.entries(metrics as unknown as Record<string, RawFace>)) {
+
+function addFace(id: string, raw: RawFace) {
   const u = raw.unitsPerEm;
   const advance = new Map<string, number>();
   Array.from(raw.chars).forEach((c, i) => advance.set(c, raw.advances[i] / u));
@@ -52,6 +58,7 @@ for (const [id, raw] of Object.entries(metrics as unknown as Record<string, RawF
     id,
     family: raw.family,
     weight: raw.weight,
+    style: raw.style,
     file: raw.file,
     ascent: raw.ascent / u,
     descent: raw.descent / u,
@@ -62,13 +69,40 @@ for (const [id, raw] of Object.entries(metrics as unknown as Record<string, RawF
   });
 }
 
-export function face(id: string): Face {
-  const f = FACES.get(id);
-  if (!f) throw new Error(`No bundled font face "${id}"`);
-  return f;
+const families = new Map<string, Promise<void>>();
+
+/** Loads the metrics of these faces' families (each family once). Works in a browser and in Node. */
+export function loadMetrics(ids: readonly string[]): Promise<void> {
+  const wanted = new Set<string>();
+  for (const id of ids) {
+    const family = FACE_FAMILY[id];
+    if (!family) throw new Error(`No bundled font face "${id}"`);
+    wanted.add(family);
+  }
+  return Promise.all(
+    [...wanted].map((family) => {
+      let p = families.get(family);
+      if (!p) {
+        p = FAMILY_METRICS[family]().then((m) => {
+          for (const [id, raw] of Object.entries(m.default as Record<string, RawFace>)) addFace(id, raw);
+        });
+        p.catch(() => families.delete(family));
+        families.set(family, p);
+      }
+      return p;
+    }),
+  ).then(() => undefined);
 }
 
-export const faceIds = () => [...FACES.keys()];
+export function face(id: string): Face {
+  const f = FACES.get(id);
+  if (f) return f;
+  if (FACE_FAMILY[id]) throw new Error(`Font face "${id}" is bundled but its metrics are not loaded: await loadMetrics([...]) with it first`);
+  throw new Error(`No bundled font face "${id}"`);
+}
+
+/** Every bundled face, loaded or not. */
+export const faceIds = (): readonly string[] => FACE_IDS;
 
 /** The share of a box kept free, to absorb small differences in how browsers paint glyphs. */
 export const BOX_MARGIN = 0.03;

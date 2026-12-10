@@ -1,24 +1,38 @@
-// Build step: reads every bundled font file and writes fonts/metrics.json, the advance widths, kerning
-// pairs and line metrics the text layout measures with. The layout never asks a browser how wide text is
-// (plan §1, "Widths come from the font files"), so every device makes the same line breaks.
+// Build step: reads every bundled font file and writes the advance widths, kerning pairs and line metrics
+// the text layout measures with. The layout never asks a browser how wide text is (plan §1, "Widths come
+// from the font files"), so every device makes the same line breaks.
 //
 //   node scripts/font-metrics.mjs        (from packages/engine; rerun after adding or changing a font file)
+//
+// A font file is fonts/<family>-latin-<weight>.woff2, or …-<weight>-italic.woff2, and its face id is
+// "<family>-<weight>" or "<family>-<weight>-italic" (space-grotesk-700, instrument-serif-400-italic).
+// Writes:
+//   fonts/metrics/<family>.json   one file per family, so a scene only downloads the families it uses;
+//   src/fontFiles.ts              the face ids, each face's file URL and each family's metrics loader.
 //
 // Ligatures and contextual forms are left out on purpose: the backend paints glyph by glyph at these
 // positions, so a browser never gets the chance to substitute them.
 
-import { readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as fontkit from 'fontkit';
 
-const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'fonts');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dir = join(root, 'fonts');
 const NO_SUBSTITUTION = { liga: false, clig: false, calt: false, dlig: false, rlig: false, kern: true };
+/** Invisible format characters (soft hyphen, zero-width spaces and joiners, BOM): shaping gives them no width. */
+const IGNORABLE = (cp) => cp === 0xad || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x2028 && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x206f) || cp === 0xfeff;
+const WEIGHT_NAMES = / (Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black|Italic)$/;
 
-const faces = {};
+/** family slug → { face id → metrics } */
+const families = {};
+const files = [];
 for (const file of readdirSync(dir).filter((f) => f.endsWith('.woff2')).sort()) {
-  const m = /^(.*)-latin-(\d+)\.woff2$/.exec(file);
+  const m = /^(.*)-latin-(\d+)(-italic)?\.woff2$/.exec(file);
   if (!m) throw new Error(`Unexpected font file name: ${file}`);
+  const [, slug, weight, italic = ''] = m;
+  const id = `${slug}-${weight}${italic}`;
   const font = fontkit.openSync(join(dir, file));
   const os2 = font['OS/2'];
   // The line metrics a browser uses: OS/2 typo metrics when the font asks for them, else hhea.
@@ -27,8 +41,10 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.woff2')).sort()) 
   const descent = typo ? -os2.typoDescender : -font.hhea.descent;
   const lineGap = typo ? os2.typoLineGap : font.hhea.lineGap;
 
-  // Printable characters only: no controls, no combining marks.
-  const cps = font.characterSet.filter((cp) => cp >= 0x20 && cp !== 0x7f && !(cp >= 0x300 && cp <= 0x36f)).sort((a, b) => a - b);
+  // Printable characters only: no controls, no combining marks, no invisible format characters.
+  const cps = font.characterSet
+    .filter((cp) => cp >= 0x20 && cp !== 0x7f && !(cp >= 0x300 && cp <= 0x36f) && !IGNORABLE(cp))
+    .sort((a, b) => a - b);
   const chars = cps.map((cp) => String.fromCodePoint(cp));
   const advances = cps.map((cp) => font.glyphForCodePoint(cp).advanceWidth);
 
@@ -46,10 +62,14 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.woff2')).sort()) 
     }
   }
 
-  faces[`${m[1]}-${m[2]}`] = {
-    // A static instance keeps the variable font's default name ("Space Grotesk Light"); the weight is ours.
-    family: font.familyName.replace(/ (Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black)$/, ''),
-    weight: Number(m[2]),
+  // A static instance of a variable font keeps the default instance's name ("Archivo SemiBold Medium");
+  // the family is what is left without the style words, and the weight and style are ours.
+  let family = font.familyName;
+  while (WEIGHT_NAMES.test(family)) family = family.replace(WEIGHT_NAMES, '');
+  (families[slug] ??= {})[id] = {
+    family,
+    weight: Number(weight),
+    style: italic ? 'italic' : 'normal',
     file,
     unitsPerEm: font.unitsPerEm,
     ascent,
@@ -60,8 +80,48 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.woff2')).sort()) 
     advances,
     kern,
   };
+  files.push({ id, slug, file });
   console.log(`${file}: ${chars.length} characters, ${pairs} kerning pairs, ascent ${ascent} descent ${descent} gap ${lineGap} of ${font.unitsPerEm}${typo ? ' (typo metrics)' : ''}`);
 }
 
-writeFileSync(join(dir, 'metrics.json'), JSON.stringify(faces) + '\n');
-console.log(`Wrote ${Object.keys(faces).length} faces to fonts/metrics.json`);
+const out = join(dir, 'metrics');
+rmSync(out, { recursive: true, force: true });
+rmSync(join(dir, 'metrics.json'), { force: true });
+mkdirSync(out);
+let total = 0;
+for (const [slug, faces] of Object.entries(families)) {
+  const json = JSON.stringify(faces) + '\n';
+  total += Buffer.byteLength(json);
+  writeFileSync(join(out, `${slug}.json`), json);
+}
+
+const q = (s) => `'${s}'`;
+const ts = `// Generated by scripts/font-metrics.mjs from the files in fonts/. Do not edit; rerun \`pnpm --filter @endou/engine run metrics\`.
+//
+// \`new URL(…, import.meta.url)\` and \`import(…)\` with literal paths are how the bundler finds and ships each
+// file. Nothing is fetched until a scene asks for its faces (fonts.ts).
+
+/** Every bundled face id. */
+export const FACE_IDS = [
+${files.map((f) => `  ${q(f.id)},`).join('\n')}
+] as const;
+
+export type FaceId = (typeof FACE_IDS)[number];
+
+/** The font file of each face. */
+export const FACE_FILES: Record<string, string> = {
+${files.map((f) => `  ${q(f.id)}: new URL('../fonts/${f.file}', import.meta.url).href,`).join('\n')}
+};
+
+/** The family each face's metrics live in (fonts/metrics/<family>.json). */
+export const FACE_FAMILY: Record<string, string> = {
+${files.map((f) => `  ${q(f.id)}: ${q(f.slug)},`).join('\n')}
+};
+
+/** Loads one family's metrics. */
+export const FAMILY_METRICS: Record<string, () => Promise<{ default: unknown }>> = {
+${Object.keys(families).map((slug) => `  ${q(slug)}: () => import('../fonts/metrics/${slug}.json', { with: { type: 'json' } }),`).join('\n')}
+};
+`;
+writeFileSync(join(root, 'src', 'fontFiles.ts'), ts);
+console.log(`Wrote ${files.length} faces in ${Object.keys(families).length} families to fonts/metrics/ (${(total / 1024).toFixed(0)} kB) and src/fontFiles.ts`);

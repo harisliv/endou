@@ -3,12 +3,13 @@
 import { exportScene, renderStill } from '@endou/engine/export';
 import { createPlayer } from '@endou/engine/player';
 import { startupCheck } from '@endou/engine/startup';
-import { lapTrackScene } from '@endou/engine/stories/lapTrack';
+import { LAP_TRACK_FACES, lapTrackScene } from '@endou/engine/stories/lapTrack';
 import { textNodes } from '@endou/engine/drawlist';
-import { textExtent } from '@endou/engine/text';
+import { loadMetrics, textExtent } from '@endou/engine/text';
 import type { EngineRunner, StoryInput } from './story';
 
-export function createRunner(input: StoryInput): EngineRunner {
+export async function createRunner(input: StoryInput): Promise<EngineRunner> {
+  await loadMetrics(LAP_TRACK_FACES);
   const scene = lapTrackScene(input);
   return {
     async startup() {

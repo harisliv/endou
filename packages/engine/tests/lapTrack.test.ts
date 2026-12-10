@@ -2,7 +2,7 @@
 // and fail when any text leaves the box its layout promised. Runs in Node with no browser, because the
 // engine measures text from the font files' own numbers.
 
-import { describe, expect, test } from 'vite-plus/test';
+import { beforeAll, describe, expect, test } from 'vite-plus/test';
 import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
 import type { Activity } from '@endou/core/model';
 import { themeFor } from '@endou/core/story/themes';
@@ -10,8 +10,8 @@ import { STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { buildActivity } from '@endou/core/strava/group';
 import { demoActivities, demoStreams } from '@endou/story/strava/demo';
 import { textNodes, type Node } from '../src/drawlist';
-import { lapTrackScene } from '../src/stories/lapTrack';
-import { textExtent } from '../src/text';
+import { LAP_TRACK_FACES, lapTrackScene } from '../src/stories/lapTrack';
+import { loadMetrics, textExtent } from '../src/text';
 
 async function demo(name: string): Promise<Activity> {
   const { activities } = await demoActivities();
@@ -46,6 +46,8 @@ function overflows(s: ReturnType<typeof scene>) {
   }
   return bad;
 }
+
+beforeAll(() => loadMetrics(LAP_TRACK_FACES));
 
 describe('lap story on the track', () => {
   test.each(STORY_LENGTHS)('no text leaves its box at %i s', async (length) => {

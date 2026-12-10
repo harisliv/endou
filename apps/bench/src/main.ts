@@ -295,7 +295,7 @@ async function runEngine(engine: EngineId) {
   let runner: EngineRunner | null = null;
   try {
     const input = await storyInput();
-    runner = engine === 'remotion' ? await (await import('./remotion')).createRunner(input) : (await import('./ours')).createRunner(input);
+    runner = engine === 'remotion' ? await (await import('./remotion')).createRunner(input) : await (await import('./ours')).createRunner(input);
   } catch (e) {
     log(`${engine}: could not load: ${errorText(e)}`);
     await report('result', { engine, test: 'load', ok: false, error: errorText(e) });
