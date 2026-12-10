@@ -84,6 +84,7 @@ function gzBytes(name) {
 
 // ---------- per target, per engine ----------
 
+// 'ours-annexb' only appears in results from before Annex B became the engine's one encoder path.
 const ENGINES = ['ours', 'remotion', 'ours-annexb'];
 const peak = (xs) => (xs.length ? Math.max(...xs) : null);
 

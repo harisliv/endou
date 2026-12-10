@@ -3,8 +3,8 @@
 // WebCodecs `VideoEncoder` encodes and Mediabunny muxes. Frames go through Mediabunny's
 // `VideoSampleSource`, whose encoder wrapper already works around real browser bugs (Firefox's doubled
 // SPS byte and shifted timestamps, Chrome reclaiming idle encoders). What matters stays in our hands:
-//   - one config everywhere (plan §2): H.264 Constrained Baseline, level 4.0, 10 Mbps. High and Main
-//     stall on iOS, so no device gets them;
+//   - one config everywhere (plan §2): H.264 Constrained Baseline, level 4.0, 10 Mbps, Annex B packets.
+//     High and Main stall on iOS, so no device gets them;
 //   - backpressure: every add is awaited, so at most a few 8 MB frames are in flight;
 //   - stalls: a watchdog turns an encoder that silently stops into an error. No retry with another config.
 
@@ -25,7 +25,7 @@ export type EncoderConfig = {
   framerate: number;
   latencyMode: 'quality';
   hardwareAcceleration: 'prefer-hardware' | 'no-preference';
-  avc: { format: 'avc' };
+  avc: { format: 'annexb' };
 };
 
 const errorText = (e: unknown) => String((e as Error)?.message ?? e);
@@ -57,7 +57,7 @@ export async function h264Config(width: number, height: number, fps: number): Pr
       framerate: fps,
       latencyMode: 'quality', // 'realtime' may drop frames; an export must keep every one
       hardwareAcceleration,
-      avc: { format: 'avc' }, // length-prefixed NALUs plus a description, what MP4 needs
+      avc: { format: 'annexb' }, // the same format the encoder is configured with below
     };
     try {
       const res = await timeout(VideoEncoder.isConfigSupported(config), 5000, 'isConfigSupported');
@@ -68,13 +68,6 @@ export async function h264Config(width: number, height: number, fps: number): Pr
   }
   return null;
 }
-
-/**
- * For the device matrix only: lets a run ask the encoder for Annex B packets (parameter sets inside the
- * stream, which the muxer then reads itself) instead of the default, to see whether that is the one
- * setting that works everywhere. The engine ships with exactly one of them.
- */
-export const experiment: { avcFormat: 'avc' | 'annexb' } = { avcFormat: 'avc' };
 
 export class EncoderStallError extends Error {
   constructor(message: string) {
@@ -144,7 +137,10 @@ export async function createMp4Encoder({ width, height, fps, stallMs = STALL_MS 
     latencyMode: config.latencyMode,
     keyFrameInterval: 2,
     onEncoderConfig: (c) => {
-      if (experiment.avcFormat === 'annexb') (c as VideoEncoderConfig).avc = { format: 'annexb' };
+      // Annex B packets: the SPS and PPS travel inside the stream and the muxer writes the MP4's
+      // description from them. Firefox on Windows hands back a malformed description with 'avc', and
+      // files muxed from it play at 16×32; Annex B worked on all 12 matrix targets.
+      (c as VideoEncoderConfig).avc = { format: 'annexb' };
       used = JSON.parse(JSON.stringify(c));
     },
     onEncodedPacket: (packet) => {

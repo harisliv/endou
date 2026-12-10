@@ -15,13 +15,12 @@
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
 import { CHECK_FRAMES, DEMO, FRAMES, LENGTH, storyInput, type EngineRunner } from './story';
 
-// 'ours-annexb' is our engine with the encoder asked for Annex B packets: a candidate for the one setting that works everywhere.
-type EngineId = 'ours' | 'remotion' | 'ours-annexb';
-const ENGINE_IDS: readonly string[] = ['ours', 'remotion', 'ours-annexb'];
+type EngineId = 'ours' | 'remotion';
+const ENGINE_IDS: readonly string[] = ['ours', 'remotion'];
 const params = new URLSearchParams(location.search);
 const auto = params.has('auto') || location.hash === '#auto';
 const label = params.get('label') ?? 'manual';
-const engines = (params.get('engines') ?? 'ours,remotion,ours-annexb').split(',').filter((e): e is EngineId => ENGINE_IDS.includes(e));
+const engines = (params.get('engines') ?? 'ours,remotion').split(',').filter((e): e is EngineId => ENGINE_IDS.includes(e));
 const previewSeconds = Number(params.get('preview') ?? 8);
 const exportLimit = Number(params.get('limit') ?? 300);
 const only = params.get('tests')?.split(',') ?? null;
@@ -296,7 +295,7 @@ async function runEngine(engine: EngineId) {
   let runner: EngineRunner | null = null;
   try {
     const input = await storyInput();
-    runner = engine === 'remotion' ? await (await import('./remotion')).createRunner(input) : (await import('./ours')).createRunner(input, engine === 'ours-annexb');
+    runner = engine === 'remotion' ? await (await import('./remotion')).createRunner(input) : (await import('./ours')).createRunner(input);
   } catch (e) {
     log(`${engine}: could not load: ${errorText(e)}`);
     await report('result', { engine, test: 'load', ok: false, error: errorText(e) });

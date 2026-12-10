@@ -6,7 +6,8 @@
 import { circlePath, type Node, type Scene } from './drawlist';
 import { exportScene, probeVideo } from './export';
 
-export const ENGINE_VERSION = 1;
+/** Cached startup results are keyed by this; bump it whenever the export path changes. 2: Annex B packets. */
+export const ENGINE_VERSION = 2;
 const FPS = 30;
 const FRAMES = 60;
 const FACE = 'space-grotesk-700';

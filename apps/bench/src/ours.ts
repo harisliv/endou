@@ -1,6 +1,5 @@
 // Our engine's side of the bench.
 
-import { experiment } from '@endou/engine/encode';
 import { exportScene, renderStill } from '@endou/engine/export';
 import { createPlayer } from '@endou/engine/player';
 import { startupCheck } from '@endou/engine/startup';
@@ -9,9 +8,8 @@ import { textNodes } from '@endou/engine/drawlist';
 import { textExtent } from '@endou/engine/text';
 import type { EngineRunner, StoryInput } from './story';
 
-export function createRunner(input: StoryInput, annexB = false): EngineRunner {
+export function createRunner(input: StoryInput): EngineRunner {
   const scene = lapTrackScene(input);
-  experiment.avcFormat = annexB ? 'annexb' : 'avc';
   return {
     async startup() {
       const r = await startupCheck({ force: true });
