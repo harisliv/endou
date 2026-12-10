@@ -230,12 +230,15 @@ function checkFaces(ids: string[]) {
     const f = face(id);
     c.font = `${f.weight} 100px ${cssFamily(id)}`;
     const painted = c.measureText(FONT_SAMPLE).width;
-    c.font = `${f.weight} 100px monospace`;
-    const mono = c.measureText(FONT_SAMPLE).width;
+    // What the browser paints with when a family is missing: a loaded face must not measure like it,
+    // unless it measures exactly like our own numbers (a fallback as wide as the face is not a miss).
+    c.font = `${f.weight} 100px "endou-no-such-face"`;
+    const missing = c.measureText(FONT_SAMPLE).width;
     const ours = measure(f, FONT_SAMPLE, 100);
+    const widthError = Math.abs(painted - ours) / ours;
     out[id] = {
-      loaded: document.fonts.check(`${f.weight} 100px ${cssFamily(id)}`) && Math.abs(painted - mono) > 20,
-      widthError: +(Math.abs(painted - ours) / ours).toFixed(4),
+      loaded: document.fonts.check(`${f.weight} 100px ${cssFamily(id)}`) && (Math.abs(painted - missing) > 1 || widthError < 0.005),
+      widthError: +widthError.toFixed(4),
     };
   }
   return out;

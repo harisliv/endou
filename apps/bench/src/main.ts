@@ -21,6 +21,7 @@ const auto = params.has('auto') || location.hash === '#auto';
 const label = params.get('label') ?? 'manual';
 const engines = (params.get('engines') ?? 'ours,remotion').split(',').filter((e): e is EngineId => e === 'ours' || e === 'remotion');
 const previewSeconds = Number(params.get('preview') ?? 8);
+const exportLimit = Number(params.get('limit') ?? 300);
 const only = params.get('tests')?.split(',') ?? null;
 const wants = (test: string) => !only || only.includes(test);
 
@@ -103,6 +104,62 @@ async function deviceInfo() {
     canvasLetterSpacing: !!ctx && 'letterSpacing' in ctx,
     visibility: document.visibilityState,
   };
+}
+
+// ---------- which H.264 encoders really work here ----------
+
+/**
+ * Feeds 30 frames to the device's H.264 encoder at three profiles and counts what comes out. A browser can
+ * say a profile is supported and then never return a frame, with no error; this shows it. Baseline is
+ * what our engine uses, High is what Remotion picks.
+ */
+async function encoderProbe() {
+  if (typeof VideoEncoder === 'undefined') return [{ name: 'none', error: 'no VideoEncoder' }];
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1920;
+  const ctx = canvas.getContext('2d')!;
+  const out: Record<string, unknown>[] = [];
+  for (const [name, codec, bitrate] of [['baseline', 'avc1.424028', 10_000_000], ['main', 'avc1.4d0028', 6_111_000], ['high', 'avc1.640028', 6_111_000]] as const) {
+    const config: VideoEncoderConfig = { codec, width: 1080, height: 1920, framerate: 30, bitrate, avc: { format: 'avc' } };
+    const trial: Record<string, unknown> = { name, codec };
+    const t0 = performance.now();
+    try {
+      trial.supported = (await VideoEncoder.isConfigSupported(config)).supported ?? false;
+      if (trial.supported) {
+        let packets = 0;
+        let error: string | null = null;
+        const enc = new VideoEncoder({ output: () => void packets++, error: (e) => void (error = e.message) });
+        enc.configure(config);
+        for (let i = 0; i < 30 && !error; i++) {
+          ctx.fillStyle = `hsl(${i * 12} 80% 50%)`;
+          ctx.fillRect(0, 0, 1080, 1920);
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(i * 20, 400, 300, 300);
+          const frame = new VideoFrame(canvas, { timestamp: i * 33_333, duration: 33_333 });
+          enc.encode(frame, { keyFrame: i === 0 });
+          frame.close();
+          await new Promise((r) => setTimeout(r, 10));
+        }
+        const flushed = await Promise.race([enc.flush().then(() => true, () => false), new Promise<false>((r) => setTimeout(() => r(false), 6000))]);
+        trial.packets = packets;
+        trial.flushed = flushed;
+        trial.error = error;
+        trial.works = flushed && packets === 30 && !error;
+        try {
+          enc.close();
+        } catch {
+          /* already closed */
+        }
+      } else trial.works = false;
+    } catch (e) {
+      trial.error = errorText(e);
+      trial.works = false;
+    }
+    trial.ms = Math.round(performance.now() - t0);
+    out.push(trial);
+  }
+  return out;
 }
 
 // ---------- reading an export back ----------
@@ -242,12 +299,19 @@ async function runEngine(engine: EngineId) {
 
   const exported = await step('export', async () => {
     let last = 0;
-    const out = await r.exportVideo((p) => {
-      if (p - last >= 0.1) {
-        last = p;
-        log(`${engine}: export ${Math.round(p * 100)}%`);
-      }
-    });
+    let reached = 0;
+    // An export that never ends would hide everything after it, so it gets a limit; the report says how far it got.
+    const out = await Promise.race([
+      r.exportVideo((p) => {
+        reached = p;
+        if (p - last >= 0.1) {
+          last = p;
+          log(`${engine}: export ${Math.round(p * 100)}%`);
+          void report('progress', { engine, percent: Math.round(p * 100), heapMB: heapMB() });
+        }
+      }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`The export did not finish in ${exportLimit} s; it reached ${Math.round(reached * 100)}%.`)), exportLimit * 1000)),
+    ]);
     const file = await inspect(out.blob).catch((e) => ({ error: errorText(e) }));
     const right = 'frames' in file && file.frames === FRAMES && Math.abs(file.duration - LENGTH) < 0.1 && file.width === 1080 && file.height === 1920;
     log(`${engine}: exported ${(out.blob.size / 1e6).toFixed(1)} MB in ${(out.ms / 1000).toFixed(1)} s (${(LENGTH / (out.ms / 1000)).toFixed(2)}× real time)`);
@@ -289,7 +353,14 @@ async function runEngine(engine: EngineId) {
 
 async function main() {
   log(`${DEMO}, ${LENGTH} s · ${label} · ${engines.join(' then ')}`);
-  if (!params.has('chained')) await report('start', { device: await deviceInfo() });
+  if (!params.has('chained')) {
+    await report('start', { device: await deviceInfo() });
+    if (wants('encoders')) {
+      const encoders = await encoderProbe();
+      log(`H.264 encoders: ${encoders.map((e) => `${e.name} ${e.works ? 'works' : 'NO'}`).join(', ')}`);
+      await report('result', { engine: 'device', test: 'encoders', encoders });
+    }
+  }
   const [engine, ...rest] = engines;
   if (engine) await runEngine(engine);
   await queue;
@@ -306,6 +377,10 @@ async function main() {
   await queue;
   log('done');
 }
+
+// Errors nobody caught are part of the result too.
+window.addEventListener('error', (e) => void report('page-error', { message: e.message, source: `${e.filename}:${e.lineno}` }));
+window.addEventListener('unhandledrejection', (e) => void report('page-error', { message: errorText(e.reason) }));
 
 if (auto) void main();
 else {

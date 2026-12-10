@@ -6,7 +6,7 @@ set -u
 OUT=out
 mkdir -p "$OUT" profiles
 HERE="$(pwd -W)"
-QUERY="tests=${TESTS:-startup,export,playback,stills,preview}&preview=8"
+QUERY="tests=${TESTS:-encoders,startup,export,playback,stills,preview}&preview=8"
 
 powershell -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).Caption; (Get-CimInstance Win32_VideoController).Name; try { Install-WindowsFeature Server-Media-Foundation | Format-List Success,RestartNeeded,ExitCode } catch { 'Media Foundation: ' + \$_.Exception.Message }" 2>&1 | tee "$OUT/windows-setup.txt"
 reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge" //v HideFirstRunExperience //t REG_DWORD //d 1 //f >/dev/null 2>&1 || true

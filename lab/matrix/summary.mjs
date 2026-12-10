@@ -160,6 +160,8 @@ for (const t of [...targets.values()].sort((a, b) => a.label.localeCompare(b.lab
   const row = {
     label: t.label, device: t.device, shell: t.shell,
     done: t.messages.some((m) => m.id === 'done'),
+    encoders: t.messages.find((m) => m.test === 'encoders')?.encoders ?? null,
+    pageErrors: t.messages.filter((m) => m.id === 'page-error').map((m) => m.message).slice(0, 5),
     engines: Object.fromEntries(ENGINES.map((e) => [e, engineSummary(t, e)])),
     look: {
       // Today's look against the port, on this same browser.
@@ -193,6 +195,13 @@ for (const r of summary) {
   }
   md += `| ${r.label} | Remotion vs ours | | | | | | | | | | ${lookCell(r.look.remotionVsOurs)} |\n`;
 }
+md += '\n';
+md += '| target | H.264 Baseline | Main | High |\n|---|---|---|---|\n';
+const enc = (r, name) => {
+  const e = r.encoders?.find((x) => x.name === name);
+  return !e ? '–' : e.works ? 'works' : !e.supported ? 'not offered' : e.error ? `error: ${e.error}` : `offered, ${e.packets ?? 0} of 30 frames came out`;
+};
+for (const r of summary) md += `| ${r.label} | ${enc(r, 'baseline')} | ${enc(r, 'main')} | ${enc(r, 'high')} |\n`;
 md += '\n';
 for (const r of summary) md += `- **${r.label}**: ${r.shell ? `${r.shell.kind ?? r.shell} ${r.shell.model ?? ''} ${r.shell.soc ?? ''} Android ${r.shell.android ?? ''} ${r.shell.webview ?? ''} · ` : ''}${r.device?.userAgent ?? 'no device report'}${r.done ? '' : ' · **did not finish**'}\n`;
 writeFileSync(join(OUT, 'summary.md'), md);

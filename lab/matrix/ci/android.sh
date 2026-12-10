@@ -5,7 +5,7 @@ set -u
 API="$1"
 OUT=out
 mkdir -p "$OUT"
-QUERY="tests=${TESTS:-startup,export,playback,stills,preview}&preview=8"
+QUERY="tests=${TESTS:-encoders,startup,export,playback,stills,preview}&preview=8"
 {
   adb shell getprop ro.build.version.release
   adb shell getprop ro.product.model
