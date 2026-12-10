@@ -1,0 +1,208 @@
+# Runs one story on Remotion and on our engine across the browsers and devices in
+# docs/plans/2026-11-video-engine.md §8. Free runners only. The repository is private, so macOS minutes
+# cost 10× and Windows 2×: the expensive jobs run only when the commit message asks for them.
+#
+#   [win] [mac] [android]   one platform      [all]  those three
+#   [models]                lists Firebase Test Lab's phones (free)
+#   [phones-virtual]        Test Lab virtual devices in lab/matrix/ci/phones-virtual.txt (10 runs a day)
+#   [phones]                Test Lab real phones in lab/matrix/ci/phones.txt (5 runs a day)
+name: engine matrix
+on:
+  push:
+    branches: [feat/html-css-video-engine]
+    paths:
+      - 'apps/bench/**'
+      - 'packages/engine/**'
+      - 'packages/story/**'
+      - 'packages/core/**'
+      - 'lab/matrix/**'
+      - 'lab/android-shell/**'
+      - 'lab/ios-shell/**'
+      - '.github/workflows/engine-matrix.yml'
+concurrency:
+  group: engine-matrix
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  TESTS: startup,export,playback,stills,preview
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.14.0
+      - run: pnpm install --frozen-lockfile
+      - name: Engine tests (text never leaves its box)
+        run: pnpm --filter @endou/engine exec vp test
+      - name: Typecheck
+        run: pnpm exec tsc -p packages/engine/tsconfig.json && pnpm exec tsc -p apps/bench/tsconfig.json
+      - name: Build the bench
+        run: pnpm --filter bench exec vp build
+      - name: Build the Android test shell
+        run: lab/android-shell/build.sh apps/bench/dist lab.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-dist
+          path: apps/bench/dist
+          include-hidden-files: true
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-apk
+          path: lab.apk
+          retention-days: 3
+
+  windows:
+    needs: build
+    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[win]')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-dist
+          path: dist
+      - name: Chrome, Edge, Firefox
+        shell: bash
+        run: bash lab/matrix/ci/windows.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-windows
+          path: out
+          retention-days: 3
+
+  macos:
+    needs: build
+    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[mac]')
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-dist
+          path: dist
+      - name: Safari, Chrome, Firefox, iOS simulator (Safari and the shell)
+        run: bash lab/matrix/ci/macos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-macos
+          path: out
+          retention-days: 3
+
+  android:
+    needs: build
+    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[android]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-dist
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-apk
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Chrome and the bare WebView shell on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          script: bash lab/matrix/ci/android.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-android-${{ matrix.api }}
+          path: out
+          retention-days: 3
+
+  models:
+    if: contains(github.event.head_commit.message, '[models]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Test Lab's Android phones that run Android 14 or newer
+        run: |
+          gcloud firebase test android models list --project "${{ vars.FIREBASE_PROJECT_ID }}" --format=json > models.json
+          node -e "
+            const m = JSON.parse(require('fs').readFileSync('models.json', 'utf8'));
+            for (const d of m) {
+              const v = (d.supportedVersionIds || []).filter((x) => Number(x) >= 34);
+              if (!v.length) continue;
+              console.log([d.formFactor, d.form, d.id, d.manufacturer, d.name, 'api ' + v.join('/'), (d.supportedAbis || []).join('+'), d.tags ? d.tags.join(',') : ''].join(' | '));
+            }"
+
+  phones:
+    needs: build
+    if: contains(github.event.head_commit.message, '[phones]') || contains(github.event.head_commit.message, '[phones-virtual]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-apk
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Run on Firebase Test Lab
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+          LIST: ${{ contains(github.event.head_commit.message, '[phones]') && 'lab/matrix/ci/phones.txt' || 'lab/matrix/ci/phones-virtual.txt' }}
+        run: bash lab/matrix/ci/phones.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-phones
+          path: out
+          retention-days: 3
+
+  summary:
+    needs: [build, windows, macos, android, phones]
+    if: always() && !cancelled() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: collected
+      - name: One table
+        run: |
+          node lab/matrix/summary.mjs --out summary --dist collected/bench-dist --ref mac-chrome $(ls -d collected/results-* 2>/dev/null) > /dev/null || true
+          cat summary/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: summary
+          path: summary
+          retention-days: 7

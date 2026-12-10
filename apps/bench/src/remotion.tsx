@@ -1,0 +1,85 @@
+// Remotion's side of the bench: today's code, untouched. The same LapStory component, the same export
+// calls and the same font loader the app uses.
+
+import { createRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Player, type PlayerRef } from '@remotion/player';
+import { FPS, HEIGHT, WIDTH } from '@endou/core/story/timeline';
+import { checkExportSupport, renderStory, renderStoryStill } from '@endou/story/export/exportVideo';
+import { loadThemeFonts } from '@endou/story/story/fonts';
+import { LapStory, type LapStoryProps } from '@endou/story/story/LapStory';
+import { FRAMES, type EngineRunner, type StoryInput } from './story';
+
+export async function createRunner(input: StoryInput): Promise<EngineRunner> {
+  const props: LapStoryProps = { ...input, scene: 'track', poolLength: 25 };
+  await loadThemeFonts(input.theme);
+  return {
+    async startup() {
+      const t0 = performance.now();
+      const reason = await checkExportSupport();
+      return { ok: reason === null, reason: reason ?? undefined, ms: Math.round(performance.now() - t0) };
+    },
+    async exportVideo(onProgress) {
+      const t0 = performance.now();
+      const blob = await renderStory(LapStory, props, FRAMES, onProgress);
+      return { blob, ms: performance.now() - t0 };
+    },
+    still: (frame) => renderStoryStill(LapStory, props, frame),
+    async preview(host, seconds) {
+      // The app's own player props (Story.tsx). Remotion's player ties its clock to an audio context, which a
+      // browser only starts after a tap; the bench has no tap, so when the story does not move the player
+      // is mounted again muted (the story has no sound) and the result says so.
+      const mount = async (muted: boolean) => {
+        const ref = createRef<PlayerRef>();
+        const root = createRoot(host);
+        root.render(
+          <Player
+            ref={ref}
+            component={LapStory}
+            inputProps={props}
+            durationInFrames={FRAMES}
+            fps={FPS}
+            compositionWidth={WIDTH}
+            compositionHeight={HEIGHT}
+            style={{ width: '100%', height: '100%' }}
+            controls={false}
+            clickToPlay
+            loop
+            autoPlay
+            initiallyMuted={muted}
+            acknowledgeRemotionLicense
+          />,
+        );
+        const t = performance.now();
+        while (!ref.current && performance.now() - t < 10_000) await new Promise((r) => setTimeout(r, 20));
+        if (!ref.current) throw new Error('The Remotion player did not mount.');
+        return { player: ref.current, root };
+      };
+      const close = (m: { root: ReturnType<typeof createRoot> }) => {
+        m.root.unmount();
+        host.replaceChildren();
+      };
+      let m = await mount(false);
+      await new Promise((r) => setTimeout(r, 1500));
+      const playsUntapped = m.player.getCurrentFrame() > 0;
+      if (!playsUntapped) {
+        close(m);
+        m = await mount(true);
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      const { player } = m;
+      const seen = new Set<number>();
+      const onFrame = (e: { detail: { frame: number } }) => seen.add(e.detail.frame);
+      const from = player.getCurrentFrame();
+      player.addEventListener('frameupdate', onFrame);
+      const t0 = performance.now();
+      await new Promise((r) => setTimeout(r, seconds * 1000));
+      const elapsed = (performance.now() - t0) / 1000;
+      const reached = player.getCurrentFrame();
+      player.removeEventListener('frameupdate', onFrame);
+      player.pause();
+      close(m);
+      return { fps: +(seen.size / elapsed).toFixed(1), shown: seen.size, seconds: +elapsed.toFixed(2), detail: { from, reachedFrame: reached, playsUntapped } };
+    },
+  };
+}

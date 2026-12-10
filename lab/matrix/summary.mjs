@@ -1,0 +1,199 @@
+// Turns what the matrix collected into one table.
+//
+//   node lab/matrix/summary.mjs --out <dir> [--dist apps/bench/dist] [--ref mac-chrome] <collected dir>…
+//
+// Each collected dir is searched for results.jsonl (written by server.mjs, frames already saved next to
+// it) and device-results.jsonl (written on a phone by the Android shell, frames still inside). Writes
+// <out>/summary.json, <out>/summary.md and side-by-side images for the look comparisons.
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { decodePng, difference, encodePng, sideBySide } from './png.mjs';
+
+const args = process.argv.slice(2);
+const take = (name, fallback) => {
+  const i = args.indexOf(`--${name}`);
+  if (i < 0) return fallback;
+  const [, v] = args.splice(i, 2);
+  return v;
+};
+const OUT = resolve(take('out', 'summary'));
+const DIST = take('dist', null);
+const REF = take('ref', null);
+mkdirSync(OUT, { recursive: true });
+
+const walk = (dir, hit, out = []) => {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, hit, out);
+    else if (hit(name)) out.push(p);
+  }
+  return out;
+};
+const lines = (file) => readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+const safe = (s) => String(s).replace(/[^\w.-]+/g, '_').slice(0, 120);
+
+// ---------- load ----------
+
+/** label → { device, shell, messages[], frames: { 'ours-still-020': path }, memory[] } */
+const targets = new Map();
+const target = (label) => {
+  if (!targets.has(label)) targets.set(label, { label, device: null, shell: null, messages: [], frames: {}, memory: [] });
+  return targets.get(label);
+};
+
+for (const root of args) {
+  for (const file of walk(root, (n) => n === 'results.jsonl' || n === 'device-results.jsonl')) {
+    const onDevice = basename(file) === 'device-results.jsonl';
+    for (const m of lines(file)) {
+      const t = target(m.label ?? 'unknown');
+      if (m.shell) t.shell = m.shell;
+      if (m.id === 'start') t.device = m.device;
+      if (m.id === 'frame') {
+        const key = `${safe(m.engine)}-${safe(m.kind)}-${String(m.frame).padStart(3, '0')}`;
+        if (onDevice && typeof m.png === 'string') {
+          const dir = join(OUT, 'frames', safe(t.label));
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(join(dir, `${key}.png`), Buffer.from(m.png.split(',')[1] ?? '', 'base64'));
+          t.frames[key] = join(dir, `${key}.png`);
+        } else {
+          const p = join(dirname(file), 'frames', safe(t.label), `${key}.png`);
+          if (existsSync(p)) t.frames[key] = p;
+        }
+        continue;
+      }
+      // On a phone there is no server clock; the page's own clock orders the messages.
+      t.messages.push({ ...m, t: m.t ?? m.at });
+    }
+  }
+  for (const file of walk(root, (n) => /^memory-.*\.jsonl$/.test(n))) {
+    target(basename(file).replace(/^memory-|\.jsonl$/g, '')).memory.push(...lines(file));
+  }
+}
+
+// ---------- download sizes ----------
+
+const gz = new Map();
+function gzBytes(name) {
+  if (!DIST) return null;
+  const p = join(DIST, name.split('?')[0]);
+  if (!existsSync(p) || statSync(p).isDirectory()) return null;
+  if (!gz.has(p)) gz.set(p, gzipSync(readFileSync(p), { level: 9 }).length);
+  return gz.get(p);
+}
+
+// ---------- per target, per engine ----------
+
+const ENGINES = ['ours', 'remotion'];
+const peak = (xs) => (xs.length ? Math.max(...xs) : null);
+
+function engineSummary(t, engine) {
+  const ms = t.messages.filter((m) => m.engine === engine);
+  if (!ms.length) return null;
+  const result = (test) => ms.find((m) => m.id === 'result' && m.test === test) ?? null;
+  const done = ms.find((m) => m.id === 'engine-done');
+  const from = Math.min(...ms.map((m) => m.t));
+  const to = Math.max(...ms.map((m) => m.t));
+  const exportPhase = ms.filter((m) => m.id === 'phase' && m.phase === 'export').map((m) => m.t);
+  const during = (a, b) => t.memory.filter((s) => s.rssMB != null && s.t >= a && s.t <= b).map((s) => s.rssMB);
+  const exp = result('export');
+  const pre = result('preview');
+  const st = result('startup');
+  const downloads = done?.downloads ?? null;
+  const own = downloads?.filter((d) => !/^https?:/.test(d.name)) ?? [];
+  const other = downloads?.filter((d) => /^https?:/.test(d.name)) ?? [];
+  return {
+    finished: !!done,
+    load: result('load'),
+    startup: st && { ok: st.ok, reason: st.reason ?? null, ms: st.ms },
+    export: exp && {
+      ok: exp.ok, error: exp.error ?? null, seconds: exp.ms ? +(exp.ms / 1000).toFixed(2) : null, realtime: exp.realtime ?? null,
+      MB: exp.bytes ? +(exp.bytes / 1e6).toFixed(2) : null, file: exp.file ?? null,
+      encoder: exp.detail?.config?.hardwareAcceleration ?? null, drawMs: exp.detail?.drawMs ?? null, encodeMs: exp.detail?.encodeMs ?? null,
+      textOverflows: exp.detail?.textOverflows ?? null, checks: exp.detail?.checks ?? null,
+    },
+    playback: result('playback') && { ok: result('playback').ok, error: result('playback').error ?? null, duration: result('playback').duration ?? null },
+    stills: result('stills') && { ok: result('stills').ok, ms: result('stills').ms, error: result('stills').error ?? null },
+    preview: pre && { ok: pre.ok, error: pre.error ?? null, fps: pre.fps ?? null, screen: pre.screen ?? null, detail: pre.detail ?? null },
+    downloads: downloads && {
+      files: downloads.length,
+      ownBytes: own.reduce((a, d) => a + d.bytes, 0),
+      ownGzip: DIST ? own.reduce((a, d) => a + (gzBytes(d.name) ?? d.bytes), 0) : null,
+      otherBytes: other.reduce((a, d) => a + d.bytes, 0),
+      otherFiles: other.length,
+    },
+    memory: {
+      peakRssMB: peak(during(from, to)),
+      exportPeakRssMB: exportPhase.length === 2 ? peak(during(exportPhase[0], exportPhase[1])) : null,
+      peakHeapMB: peak(ms.map((m) => m.heapMB).filter((v) => v != null)),
+      peakAppPssMB: peak(ms.map((m) => m.appPssMB).filter((v) => v != null)),
+    },
+  };
+}
+
+// ---------- look ----------
+
+function compare(aPath, bPath, sidePath) {
+  try {
+    const a = decodePng(readFileSync(aPath));
+    const b = decodePng(readFileSync(bPath));
+    if (a.width !== b.width || a.height !== b.height) return { error: `sizes differ: ${a.width}×${a.height} and ${b.width}×${b.height}` };
+    const d = difference(a, b);
+    if (sidePath) writeFileSync(sidePath, encodePng(sideBySide(a, b)));
+    return d;
+  } catch (e) {
+    return { error: String(e.message ?? e) };
+  }
+}
+const worst = (ds) => {
+  const ok = ds.filter((d) => d && !d.error);
+  if (!ok.length) return ds.length ? { error: ds[0].error } : null;
+  return { frames: ok.length, pixels: +(Math.max(...ok.map((d) => d.pixels)) * 100).toFixed(2), areas: +(Math.max(...ok.map((d) => d.areas)) * 100).toFixed(2), mean: Math.max(...ok.map((d) => d.mean)) };
+};
+
+const ref = REF && targets.has(REF) ? targets.get(REF) : null;
+const summary = [];
+for (const t of [...targets.values()].sort((a, b) => a.label.localeCompare(b.label))) {
+  const side = join(OUT, 'look', safe(t.label));
+  mkdirSync(side, { recursive: true });
+  const stills = Object.keys(t.frames).filter((k) => k.startsWith('remotion-still-')).map((k) => k.replace('remotion-', ''));
+  const row = {
+    label: t.label, device: t.device, shell: t.shell,
+    done: t.messages.some((m) => m.id === 'done'),
+    engines: Object.fromEntries(ENGINES.map((e) => [e, engineSummary(t, e)])),
+    look: {
+      // Today's look against the port, on this same browser.
+      remotionVsOurs: worst(stills.filter((k) => t.frames[`ours-${k}`]).map((k) => compare(t.frames[`remotion-${k}`], t.frames[`ours-${k}`], join(side, `remotion-vs-ours-${k}.png`)))),
+      // The same engine on this browser against the reference browser: how far the look drifts between them.
+      vsRef: ref && ref !== t
+        ? Object.fromEntries(ENGINES.map((e) => [e, worst(Object.keys(t.frames).filter((k) => k.startsWith(`${e}-still-`) && ref.frames[k]).map((k) => compare(ref.frames[k], t.frames[k], join(side, `ref-vs-here-${k}.png`))))]))
+        : null,
+    },
+  };
+  summary.push(row);
+}
+writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ ref: ref?.label ?? null, targets: summary }, null, 1));
+
+// ---------- markdown ----------
+
+const yes = (v) => (v == null ? '–' : v ? 'yes' : 'NO');
+const mb = (b) => (b == null ? '–' : (b / 1e6).toFixed(2));
+const lookCell = (l) => (!l ? '–' : l.error ? `error: ${l.error}` : `${l.pixels}% (${l.areas}% areas)`);
+let md = `| target | engine | startup check | export | speed | file | plays | preview | late frames | download (gzip) | peak memory | look vs ${ref?.label ?? 'ref'} |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
+for (const r of summary) {
+  for (const e of ENGINES) {
+    const s = r.engines[e];
+    if (!s) {
+      md += `| ${r.label} | ${e} | did not run | | | | | | | | | |\n`;
+      continue;
+    }
+    const x = s.export;
+    const mem = s.memory.peakAppPssMB ?? s.memory.peakRssMB ?? s.memory.peakHeapMB;
+    md += `| ${r.label} | ${e} | ${s.startup ? (s.startup.ok ? `ok ${s.startup.ms} ms` : `NO: ${s.startup.reason}`) : '–'} | ${x ? (x.ok ? 'ok' : `NO: ${x.error ?? JSON.stringify(x.file)}`) : s.finished ? '–' : 'did not finish'} | ${x?.realtime ? `${x.seconds} s (${x.realtime}×)` : '–'} | ${x?.MB ? `${x.MB} MB ${x.file?.codec ?? ''}` : '–'} | ${yes(s.playback?.ok)} | ${s.preview ? (s.preview.ok ? `${s.preview.fps} fps` : `NO: ${s.preview.error}`) : '–'} | ${s.preview?.screen ? `${s.preview.screen.late} of ${s.preview.screen.frames}, worst ${s.preview.screen.worstMs} ms` : '–'} | ${s.downloads ? `${mb(s.downloads.ownBytes)} MB (${mb(s.downloads.ownGzip)})${s.downloads.otherFiles ? ` + ${s.downloads.otherFiles} from other sites` : ''}` : '–'} | ${mem ?? '–'} MB | ${lookCell(r.look.vsRef?.[e])} |\n`;
+  }
+  md += `| ${r.label} | Remotion vs ours | | | | | | | | | | ${lookCell(r.look.remotionVsOurs)} |\n`;
+}
+md += '\n';
+for (const r of summary) md += `- **${r.label}**: ${r.shell ? `${r.shell.kind ?? r.shell} ${r.shell.model ?? ''} ${r.shell.soc ?? ''} Android ${r.shell.android ?? ''} ${r.shell.webview ?? ''} · ` : ''}${r.device?.userAgent ?? 'no device report'}${r.done ? '' : ' · **did not finish**'}\n`;
+writeFileSync(join(OUT, 'summary.md'), md);
+console.log(md);
