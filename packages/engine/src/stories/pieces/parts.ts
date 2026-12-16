@@ -87,7 +87,10 @@ const room = (width: number) => width / (1 - BOX_MARGIN) + 1;
  * width, so it never shrinks. `anchor` is text-anchor: x is the start, the middle or the end of the line.
  */
 export function svgRuns(runs: Run[], x: number, y: number, anchor: 'start' | 'middle' | 'end' = 'start'): Text[] {
-  const width = runs.reduce((w, r, i) => w + (i ? (r.gap ?? 0) : 0) + measure(face(r.face), r.text, r.size, r.tracking), 0);
+  const width = runs.reduce(
+    (w, r, i) => w + (i ? (r.gap ?? 0) : 0) + measure(face(r.face), r.text, r.size, r.tracking),
+    0,
+  );
   const w = room(width);
   const left = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
   const align = anchor === 'start' ? 'left' : anchor === 'end' ? 'right' : 'center';

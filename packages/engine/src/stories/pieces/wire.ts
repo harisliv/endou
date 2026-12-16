@@ -310,7 +310,13 @@ export function wireframe(kit: Kit, { activity, map, splitBy, showHr, length, ma
       if (fadeIn > 0) {
         const art: Node[] = ground(v);
         if (lifted)
-          art.push({ type: 'path', d: wireRoute(model, v, first, reach, true), stroke: kit.dim(0.24), width: 2, ...round });
+          art.push({
+            type: 'path',
+            d: wireRoute(model, v, first, reach, true),
+            stroke: kit.dim(0.24),
+            width: 2,
+            ...round,
+          });
         splits.forEach((s, k) => {
           const to = Math.min(s.lastPoint, reach);
           const u = stepIn(k);
@@ -322,7 +328,10 @@ export function wireframe(kit: Kit, { activity, map, splitBy, showHr, length, ma
           const to = Math.min(s.lastPoint, reach);
           const u = stepIn(k);
           if (to <= s.firstPoint || u <= 0) return;
-          const line = routeStroke(t, wireRoute(route, v, s.firstPoint, to), { color: colors[k], width: WIRE_ROUTE_WIDTH });
+          const line = routeStroke(t, wireRoute(route, v, s.firstPoint, to), {
+            color: colors[k],
+            width: WIRE_ROUTE_WIDTH,
+          });
           art.push(u >= 1 ? { type: 'group', children: line } : { type: 'group', opacity: u, children: line });
         });
         // Each done split's flag: a post up from its point, the km badge and pace on top, smaller when far.

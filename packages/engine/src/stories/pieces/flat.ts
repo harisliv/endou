@@ -103,9 +103,11 @@ export type FlatProps = {
   splitBy: SplitBy;
   showHr: boolean;
   length: StoryLength;
+  /** The scene has the street map as its 'map' image, for the layer `map.layers[0]` places. */
+  mapImage: boolean;
 };
 
-export function flatPieces(kit: Kit, { activity, map, splitBy, showHr, length }: FlatProps) {
+export function flatPieces(kit: Kit, { activity, map, splitBy, showHr, length, mapImage }: FlatProps) {
   const t = kit.t;
   const p = pacing(length);
   const steps = p.beat === 'steps';
@@ -143,6 +145,11 @@ export function flatPieces(kit: Kit, { activity, map, splitBy, showHr, length }:
   const live = liveStats(kit, activity, splits);
   const totals = routeTotals(kit, activity, splits, showHr, p.beat);
   const under = alpha(casing(t), 0.85);
+  // The street map moves and shrinks with the artwork; its edges are already faded into the background.
+  const layer = mapImage ? map.layers[0] : undefined;
+  const basemap: Node | null = layer
+    ? { type: 'image', id: 'map', x: layer.rect.x, y: layer.rect.y, w: layer.rect.w, h: layer.rect.h }
+    : null;
 
   /** A thin line from the piece out to its column, ending in the km badge and the split's pace (CalloutMark). */
   function callout(k: number, since: number): Node[] {
@@ -187,8 +194,11 @@ export function flatPieces(kit: Kit, { activity, map, splitBy, showHr, length }:
       const progress = easeOutCubic(ramp(frame, p.introEnd, lastLanding));
       const started = frame >= p.introEnd;
       const { fadeIn, outro, cy, art } = outroAt(frame, p.beat, totalsStart);
-      const nodes: Node[] = [...backdrop(t, frame, { opacity: fadeIn * (1 - outro * 0.6), glowAt: [ART_CENTER[0], cy] })];
+      const nodes: Node[] = [
+        ...backdrop(t, frame, { opacity: fadeIn * (1 - outro * 0.6), glowAt: [ART_CENTER[0], cy] }),
+      ];
 
+      if (basemap && fadeIn > 0) nodes.push(art([basemap]));
       const artwork: Node[] = [ghost];
       layout.pieces.forEach((piece, k) => {
         const landed = starts[k] + landFrames;
@@ -200,7 +210,9 @@ export function flatPieces(kit: Kit, { activity, map, splitBy, showHr, length }:
         const e = landing(effect, frame, starts[k], landFrames, piece.from, centers[k]);
         if (e.opacity <= 0) return;
         const d =
-          e.draw >= 1 ? paths[k] : pathBetween(map, piece.firstPoint, drawnEnd(piece.firstPoint, piece.lastPoint, e.draw));
+          e.draw >= 1
+            ? paths[k]
+            : pathBetween(map, piece.firstPoint, drawnEnd(piece.firstPoint, piece.lastPoint, e.draw));
         artwork.push(
           e.group([
             // A casing lifts the piece off the street map.
