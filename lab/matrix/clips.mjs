@@ -37,10 +37,19 @@ const text = (s) => s.replace(/\\/g, '\\\\\\\\').replace(/:/g, '\\:').replace(/'
 const made = [];
 const notes = [];
 for (const r of results.sort((a, b) => a.label.localeCompare(b.label))) {
+  try {
+    cut(r);
+  } catch (e) {
+    notes.push(`${r.label}: FAILED ${String(e.message ?? e).split('\n')[0]}`);
+  }
+  console.log(notes[notes.length - 1]);
+}
+
+function cut(r) {
   const video = r.video && join(BS, r.video);
   if (!video || !existsSync(video)) {
     notes.push(`${r.label}: no session video`);
-    continue;
+    return;
   }
   const length = duration(video);
   // An Android recording shows the phone in the middle of a wider black frame: keep the phone.
@@ -84,7 +93,9 @@ for (const r of results.sort((a, b) => a.label.localeCompare(b.label))) {
   const draw = `drawtext=${FONT ? `fontfile='${FONT}':` : ''}text='${text(caption)}':fontsize=18:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=8:x=(w-tw)/2:y=h-th-18`;
   const clip = join(CLIPS, `${r.label}.mp4`);
   ff([
-    '-ss', start.toFixed(2), '-i', video, '-t', String(LENGTH),
+    // Seeking after the input decodes up to the cut: slower, but a recording with gaps in its
+    // timestamps (Pixel 9) came out empty when seeking before it.
+    '-i', video, '-ss', start.toFixed(2), '-t', String(LENGTH),
     '-vf', `${crop}scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,${draw}`,
     '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', clip,
   ]);
