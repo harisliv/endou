@@ -26,8 +26,6 @@ peerDependencyRules:
   allowedVersions:
     vite: '*'
 minimumReleaseAgeExclude:
-  - '@workos/authkit-session@0.8.0'
-  - '@workos/authkit-tanstack-react-start@0.12.0'
   - convex-test@0.0.63
 allowBuilds:
   # The platform binary ships as @esbuild/<platform>; its postinstall is not needed.

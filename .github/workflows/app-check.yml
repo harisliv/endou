@@ -1,0 +1,116 @@
+# The web app (apps/web) as a static SPA: checks, tests, the static build, and the build in real browsers
+# (lab/app-check/probe.html: deep links on a plain static server, the Strava callback route, ?demo playing a story).
+# Free runners only. The repository is private, so macOS minutes cost 10× and Windows 2×: those jobs run only
+# when the commit message asks for them.
+#
+#   [win]   Chrome, Edge, Firefox on Windows      [mac]   Safari on macOS
+name: app check
+on:
+  push:
+    branches: [app/spa, build/launch, main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'lab/app-check/**'
+      - 'lab/matrix/server.mjs'
+      - 'lab/matrix/run.mjs'
+      - 'scripts/**'
+      - 'vercel.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/app-check.yml'
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: 'Tags as in a commit message, e.g. "[win]" or "[win] [mac]"'
+        default: '[win]'
+concurrency:
+  group: app-check-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.14.0
+      - run: pnpm install --frozen-lockfile
+      - name: vp check
+        run: pnpm exec vp check
+      - name: Tests
+        run: pnpm exec vp run -r test
+      - name: Static build
+        # A preview-shaped build so ?demo works. No Convex or WorkOS: the probe never signs in.
+        working-directory: apps/web
+        env:
+          VITE_VERCEL_ENV: preview
+          VITE_CONVEX_URL: https://ci-placeholder-123.convex.cloud
+        run: pnpm exec vp build
+      - name: No server output
+        run: |
+          test ! -e apps/web/.vercel && test ! -e apps/web/.output && test ! -e .vercel/output
+          test -f apps/web/dist/index.html && test -f apps/web/dist/privacy/index.html && test -f apps/web/dist/terms/index.html
+          if grep -l '<script' apps/web/dist/privacy/index.html apps/web/dist/terms/index.html; then exit 1; fi
+          echo "dist: $(find apps/web/dist -type f | wc -l) files, $(du -sh apps/web/dist | cut -f1)"
+      - name: Add the probe
+        run: cp lab/app-check/probe.html apps/web/dist/__probe.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+          include-hidden-files: true
+          retention-days: 3
+      - name: Headless Chrome on Linux
+        run: |
+          mkdir -p out
+          node lab/matrix/server.mjs --root apps/web/dist --out out --spa &
+          sleep 2
+          node lab/matrix/run.mjs --out out --timeout 180 --path __probe.html --label linux-chrome -- \
+            google-chrome --headless=new --no-sandbox --no-first-run --user-data-dir="$PWD/profile" --window-size=1200,1000 "{url}"
+          node lab/app-check/summary.mjs out linux-chrome
+
+  windows:
+    needs: build
+    if: contains(github.event.head_commit.message, '[win]') || contains(inputs.platforms, '[win]')
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+      - name: Chrome, Edge, Firefox
+        shell: bash
+        run: bash lab/app-check/windows.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-check-windows
+          path: out
+          retention-days: 7
+
+  macos:
+    needs: build
+    if: contains(github.event.head_commit.message, '[mac]') || contains(inputs.platforms, '[mac]')
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+      - name: Safari
+        run: bash lab/app-check/macos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-check-macos
+          path: out
+          retention-days: 7

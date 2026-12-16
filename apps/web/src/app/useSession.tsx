@@ -1,7 +1,9 @@
 // Who is here and where their activities come from: signed out (start screen), signed in without Strava
 // (Connect Strava step) or connected (activities through Convex). Dev's ?demo (and a preview link's) swaps in the made-up activities.
 
-import { useAuth } from '@workos/authkit-tanstack-react-start/client';
+import { webOrigin } from '../lib/site';
+import { stravaRedirectUri } from '../lib/stravaCallback';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,6 +11,7 @@ import { toast } from 'sonner';
 import type { StravaStreams } from '@endou/core/strava/types';
 import { api } from '../../convex/_generated/api';
 import type { Session } from './App';
+import { demo, useAuth } from './auth';
 import { demoFeed, type ActivityFeed } from './feed';
 import { ConnectStrava, StartScreen } from './Gate';
 import { openMeteoWeather } from './useWeather';
@@ -21,30 +24,25 @@ const STRAVA_NOTICES: Record<string, string> = {
     'That is a different Strava account from the one connected. Use “Connect a different Strava account” in the account menu to switch.',
 };
 
-/** Reads and clears the ?strava= result of the Connect Strava callback. */
-function useConnectNotice(): string | null {
+/** Consume the callback result once, including any masked email, without cookies or query parameters. */
+function useConnectNotice() {
+  const outcome = useLocation({ select: (location) => location.state.strava });
+  const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const result = params.get('strava');
-    if (!result) return;
-    params.delete('strava');
-    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
-    if (result === 'connected') {
+    if (!outcome) return;
+    void navigate({ to: '/', replace: true, state: {} });
+    const { result } = outcome;
+    if (result === 'connected' || result === 'reconnected' || result === 'replaced') {
       toast.success('Strava connected.');
       return;
     }
-    if (result === 'taken') {
-      const match = document.cookie.match(/(?:^|; )strava_taken=([^;]*)/);
-      document.cookie = 'strava_taken=; Path=/; Max-Age=0';
-      const account = match ? ` (${decodeURIComponent(match[1])})` : '';
-      setNotice(
-        `This Strava account is connected to another endou account${account}. Sign in with that one, or disconnect it there first.`,
-      );
-      return;
-    }
-    setNotice(STRAVA_NOTICES[result] ?? STRAVA_NOTICES.error);
-  }, []);
+    const message =
+      result === 'taken'
+        ? `This Strava account is connected to another endou account (${outcome.email}). Sign in with that one, or disconnect it there first.`
+        : STRAVA_NOTICES[result];
+    setNotice(message);
+  }, [outcome, navigate]);
   return notice;
 }
 
@@ -54,13 +52,19 @@ const plain = <T,>(p: Promise<T>): Promise<T> =>
     throw e instanceof ConvexError ? new Error(String(e.data)) : e;
   });
 
-/** ?demo works in dev and on Vercel preview links, so unreleased stories can be tried there; never in production. */
-const DEMO_ALLOWED = import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV === 'preview';
-
 export function useSession(): Session {
-  const demo = DEMO_ALLOWED && new URLSearchParams(location.search).has('demo');
-  const { user, signOut } = useAuth();
-  const { isAuthenticated } = useConvexAuth();
+  const { user, client } = useAuth();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const signOut = () => {
+    try {
+      // Clears the tokens, then ends the WorkOS session and comes back to the start screen.
+      client?.signOut({ returnTo: webOrigin() + '/' });
+    } catch {
+      // No access token in memory (the session already ended): just start over signed out.
+      location.assign('/');
+    }
+  };
+  const begin = useMutation(api.strava.beginConnect);
   const ensure = useMutation(api.users.ensure);
   const strava = useQuery(api.strava.me, isAuthenticated ? {} : 'skip');
   const list = useAction(api.strava.activities);
@@ -74,6 +78,16 @@ export function useSession(): Session {
     if (isAuthenticated) void ensure();
   }, [isAuthenticated, ensure]);
 
+  const connect = async (replace = false) => {
+    try {
+      await ensure();
+      const url = await begin({ redirectUri: stravaRedirectUri(), replace });
+      location.assign(url);
+    } catch {
+      toast.error(STRAVA_NOTICES.error);
+    }
+  };
+
   const connected = !!strava?.connected;
   const feed = useMemo<ActivityFeed | null>(
     () =>
@@ -86,6 +100,11 @@ export function useSession(): Session {
         : null,
     [connected, list, streams],
   );
+
+  // A failed replacement leaves the original feed visible, so the gate cannot display its notice.
+  useEffect(() => {
+    if (notice && !isLoading && (connected || !isAuthenticated)) toast.error(notice);
+  }, [notice, connected, isAuthenticated, isLoading]);
 
   if (demo) {
     return {
@@ -102,20 +121,24 @@ export function useSession(): Session {
     account,
     strava: connected ? { name: strava.athleteName ?? 'Strava athlete' } : null,
     feed,
-    gate: !user ? <StartScreen /> : strava === undefined ? null : <ConnectStrava notice={notice} />,
+    gate: isLoading ? null : !isAuthenticated ? (
+      <StartScreen />
+    ) : strava === undefined ? null : (
+      <ConnectStrava notice={notice} onConnect={() => void connect()} />
+    ),
     actions: user
       ? {
-          onSignOut: () => void signOut(),
+          onSignOut: signOut,
           onDisconnect: async () => {
             await disconnect();
             // Strava API Policy 2.5: confirm the deletion to the athlete in writing.
             toast.success('Disconnected. Your Strava access is revoked and the connection deleted.');
           },
-          onReplaceStrava: () => location.assign('/auth/strava/start?replace=1'),
+          onReplaceStrava: () => void connect(true),
           onDeleteAccount: async () => {
             await deleteAccount();
             toast.success('Your endou account and everything in it are deleted.');
-            await signOut();
+            signOut();
           },
         }
       : {},
