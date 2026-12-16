@@ -4,6 +4,7 @@
 //
 // Each side is a dynamic import, so the page that runs one engine never downloads the other.
 
+import type { LapScene } from '@endou/core/story/lapTimeline';
 import type { ThemeFamily } from '@endou/core/story/themes';
 import type { Scene } from '@endou/engine/drawlist';
 import type { StoryInput } from './story';
@@ -25,23 +26,34 @@ export type StoryEntry = {
   remotion(input: StoryInput): Promise<RemotionStory>;
 };
 
-export const STORIES: Record<string, StoryEntry> = {
-  lapTrack: {
-    family: 'track',
-    demo: 'Track Tuesday 8×400',
+/** The lap story in one of its views, on both engines (packages/engine stories/lap.ts, packages/story LapStory). */
+function lapStory(scene: LapScene, family: ThemeFamily, demo: string): StoryEntry {
+  return {
+    family,
+    demo,
     async ours(input) {
-      const [{ lapTrackFaces, lapTrackScene }, { loadMetrics }] = await Promise.all([
-        import('@endou/engine/stories/lapTrack'),
+      const [{ lapFaces, lapScene }, { loadMetrics }] = await Promise.all([
+        import('@endou/engine/stories/lap'),
         import('@endou/engine/text'),
       ]);
-      await loadMetrics(lapTrackFaces(input.theme));
-      return lapTrackScene(input);
+      await loadMetrics(lapFaces(input.theme));
+      return lapScene({ ...input, scene, poolLength: POOL_LENGTH });
     },
     async remotion(input) {
       const { LapStory } = await import('@endou/story/story/LapStory');
-      return { component: LapStory, props: { ...input, scene: 'track', poolLength: 25 } };
+      return { component: LapStory, props: { ...input, scene, poolLength: POOL_LENGTH } };
     },
-  },
+  };
+}
+
+/** The pool the demo swims are drawn in (the app's default). */
+const POOL_LENGTH = 25;
+
+export const STORIES: Record<string, StoryEntry> = {
+  lapTrack: lapStory('track', 'track', 'Track Tuesday 8×400'),
+  lapTreadmill: lapStory('treadmill', 'treadmill', 'Treadmill 5×1 km'),
+  lapPool: lapStory('pool', 'pool', 'Pool 10×100'),
+  lapIndoor: lapStory('indoor', 'indoor', 'Trainer: 6×4 min'),
 };
 
 export const STORY_KEYS = Object.keys(STORIES);

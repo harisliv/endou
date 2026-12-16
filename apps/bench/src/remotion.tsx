@@ -1,5 +1,5 @@
-// Remotion's side of the bench: today's code, untouched. The same story components, the same export calls
-// and the same font loader the app uses.
+// Remotion's side of the bench: today's code, untouched but for Caveat's alternates (below). The same story
+// components, the same export calls and the same font loader the app uses.
 
 import { createRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -9,6 +9,23 @@ import { checkExportSupport, renderStory, renderStoryStill } from '@endou/story/
 import { loadThemeFonts } from '@endou/story/story/fonts';
 import { STORIES } from './stories';
 import { FRAMES, type EngineRunner, type StoryInput } from './story';
+
+// The one change to Remotion's side: Caveat (the lap views' Chalk themes) swaps in contextual alternates in the
+// browser, and the engine paints a face's default letters by design (packages/engine/PORTING.md, known
+// differences), which is what the app will ship. So every Caveat face Remotion's font loader registers gets
+// font-feature-settings "calt" 0. It has to be the face's own descriptor: Remotion's renderer paints text on a
+// canvas, which reads no CSS feature settings, and a face's descriptor counts only when the face is created.
+const NativeFontFace = window.FontFace;
+function FontFaceWithoutAlternates(
+  family: string,
+  source: string | BufferSource,
+  descriptors: FontFaceDescriptors = {},
+) {
+  const caveat = family.replace(/["']/g, '').trim() === 'Caveat';
+  return new NativeFontFace(family, source, caveat ? { ...descriptors, featureSettings: '"calt" 0' } : descriptors);
+}
+FontFaceWithoutAlternates.prototype = NativeFontFace.prototype;
+window.FontFace = FontFaceWithoutAlternates as unknown as typeof FontFace;
 
 export async function createRunner(input: StoryInput): Promise<EngineRunner> {
   const { component: Story, props } = await STORIES[input.story].remotion(input);

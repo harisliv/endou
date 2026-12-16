@@ -17,12 +17,19 @@ import {
   runnerPose,
   swimmerPose,
 } from '@endou/core/sportIcons';
-import { lapFrameState, sessionFrame, type LapTimeline } from '@endou/core/story/lapTimeline';
+import { sessionFrame, type LapTimeline } from '@endou/core/story/lapTimeline';
+import {
+  lapMotion,
+  lineDrift,
+  minimalRideMotion,
+  motionFrame as at,
+  rideLines,
+  speedOf,
+} from '@endou/core/story/lapMotion';
+import type { Series } from '@endou/core/story/ride';
 import { alpha, luminance, mix, type Theme } from '@endou/core/story/themes';
-import { MAX_FRAMES, FPS, WIDTH } from '@endou/core/story/timeline';
+import { WIDTH } from '@endou/core/story/timeline';
 import { SIDE, useTheme } from '../ui';
-import type { Series } from './Indoor';
-import { rideMotion } from './Room';
 
 /** The lap line under every scene. */
 const LINE_Y = 1150;
@@ -86,11 +93,6 @@ const STROKE_PX = ICON_STROKE * RIDE_SCALE;
 /** Round-ended icon lines for a figure drawn at `scale`, as thick on screen as the ride's. */
 const icon = (scale: number) => ({ ...round, strokeWidth: STROKE_PX / scale });
 const deg = (rad: number) => (rad * 180) / Math.PI;
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const at = (f: number) => Math.min(MAX_FRAMES - 1, Math.max(0, f));
-
-/** How far the speed lines move each frame, and how strong they are, at a given effort (0 to 1). */
-const linesStep = (strength: number) => 0.02 + 0.05 * strength;
 
 /**
  * Streaks trailing behind a figure that faces right, starting at `x` and drifting back from it: quicker,
@@ -103,7 +105,7 @@ function SpeedLines({ x, rows, travel, strength }: { x: number; rows: number[]; 
   return (
     <g>
       {rows.map((y, k) => {
-        const u = (((travel + k / rows.length) % 1) + 1) % 1;
+        const u = lineDrift(travel, k, rows.length);
         return (
           <path
             key={k}
@@ -118,35 +120,6 @@ function SpeedLines({ x, rows, travel, strength }: { x: number; rows: number[]; 
     </g>
   );
 }
-
-/**
- * Per-frame motion for a run or a pool swim. `pace` goes from 0, walking (or swimming easy), to 1, flat out:
- * quicker on faster laps, back to 0 on rests, the intro and the totals, and eased between laps so the
- * figure never jumps into a new pose. Everything else adds up from it, so a change of pace never jumps
- * either: the legs' stride turns, the treadmill belt, the swim stroke, the water's drift and the speed lines,
- * which fade out as the pace drops to an easy one.
- */
-function lapMotion(tl: LapTimeline) {
-  const top = Math.max(0.1, ...tl.laps.map((l) => l.avgSpeed));
-  const n = MAX_FRAMES + 1;
-  const [pace, turns, belt, stroke, water, travel] = Array.from({ length: 6 }, () => new Float32Array(n));
-  for (let f = 0; f < MAX_FRAMES; f++) {
-    const st = lapFrameState(f, tl);
-    const lap = tl.laps[st.lap];
-    const rest = lap.role === 'rest' || st.phase === 'intro' || st.phase === 'totals';
-    const p = pace[f];
-    pace[f + 1] = p + ((rest ? 0 : 0.45 + 0.55 * (lap.avgSpeed / top)) - p) * 0.12;
-    turns[f + 1] = turns[f] + (0.85 + p) / FPS;
-    belt[f + 1] = belt[f] + (70 + 210 * p) / FPS;
-    stroke[f + 1] = stroke[f] + (0.45 + 0.75 * p) / FPS;
-    water[f + 1] = water[f] + 0.08 + 0.3 * p;
-    travel[f + 1] = travel[f] + linesStep(speedOf(p));
-  }
-  return { pace, turns, belt, stroke, water, travel };
-}
-
-/** The speed lines' strength at a pace: none while walking or swimming easy. */
-const speedOf = (pace: number) => clamp01((pace - 0.3) / 0.7);
 
 /** The run icon's runner, `scale` times the grid, hip at `x`, the lower foot standing on `ground`. */
 function Runner({
@@ -259,9 +232,6 @@ const RIDE_X = WIDTH / 2 - ((BOX_X0 + BOX_X1) / 2) * RIDE_SCALE;
 const RIDE_Y = 1080 - BOX_Y1 * RIDE_SCALE;
 const FLY = TRAINER_FLYWHEEL;
 const FLY_ROUND = 2 * Math.PI * FLY.r;
-/** The ride's speed lines: as strong as the effort, a little even when easy, none on rests. */
-const rideLines = (effort: number, resting: boolean) => (resting ? 0 : (0.3 + effort) / 1.3);
-
 /**
  * Indoor ride: the icon's rider on a direct-drive trainer, the front wheel on the floor, pedalling faster
  * when the power climbs; the flywheel in the trainer spins with the cranks, geared up.
@@ -278,12 +248,7 @@ export function MinimalRide({
   resting: boolean;
 }) {
   const t = useTheme();
-  const motion = useMemo(() => {
-    const m = rideMotion(tl, series);
-    const travel = new Float32Array(MAX_FRAMES + 1);
-    for (let f = 0; f < MAX_FRAMES; f++) travel[f + 1] = travel[f] + linesStep(rideLines(m.effort[f], false));
-    return { ...m, travel };
-  }, [tl, series]);
+  const motion = useMemo(() => minimalRideMotion(tl, series), [tl, series]);
   const f = at(frame);
   // The icon's pose has the foot at the bottom of the crank.
   const crank = Math.PI / 2 + motion.turns[f] * Math.PI * 2;
