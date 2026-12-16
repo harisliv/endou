@@ -14,6 +14,8 @@ dist-ssr
 .DS_Store
 .claude/worktrees/
 lab/vendor/
+# What lab/matrix scripts write (compare.sh, the CI matrix)
+/out/
 
 # Capacitor: the bench run file CI writes, and Gradle/Xcode build output.
 apps/bench/dist/run.json

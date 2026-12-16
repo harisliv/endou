@@ -11,6 +11,7 @@ OUT="$(mkdir -p "$OUT" && cd "$OUT" && pwd)"
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 DD="${DD:-$ROOT/build/cap-ios}"
 DOMAIN="$(node -p "require('$ROOT/apps/web/site.json').domain")"
+STORIES_FILE="${STORIES_FILE:-$ROOT/lab/matrix/ci/stories.txt}" . "$ROOT/lab/matrix/ci/stories.sh"
 MOCK=http://localhost:8790
 TESTS="${TESTS:-encoders,startup,export,playback,stills,preview}"
 log() { echo "[capacitor-ios] $*" | tee -a "$OUT/capacitor-ios.txt"; }
@@ -80,8 +81,8 @@ else
 fi
 
 # ---------- 3: the engine bench in the same shell ----------
-QUERY="auto=1&label=ios-capacitor&server=http://localhost:8799&tests=$TESTS&preview=8&limit=60"
-echo "{\"query\":\"$QUERY\"}" >"$ROOT/apps/bench/dist/run.json"
+# Each story runs as ios-capacitor~<story>, one after another (lab/capacitor/run-json.mjs).
+(cd "$ROOT" && node lab/capacitor/run-json.mjs "auto=1&label=ios-capacitor&server=http://localhost:8799&tests=$TESTS&preview=8&limit=60") >"$ROOT/apps/bench/dist/run.json"
 node "$ROOT/lab/matrix/server.mjs" --root "$ROOT/apps/bench/dist" --out "$OUT" &
 SERVER=$!
 sleep 2
@@ -89,10 +90,13 @@ xcrun simctl uninstall "$UDID" app.endou 2>/dev/null
 if build ../bench/dist && xcrun simctl install "$UDID" "$APP"; then
   log "bench shell built and installed"
   # A clip of the bench's live preview, which starts after the stills.
-  (wait_for "$OUT/results.jsonl" '"label":"ios-capacitor".*"test":"stills"' 900 && record "$OUT/ios-capacitor-bench.mp4" 6) &
+  (wait_for "$OUT/results.jsonl" "\"label\":\"ios-capacitor~${STORY_NAMES[0]}\".*\"test\":\"stills\"" 900 && record "$OUT/ios-capacitor-bench.mp4" 6) &
   CLIP=$!
-  node "$ROOT/lab/matrix/run.mjs" --label ios-capacitor --out "$OUT" --timeout 600 --match 'App$|com\.apple\.WebKit' \
-    -- xcrun simctl launch "$UDID" app.endou
+  for i in "${!STORY_NAMES[@]}"; do
+    LAUNCH=()
+    [ "$i" = 0 ] && LAUNCH=(-- xcrun simctl launch "$UDID" app.endou)
+    node "$ROOT/lab/matrix/run.mjs" --label "ios-capacitor~${STORY_NAMES[$i]}" --out "$OUT" --timeout 600 --match 'App$|com\.apple\.WebKit' "${LAUNCH[@]}"
+  done
   kill "$CLIP" 2>/dev/null
   xcrun simctl io "$UDID" screenshot "$OUT/ios-capacitor-bench.png" >/dev/null 2>&1
 else

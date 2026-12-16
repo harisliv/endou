@@ -4,32 +4,37 @@
 set -u
 OUT=out
 mkdir -p "$OUT" profiles
-QUERY="tests=${TESTS:-encoders,startup,export,playback,stills,preview}&preview=8"
+QUERY="tests=${TESTS:-encoders,startup,checks,export,playback,stills,preview,fonts}&preview=8"
+. lab/matrix/ci/stories.sh
 sw_vers | tee "$OUT/macos-setup.txt"
 system_profiler SPDisplaysDataType 2>/dev/null | grep -E "Chipset|Metal|Vendor" | tee -a "$OUT/macos-setup.txt"
 
 node lab/matrix/server.mjs --root dist --out "$OUT" &
 SERVER=$!
 sleep 2
-run() { node lab/matrix/run.mjs --out "$OUT" --timeout 480 --query "$QUERY" "$@"; }
-
-run --label mac-safari --match 'Safari|com\.apple\.WebKit' -- open -a Safari "{url}"
-osascript -e 'quit app "Safari"' 2>/dev/null || pkill -x Safari || true
-sleep 2
-
-CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-run --label mac-chrome --match 'Google Chrome' -- "$CHROME" "--user-data-dir=$PWD/profiles/chrome" --no-first-run --no-default-browser-check --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --enable-precise-memory-info "{url}"
-pkill -f "Google Chrome" || true
+# SQ is the story's own query (stories.sh), set by the loops below.
+run() { node lab/matrix/run.mjs --out "$OUT" --timeout 480 --query "$SQ&$QUERY" "$@"; }
 
 mkdir -p profiles/firefox
 cp lab/matrix/ci/firefox-user.js profiles/firefox/user.js
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 FIREFOX="/Applications/Firefox.app/Contents/MacOS/firefox"
+[ -x "$FIREFOX" ] || echo "Firefox is not installed on this runner" | tee -a "$OUT/macos-setup.txt"
+for i in "${!STORY_NAMES[@]}"; do
+S=${STORY_NAMES[$i]}
+SQ=${STORY_QUERIES[$i]}
+run --label "mac-safari~$S" --match 'Safari|com\.apple\.WebKit' -- open -a Safari "{url}"
+osascript -e 'quit app "Safari"' 2>/dev/null || pkill -x Safari || true
+sleep 2
+
+run --label "mac-chrome~$S" --match 'Google Chrome' -- "$CHROME" "--user-data-dir=$PWD/profiles/chrome" --no-first-run --no-default-browser-check --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --enable-precise-memory-info "{url}"
+pkill -f "Google Chrome" || true
+
 if [ -x "$FIREFOX" ]; then
-  run --label mac-firefox --match 'firefox|plugin-container' -- "$FIREFOX" -no-remote -profile "$PWD/profiles/firefox" "{url}"
+  run --label "mac-firefox~$S" --match 'firefox|plugin-container' -- "$FIREFOX" -no-remote -profile "$PWD/profiles/firefox" "{url}"
   pkill -f firefox || true
-else
-  echo "Firefox is not installed on this runner" | tee -a "$OUT/macos-setup.txt"
 fi
+done
 
 # ----- iOS simulator -----
 xcrun simctl list runtimes | tee -a "$OUT/macos-setup.txt"
@@ -52,18 +57,26 @@ else
   xcrun simctl bootstatus "$UDID" -b | tail -1
   sleep 10
 
-  run --label ios-sim-safari --match 'MobileSafari|com\.apple\.WebKit' -- xcrun simctl openurl "$UDID" "{url}"
-  xcrun simctl terminate "$UDID" com.apple.mobilesafari || true
+  for i in "${!STORY_NAMES[@]}"; do
+    S=${STORY_NAMES[$i]}
+    SQ=${STORY_QUERIES[$i]}
+    run --label "ios-sim-safari~$S" --match 'MobileSafari|com\.apple\.WebKit' -- xcrun simctl openurl "$UDID" "{url}"
+    xcrun simctl terminate "$UDID" com.apple.mobilesafari || true
+  done
 
   APP="$PWD/build/Lab.app"
   mkdir -p "$APP/www"
   cp lab/ios-shell/Info.plist "$APP/"
   cp -R dist/. "$APP/www/"
   if xcrun -sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios18.0-simulator -O lab/ios-shell/main.swift -o "$APP/Lab" && codesign -s - --force "$APP" && xcrun simctl install "$UDID" "$APP"; then
-    run --label ios-shell-http --match 'Lab$|com\.apple\.WebKit' -- xcrun simctl launch "$UDID" app.endou.enginelab "query=auto=1&label=ios-shell-http&$QUERY"
-    xcrun simctl terminate "$UDID" app.endou.enginelab || true
-    run --label ios-shell-capacitor --match 'Lab$|com\.apple\.WebKit' -- xcrun simctl launch "$UDID" app.endou.enginelab scheme "query=auto=1&label=ios-shell-capacitor&$QUERY"
-    xcrun simctl terminate "$UDID" app.endou.enginelab || true
+    for i in "${!STORY_NAMES[@]}"; do
+      S=${STORY_NAMES[$i]}
+      SQ=${STORY_QUERIES[$i]}
+      run --label "ios-shell-http~$S" --match 'Lab$|com\.apple\.WebKit' -- xcrun simctl launch "$UDID" app.endou.enginelab "query=auto=1&label=ios-shell-http~$S&$SQ&$QUERY"
+      xcrun simctl terminate "$UDID" app.endou.enginelab || true
+      run --label "ios-shell-capacitor~$S" --match 'Lab$|com\.apple\.WebKit' -- xcrun simctl launch "$UDID" app.endou.enginelab scheme "query=auto=1&label=ios-shell-capacitor~$S&$SQ&$QUERY"
+      xcrun simctl terminate "$UDID" app.endou.enginelab || true
+    done
   else
     echo "The iOS shell did not build or install" | tee -a "$OUT/macos-setup.txt"
   fi

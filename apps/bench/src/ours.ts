@@ -3,14 +3,13 @@
 import { exportScene, renderStill } from '@endou/engine/export';
 import { createPlayer } from '@endou/engine/player';
 import { startupCheck } from '@endou/engine/startup';
-import { LAP_TRACK_FACES, lapTrackScene } from '@endou/engine/stories/lapTrack';
-import { textNodes } from '@endou/engine/drawlist';
-import { loadMetrics, textExtent } from '@endou/engine/text';
+import { checkStory, overflows } from '@endou/engine/shell';
+import { fontsTest } from './fonts';
+import { STORIES } from './stories';
 import type { EngineRunner, StoryInput } from './story';
 
 export async function createRunner(input: StoryInput): Promise<EngineRunner> {
-  await loadMetrics(LAP_TRACK_FACES);
-  const scene = lapTrackScene(input);
+  const scene = await STORIES[input.story].ours(input);
   return {
     async startup() {
       const r = await startupCheck({ force: true });
@@ -20,12 +19,7 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
       const r = await exportScene(scene, { onProgress });
       // No text may leave the box its layout promised, on any frame.
       let overflow = 0;
-      for (let f = 0; f < scene.frames; f += 3) {
-        for (const n of textNodes(scene.sceneAt(f))) {
-          const [x0, x1] = textExtent(n);
-          if (n.box && (x0 < n.box[0] - 0.5 || x1 > n.box[1] + 0.5)) overflow++;
-        }
-      }
+      for (let f = 0; f < scene.frames; f += 3) overflow += overflows(scene.sceneAt(f)).length;
       return {
         blob: r.blob,
         ms: r.ms,
@@ -41,6 +35,11 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
       };
     },
     still: (frame) => renderStill(scene, frame),
+    fonts: (specimens) => fontsTest(input.activity, specimens),
+    checks() {
+      const r = checkStory(scene, input.activity);
+      return { ok: r.problems.length === 0, problems: r.problems, examples: r.examples };
+    },
     async preview(host, seconds) {
       const canvas = document.createElement('canvas');
       host.replaceChildren(canvas);

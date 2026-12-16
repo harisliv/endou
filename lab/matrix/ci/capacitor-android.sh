@@ -3,13 +3,14 @@
 #   1. the app (cap-app.apk, a preview build of apps/web) opens on endou://<domain>/?demo;
 #   2. /native-lab signs in, restores on a fresh launch, signs out and opens Connect Strava (custom scheme, then
 #      the https App Link: unverified, then approved for the app by hand) against lab/capacitor/mock-oauth.mjs;
-#   3. cap-bench.apk, the same shell around the engine bench, runs the bench.
+#   3. cap-bench.apk, the same shell around the engine bench, runs every story in lab/matrix/ci/stories.txt.
 #   capacitor-android.sh <api level>      (inside the emulator job, with cap-app.apk and cap-bench.apk here)
 set -u
 API="$1"
 OUT=out
 mkdir -p "$OUT"
 DOMAIN="$(node -p "require('./apps/web/site.json').domain")"
+. lab/matrix/ci/stories.sh
 MOCK=http://localhost:8790
 log() { echo "[capacitor-android] $*" | tee -a "$OUT/capacitor-android-$API.txt"; }
 wait_for() { # file pattern seconds
@@ -88,14 +89,18 @@ node lab/matrix/server.mjs --root dist --out "$OUT" &
 SERVER=$!
 sleep 2
 adb uninstall app.endou >/dev/null 2>&1
-# The APK's run.json names the bench run android<version>-capacitor (one APK for every API level).
+# The APK's run.json names each run android<version>-capacitor~<story> (one APK for every API level) and the
+# app runs the stories one after another, so only the first is launched; the rest are waited for.
 LABEL="android$(adb shell getprop ro.build.version.release | tr -d '\r')-capacitor"
 if adb install -r cap-bench.apk; then
   dismiss
-  (wait_for "$OUT/results.jsonl" "\"label\":\"$LABEL\".*\"test\":\"stills\"" 900 && clip "android-$API-capacitor-bench" 6) &
+  (wait_for "$OUT/results.jsonl" "\"label\":\"$LABEL~${STORY_NAMES[0]}\".*\"test\":\"stills\"" 900 && clip "android-$API-capacitor-bench" 6) &
   CLIP=$!
-  node lab/matrix/run.mjs --label "$LABEL" --out "$OUT" --timeout 720 --adb-match 'app\.endou|webview' \
-    -- adb shell am start -n app.endou/.MainActivity
+  for i in "${!STORY_NAMES[@]}"; do
+    LAUNCH=()
+    [ "$i" = 0 ] && LAUNCH=(-- adb shell am start -n app.endou/.MainActivity)
+    node lab/matrix/run.mjs --label "$LABEL~${STORY_NAMES[$i]}" --out "$OUT" --timeout 720 --adb-match 'app\.endou|webview' "${LAUNCH[@]}"
+  done
   kill "$CLIP" 2>/dev/null
   adb exec-out screencap -p >"$OUT/android-$API-capacitor-bench.png" || true
 else

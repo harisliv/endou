@@ -6,12 +6,16 @@
 // - text that doesn't fit shrinks in steps down to the box's minimum size, then ends in an ellipsis;
 // - a line can mix runs of different faces and sizes and is still one box;
 // - a stack is a list of fixed-height rows; a row that would fall outside is left out;
-// - characters a face doesn't have are dropped before layout, so nothing paints in a system font.
+// - a character a face doesn't have is painted by the face's bundled fallback (fallbacks.ts: Greek in a Latin-only
+//   theme face, Orbitron's middle dot), scaled to the face's cap height, so a line runs in more than one face and
+//   is measured run by run, each with its own advances and kerning; it is still one text in one box;
+// - characters no bundled face has (emoji, Cyrillic) are dropped before layout, so nothing paints in a system font.
 //
-// Metrics load per family, on demand: `await loadMetrics(ids)` (fonts.ts) before laying out a scene;
-// from then on everything here is synchronous.
+// Metrics load per family, on demand: `await loadMetrics(ids)` (fonts.ts) before laying out a scene, which also
+// loads the metrics of the faces' fallbacks; from then on everything here is synchronous.
 
 import type { Paint, Text } from './drawlist';
+import { fallbackOf } from './fallbacks';
 import { FACE_FAMILY, FAMILY_METRICS, FACE_IDS } from './fontFiles';
 
 export type Face = {
@@ -19,7 +23,8 @@ export type Face = {
   family: string;
   weight: number;
   style: 'normal' | 'italic';
-  file: string;
+  /** The face's font files, one per subset (Latin, then Greek when the family has it). */
+  files: string[];
   /** Per em. */
   ascent: number;
   descent: number;
@@ -29,13 +34,15 @@ export type Face = {
   advance: Map<string, number>;
   /** Kerning per pair of characters, per em. */
   kern: Map<string, number>;
+  /** The face that paints what this one lacks (fallbacks.ts), or null. */
+  fallback: string | null;
 };
 
 type RawFace = {
   family: string;
   weight: number;
   style: 'normal' | 'italic';
-  file: string;
+  files: string[];
   unitsPerEm: number;
   ascent: number;
   descent: number;
@@ -59,25 +66,39 @@ function addFace(id: string, raw: RawFace) {
     family: raw.family,
     weight: raw.weight,
     style: raw.style,
-    file: raw.file,
+    files: raw.files,
     ascent: raw.ascent / u,
     descent: raw.descent / u,
     lineGap: raw.lineGap / u,
     capHeight: raw.capHeight / u,
     advance,
     kern,
+    fallback: fallbackOf(id),
   });
 }
 
 const families = new Map<string, Promise<void>>();
 
-/** Loads the metrics of these faces' families (each family once). Works in a browser and in Node. */
+/** A face and the faces it falls back on, in order. */
+function chainIds(id: string): string[] {
+  const out: string[] = [];
+  for (let at: string | null = id; at && !out.includes(at); at = fallbackOf(at)) out.push(at);
+  return out;
+}
+
+/**
+ * Loads the metrics of these faces' families, and of their fallbacks (each file once). Works in a browser and
+ * in Node.
+ */
 export function loadMetrics(ids: readonly string[]): Promise<void> {
   const wanted = new Set<string>();
   for (const id of ids) {
-    const family = FACE_FAMILY[id];
-    if (!family) throw new Error(`No bundled font face "${id}"`);
-    wanted.add(family);
+    for (const at of chainIds(id)) {
+      const family = FACE_FAMILY[at];
+      if (!family)
+        throw new Error(at === id ? `No bundled font face "${id}"` : `${id}: its fallback ${at} is not bundled`);
+      wanted.add(family);
+    }
   }
   return Promise.all(
     [...wanted].map((family) => {
@@ -113,43 +134,122 @@ export const BOX_MARGIN = 0.03;
 const SHRINK_STEP = 0.04;
 const ELLIPSIS = '…';
 
-/** The text without the characters the face can't draw (emoji, other scripts), spaces tidied. */
+/** A fallback is scaled so its capitals stand as tall as the face's own, within these bounds. */
+const FALLBACK_SCALE: [min: number, max: number] = [0.75, 1.4];
+
+/** The faces that paint for `f`: itself, then its fallbacks (fallbacks.ts), with each one's scale against `f`. */
+const chains = new Map<string, { face: Face; scale: number }[]>();
+function chainOf(f: Face): { face: Face; scale: number }[] {
+  let c = chains.get(f.id);
+  if (!c) {
+    c = chainIds(f.id).map((id, i) => {
+      const g = i ? face(id) : f;
+      const scale = i
+        ? Math.round(Math.min(FALLBACK_SCALE[1], Math.max(FALLBACK_SCALE[0], f.capHeight / g.capHeight)) * 1000) / 1000
+        : 1;
+      return { face: g, scale };
+    });
+    chains.set(f.id, c);
+  }
+  return c;
+}
+
+/**
+ * The face that paints `c` in text set in `f`, and its size as a share of the text's: `f` itself when it has the
+ * character, else the first fallback that does; null when no bundled face has it (it is dropped).
+ */
+export function glyphFace(f: Face, c: string): { face: Face; scale: number } | null {
+  const chain = chainOf(f);
+  if (f.advance.has(c)) return chain[0];
+  for (let i = 1; i < chain.length; i++) if (chain[i].face.advance.has(c)) return chain[i];
+  return null;
+}
+
+/** The text without the characters no face in `f`'s chain can draw (emoji, other scripts), spaces tidied. */
 export function clean(f: Face, text: string): string {
   let out = '';
-  for (const c of text) if (f.advance.has(c)) out += c;
+  for (const c of text) if (glyphFace(f, c)) out += c;
   return out === text ? text : out.replace(/ {2,}/g, ' ').trim();
 }
 
-/** Width in px. `tracking` (em) is added after every glyph, the last one too, like CSS letter-spacing. */
+/**
+ * Width in px. `tracking` (em) is added after every glyph, the last one too, like CSS letter-spacing. Glyphs a
+ * fallback paints take its advances at its scale; kerning applies between glyphs of the same face only.
+ */
 export function measure(f: Face, text: string, size: number, tracking = 0): number {
   let w = 0;
   let prev = '';
+  let prevFace: Face | null = null;
   let n = 0;
   for (const c of text) {
-    w += f.advance.get(c) ?? 0;
-    if (prev) w += f.kern.get(prev + c) ?? 0;
-    prev = c;
     n++;
+    if (f.advance.has(c)) {
+      w += f.advance.get(c)!;
+      if (prevFace === f) w += f.kern.get(prev + c) ?? 0;
+      prevFace = f;
+    } else {
+      const g = glyphFace(f, c);
+      if (g) {
+        w += g.face.advance.get(c)! * g.scale;
+        if (prevFace === g.face) w += (g.face.kern.get(prev + c) ?? 0) * g.scale;
+      }
+      prevFace = g?.face ?? null;
+    }
+    prev = c;
   }
   return (w + n * tracking) * size;
 }
 
-/** Where each glyph starts, from the line's left edge, and the line's width. */
+/**
+ * Where each glyph starts, from the line's left edge, which face paints it at what size (null and 0 for one no
+ * face has), whether some face has it, and the line's width.
+ */
 export function glyphRun(
   f: Face,
   text: string,
   size: number,
   tracking = 0,
-): { glyphs: string[]; xs: Float64Array; width: number } {
+): {
+  glyphs: string[];
+  xs: Float64Array;
+  known: boolean[];
+  faces: (string | null)[];
+  sizes: Float64Array;
+  width: number;
+} {
   const glyphs = Array.from(text);
   const xs = new Float64Array(glyphs.length);
+  const sizes = new Float64Array(glyphs.length);
+  const faces: (string | null)[] = [];
   let x = 0;
+  let prevFace: Face | null = null;
   for (let i = 0; i < glyphs.length; i++) {
-    if (i) x += f.kern.get(glyphs[i - 1] + glyphs[i]) ?? 0;
+    const c = glyphs[i];
+    const g = glyphFace(f, c);
+    if (g && prevFace === g.face) x += (g.face.kern.get(glyphs[i - 1] + c) ?? 0) * g.scale;
     xs[i] = x * size;
-    x += (f.advance.get(glyphs[i]) ?? 0) + tracking;
+    sizes[i] = g ? size * g.scale : 0;
+    faces.push(g?.face.id ?? null);
+    x += (g ? g.face.advance.get(c)! * g.scale : 0) + tracking;
+    prevFace = g?.face ?? null;
   }
-  return { glyphs, xs, width: x * size };
+  return { glyphs, xs, known: faces.map((id) => id !== null), faces, sizes, width: x * size };
+}
+
+/**
+ * The line cut into runs by the face that paints them: what the backend paints with each face, and what the
+ * width checks measure each run against.
+ */
+export function faceRuns(f: Face, text: string): { face: string; scale: number; text: string }[] {
+  const runs: { face: string; scale: number; text: string }[] = [];
+  for (const c of text) {
+    const g = glyphFace(f, c);
+    if (!g) continue;
+    const last = runs.at(-1);
+    if (last && last.face === g.face.id) last.text += c;
+    else runs.push({ face: g.face.id, scale: g.scale, text: c });
+  }
+  return runs;
 }
 
 /**
@@ -197,28 +297,78 @@ export function fitLine(
   return { text: '', size: s, width: 0 };
 }
 
-/** Up to two lines broken at spaces, the last one fitted like `fitLine`. For titles. */
-export function fitLines(
+export type FittedBlock = { lines: Fitted[]; size: number };
+
+/** Words broken greedily into lines no wider than `room`; null when a single word is wider. */
+function wrap(f: Face, words: string[], size: number, room: number, tracking: number): string[] | null {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (measure(f, next, size, tracking) <= room) line = next;
+    else {
+      if (!line || measure(f, word, size, tracking) > room) return null;
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * Text in a fixed box: `width` wide, at most `maxLines` lines (two at most, for titles), each line
+ * `leading` × its size apart, all inside `height` when it is given. At each size from `size` down to
+ * `minSize` in steps: one line when it fits, else broken at spaces into as few lines as fit. At `minSize`
+ * the last line that fits ends in an ellipsis. Every line has the same size; none is wider than the box
+ * less its margin, and the block never grows past `height`.
+ */
+export function fitBlock(
   f: Face,
   text: string,
   size: number,
   width: number,
-  opts: { minSize?: number; tracking?: number; maxLines?: 1 | 2 } = {},
-): Fitted[] {
-  const one = fitLine(f, text, size, width, opts);
-  if ((opts.maxLines ?? 1) === 1 || (one.size === size && one.text === clean(f, text))) return [one];
-  const words = clean(f, text).split(' ');
+  {
+    minSize = size * 0.6,
+    tracking = 0,
+    maxLines = 2,
+    leading = 1.2,
+    height = Infinity,
+  }: { minSize?: number; tracking?: number; maxLines?: 1 | 2; leading?: number; height?: number } = {},
+): FittedBlock {
   const room = width * (1 - BOX_MARGIN);
-  let first = '';
-  let k = 0;
-  while (k < words.length - 1 && measure(f, (first ? first + ' ' : '') + words[k], size, opts.tracking) <= room) {
-    first = (first ? first + ' ' : '') + words[k++];
+  const t = clean(f, text);
+  const words = t.split(' ').filter(Boolean);
+  const linesAt = (s: number) => Math.max(1, Math.min(maxLines, Math.floor((height + 0.001) / (s * leading))));
+  const fitted = (lines: string[], s: number): FittedBlock => ({
+    size: s,
+    lines: lines.map((l) => ({ text: l, size: s, width: measure(f, l, s, tracking) })),
+  });
+  let s = size;
+  for (;;) {
+    if (measure(f, t, s, tracking) <= room) return fitted([t], s);
+    const lines = linesAt(s) > 1 ? wrap(f, words, s, room, tracking) : null;
+    if (lines && lines.length <= linesAt(s)) return fitted(lines, s);
+    if (s <= minSize) break;
+    s = Math.max(minSize, s * (1 - SHRINK_STEP));
   }
-  if (!first) return [one];
-  return [
-    { text: first, size, width: measure(f, first, size, opts.tracking) },
-    fitLine(f, words.slice(k).join(' '), size, width, opts),
-  ];
+  // Still too long at the smallest size: fill the lines there, and cut the last one with an ellipsis.
+  const n = linesAt(s);
+  const out: string[] = [];
+  let rest = words;
+  while (out.length < n - 1 && rest.length) {
+    let k = 0;
+    let line = '';
+    while (k < rest.length && measure(f, line ? `${line} ${rest[k]}` : rest[k], s, tracking) <= room) {
+      line = line ? `${line} ${rest[k]}` : rest[k];
+      k++;
+    }
+    if (!k) break;
+    out.push(line);
+    rest = rest.slice(k);
+  }
+  const last = fitLine(f, rest.join(' '), s, width, { minSize: s, tracking });
+  return { size: s, lines: [...out.map((l) => ({ text: l, size: s, width: measure(f, l, s, tracking) })), last] };
 }
 
 export type Run = { text: string; face: string; size: number; fill: Paint; tracking?: number; gap?: number };
