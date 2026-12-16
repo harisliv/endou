@@ -12,7 +12,8 @@
 #
 # LENGTHS=30,20,15,10,5 runs each length (default 30); each is labelled <story>-<length>s.
 # HEADLESS_SHELL overrides the browser (default: Playwright's chrome-headless-shell, as stills.sh); HEADLESS_FLAGS
-# adds flags to it (a full Chrome needs --headless=new, and --no-sandbox on CI).
+# adds flags to it (a full Chrome needs --headless=new, and --no-sandbox on CI), split on spaces, so a flag whose
+# value has spaces (--host-resolver-rules) cannot go through it: call lab/matrix/run.mjs directly for that.
 # Remotion's side loads the theme's Google fonts, so the machine needs the network.
 set -euo pipefail
 
