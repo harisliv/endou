@@ -231,7 +231,8 @@ describe('splits story on the street map', () => {
     const theme = themeFor('run', 'run-street-map');
     const texts = textNodes(scene(acts.run, theme, 30, { map: greekMap(theme) }).sceneAt(100)).map((n) => n.text);
     expect(texts).toContain('RUN · Άγιος Δημήτριος');
-  });
+    // Every map theme at two lengths, whole stories: about 1.5 s on a laptop, past the 5 s default on a CI runner.
+  }, 30_000);
 
   test('the same frame is the same draw list every time', () => {
     const s = scene(acts.run, themeFor('run', 'run-street-map'), 30, { weather });
