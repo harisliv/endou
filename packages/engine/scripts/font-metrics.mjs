@@ -217,7 +217,7 @@ ${list.map((f) => `  ${key(f.id)}: ${q(f.slug)},`).join('\n')}
 /** Loads one family's metrics. */
 export const FAMILY_METRICS: Record<string, () => Promise<{ default: unknown }>> = {
 ${Object.keys(families)
-  .map((slug) => `  ${key(slug)}: () => import('../fonts/metrics/${slug}.json', { with: { type: 'json' } }),`)
+  .map((slug) => `  ${key(slug)}: () => import('../fonts/metrics/${slug}.json'),`)
   .join('\n')}
 };
 `;
