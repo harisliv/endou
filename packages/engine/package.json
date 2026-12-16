@@ -13,10 +13,10 @@
   },
   "dependencies": {
     "@endou/core": "workspace:*",
+    "@endou/story": "workspace:*",
     "mediabunny": "1.56.1"
   },
   "devDependencies": {
-    "@endou/story": "workspace:*",
     "fontkit": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"

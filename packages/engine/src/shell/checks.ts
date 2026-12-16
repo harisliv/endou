@@ -4,7 +4,7 @@
 
 import type { Activity } from '@endou/core/model';
 import { HEIGHT, WIDTH } from '@endou/core/story/timeline';
-import { textNodes, type Node, type Scene, type Text } from '../drawlist';
+import { textNodes, type Image, type Node, type Scene, type Text } from '../drawlist';
 import { textExtent } from '../text';
 import { deviceCreditText } from './credits';
 
@@ -19,6 +19,15 @@ export function nonFinite(nodes: Node[]): number {
   };
   walk(nodes);
   return bad;
+}
+
+/** Every image node in a list, with groups walked. */
+export function imageNodes(nodes: Node[], out: Image[] = []): Image[] {
+  for (const n of nodes) {
+    if (n.type === 'image') out.push(n);
+    else if (n.type === 'group') imageNodes(n.children, out);
+  }
+  return out;
 }
 
 /** Texts that leave the box their layout promised (half a pixel of rounding allowed). */
@@ -75,6 +84,9 @@ export function checkStory(
       if (!faces.has(n.face)) note('text in a face scene.faces does not list', `frame ${f}: "${n.text}" in ${n.face}`);
       if (!n.box) note('text without a box', `frame ${f}: "${n.text}" has no box`);
     }
+    for (const n of imageNodes(nodes))
+      if (!scene.images?.[n.id])
+        note('images the scene does not list', `frame ${f}: image "${n.id}" is not in scene.images`);
     for (const n of overflows(nodes)) {
       const [x0, x1] = textExtent(n);
       note(
