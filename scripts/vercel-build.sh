@@ -1,11 +1,5 @@
 #!/bin/sh
-# Vercel build: push the Convex functions, then build the app against that deployment.
-# CONVEX_DEPLOY_KEY comes from the Convex Marketplace integration (Production and Preview).
-# Nitro picks its Vercel preset from VERCEL=1 and writes apps/web/.vercel/output;
-# the Vercel project builds from the repo root, so the output moves up there.
+# The Convex Marketplace integration supplies the deployment key. Vercel serves only apps/web/dist.
 set -eu
 cd apps/web
-npx convex deploy --cmd 'pnpm run build'
-rm -rf ../../.vercel/output
-mkdir -p ../../.vercel
-mv .vercel/output ../../.vercel/output
+pnpm exec convex deploy --cmd 'pnpm run build' --cmd-url-env-var-name VITE_CONVEX_URL

@@ -10,7 +10,6 @@ if (typeof window !== 'undefined')
   Object.assign(window, { __exportCheck: exportCheck, __lab2: { labStory, renderFrame, legacyStill } });
 
 export const Route = createFileRoute('/lab')({
-  ssr: false,
   beforeLoad: () => {
     if (!import.meta.env.DEV) throw notFound();
   },

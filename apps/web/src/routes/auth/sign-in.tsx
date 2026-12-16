@@ -1,24 +1,25 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { getSignInUrl } from '@workos/authkit-tanstack-react-start';
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../app/auth';
+import { signInUrl } from '../../lib/authkit';
 
-/** Apple and Google skip AuthKit's chooser and go straight to the provider; anything else gets AuthKit (email, passkey). */
-const PROVIDERS: Record<string, string> = { apple: 'AppleOAuth', google: 'GoogleOAuth' };
+export const Route = createFileRoute('/auth/sign-in')({ component: SignIn });
 
-export const Route = createFileRoute('/auth/sign-in')({
-  server: {
-    handlers: {
-      GET: async ({ request }) => {
-        const params = new URL(request.url).searchParams;
-        const returnPathname = params.get('returnPathname');
-        const url = new URL(await getSignInUrl(returnPathname ? { data: { returnPathname } } : undefined));
-        const provider = PROVIDERS[params.get('provider') ?? ''];
-        if (provider) {
-          url.searchParams.set('provider', provider);
-          // WorkOS rejects a screen hint with any provider but authkit.
-          url.searchParams.delete('screen_hint');
-        }
-        return new Response(null, { status: 307, headers: { Location: url.toString() } });
-      },
-    },
-  },
-});
+function SignIn() {
+  const { client, isLoading } = useAuth();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!client) return;
+    void signInUrl(client, new URLSearchParams(location.search).get('provider'))
+      .then((url) => location.replace(url))
+      .catch(() => setFailed(true));
+  }, [client]);
+  if (failed || (!isLoading && !client)) {
+    return (
+      <p className="p-6">
+        Sign-in is unavailable. <a href="/">Return to endou</a>
+      </p>
+    );
+  }
+  return <p className="p-6">Opening sign-in…</p>;
+}

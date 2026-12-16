@@ -6,7 +6,7 @@ export const Route = createFileRoute('/terms')({
   component: Terms,
 });
 
-function Terms() {
+export function Terms() {
   return (
     <LegalPage title="Terms of service" effective="21 October 2026">
       <p>

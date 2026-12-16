@@ -4,8 +4,6 @@ import { usePreferences } from '../app/usePreferences';
 import { useSession } from '../app/useSession';
 
 export const Route = createFileRoute('/')({
-  // Remotion and WebCodecs are browser-only, so server rendering buys nothing here.
-  ssr: false,
   component: Home,
 });
 

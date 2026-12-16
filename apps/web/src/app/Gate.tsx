@@ -65,12 +65,12 @@ export function StartScreen() {
   );
 }
 
-export function ConnectStrava({ notice }: { notice: ReactNode }) {
+export function ConnectStrava({ notice, onConnect }: { notice: ReactNode; onConnect: () => void }) {
   return (
     <Card>
       <h1 className="m-0 text-[25px] leading-tight tracking-[-0.01em]">Connect Strava to pick your activities.</h1>
       {/* Official button artwork from Strava's brand guidelines; it must lead to their OAuth page. */}
-      <a className="self-start leading-none" href="/auth/strava/start">
+      <button type="button" className="self-start leading-none" onClick={onConnect}>
         <img
           src="/brand/btn_strava_connect_with_orange.svg"
           alt="Connect with Strava"
@@ -78,7 +78,7 @@ export function ConnectStrava({ notice }: { notice: ReactNode }) {
           height={48}
           className="block h-12 w-auto"
         />
-      </a>
+      </button>
       {/* Strava API Policy 2.1: what we collect, how, and how to withdraw or delete, before connecting. */}
       <p className="m-0 text-xs leading-normal text-soft">
         Connecting lets endou read your activity list and, for the activities you pick, the time, distance, GPS track,

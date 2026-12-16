@@ -8,7 +8,7 @@ export const Route = createFileRoute('/privacy')({
 
 const MAIL = <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.com</a>;
 
-function Privacy() {
+export function Privacy() {
   return (
     <LegalPage title="Privacy policy" effective="11 November 2026">
       <p>
