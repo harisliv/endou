@@ -54,7 +54,7 @@ export function withAlpha(color: string, a: number): string {
   const m = /^rgba?\(([^,]+),([^,]+),([^,)]+)(?:,([^)]+))?\)$/.exec(color.replace(/\s+/g, ''));
   if (m) return `rgba(${m[1]},${m[2]},${m[3]},${Math.round((m[4] === undefined ? 1 : +m[4]) * a * 1000) / 1000})`;
   const h = color.replace('#', '');
-  const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
+  const full = h.length === 3 ? h.replace(/./g, '$&$&') : h;
   const [r, g, b] = [0, 2, 4].map((o) => parseInt(full.slice(o, o + 2), 16));
   return `rgba(${r},${g},${b},${Math.round(a * 1000) / 1000})`;
 }

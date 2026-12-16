@@ -1,8 +1,8 @@
 # Porting a story to the engine
 
 How a Remotion story (`packages/story/src/story/*.tsx`) becomes an engine story (`packages/engine/src/stories/*.ts`),
-how to check it against Remotion, and the rules it must follow. `src/stories/lapTrack.ts` is the reference: read
-it next to `LapStory.tsx` and `scenes/Minimal.tsx`.
+how to check it against Remotion, and the rules it must follow. `src/stories/lap.ts` (LapStory) is the reference: read
+it next to `LapStory.tsx`, and each venue in `src/stories/lap/` next to its scene in `scenes/`.
 
 ## The shape of a story
 
@@ -42,7 +42,7 @@ cannot move, fade or cover them:
   the frame says `closing: true` (the totals card is up).
 
 While the totals card fades in over the header, Remotion still shows the header's credit under the card. Do
-the same: push `deviceCredit(kit, activity, head.credit)` into your nodes under the cover (lapTrack does), and
+the same: push `deviceCredit(kit, activity, head.credit)` into your nodes under the cover (`lap.ts` does), and
 return the card's slot as `credit`.
 
 ## The shell (`src/shell.ts`, the engine's `ui.tsx`)
@@ -63,13 +63,20 @@ return the card's slot as `credit`.
 
 Not in the shell yet: `RouteStroke` (the route styles: glow, outline, dashed, double, chunky, marker). Pieces and
 Splits both need it; whoever needs it first ports it as `shell/route.ts`. The draw list has no dashes: cut dashed
-lines into segments (lapTrack's `dashedLine`), and no blur on strokes outside a group's `blur`.
+lines with `dashPath()` (below), and no blur on strokes outside a group's `blur`.
+
+`src/shapes.ts` has the geometry SVG elements give a Remotion scene for free, as absolute M/L/C/Q/Z paths:
+`ellipsePath()` (and `circlePath()` in `drawlist.ts`) start at the rightmost point and run clockwise like Skia's, `arcPath()`,
+`rectPathD()`, `polylinePath()`, `flatten()`, and `dashPath(d, pattern, offset)`, which cuts a path with Skia's
+dash rules (phase, closed contours joining the first dash to the last), so a dashed SVG stroke lands on the
+same pixels. Shared pure geometry (venue shapes, per-frame motion tables, ride series) lives in
+`packages/core/src/story/` (`venues.ts`, `lapMotion.ts`, `ride.ts`) and both engines import it.
 
 ## Rules
 
 - **One code path on every device** (plan §0). No feature detection, no fallbacks inside a story.
-- **Pure `sceneAt`.** Same frame, same list (`JSON.stringify` equal). Precompute per-frame sums (lapTrack's
-  `lapMotion`) once in the scene, in the same 32-bit floats as the Remotion version if it uses them.
+- **Pure `sceneAt`.** Same frame, same list (`JSON.stringify` equal). Precompute per-frame sums (core
+  `lapMotion()`) once in the scene, in the same 32-bit floats as the Remotion version if it uses them.
 - **Draw-list vocabulary only.** No `ctx.filter`, no canvas `letterSpacing`, no CSS: tracking is a `Text` field
   the backend paints glyph by glyph; blur is a group's `blur`; clips are rects or paths. Order is z-order.
 - **Group opacity costs a layer.** Put opacity on leaves (`alpha(colour, a)` or a group around one leaf) when
@@ -82,7 +89,12 @@ lines into segments (lapTrack's `dashedLine`), and no blur on strokes outside a 
   Greek in Inter, JetBrains Mono, Press Start 2P and Syne. A character a face lacks (emoji, Cyrillic, Greek in a
   Latin-only face, Orbitron's middle dot) is dropped before layout, never painted in a system face.
 - **Colours from the theme.** `kit.t`, `kit.dim()`, `alpha`, `mix`, `casing`, `onColor`; heart rates always
-  through `kit.hrColor()` (Garmin zones). No hard-coded colours.
+  through `kit.hrColor()` (Garmin zones). No hard-coded colours, except where the Remotion scene paints its own
+  fixed art (the classic track's tartan and grass, the pool water, the cartoon skin and props): keep those as
+  named constants copied from the scene, so the port matches it.
+- **Boxes on whole pixels.** Chrome keeps CSS lengths in 1/64 px and paints a box's background with both edges
+  rounded to whole pixels; a rect a Remotion story lays out with flexbox (bars, chips) has crisp edges there.
+  Snap such rects the same way (`lap.ts` strip), or high-contrast themes differ along every edge.
 - **Credits through `storyScene`.** Never draw "Powered by Strava" or the Garmin credit yourself, except the
   outgoing header credit under a cover (above).
 - **Demo data in tests.** `@endou/story/strava/demo` activities, `demoWeather` for the weather. Never Strava.
@@ -98,7 +110,7 @@ expect(r.problems).toEqual([]);        // device credit last and on screen, sour
 ```
 
 Run it for every length, every theme of the story's family, every totals effect, weather on and off, and
-awkward data (a very long device name; lapTrack's test is the template). Also check the closing card is the same
+awkward data (a very long device name; `tests/lap.test.ts` is the template). Also check the closing card is the same
 at every length.
 
 ## Comparing with Remotion
@@ -109,7 +121,11 @@ mount Remotion's), then:
 ```bash
 LENGTHS=30,20,15,10,5 lab/matrix/compare.sh lapTrack out/compare-lapTrack 8841
 lab/matrix/compare.sh lapTrack out/cmp-night 8842 "theme=track-night&weather=1&effects=slide,stamp&frames=134,756,899"
+THEMES=all LENGTHS=30,5 lab/matrix/compare.sh lapPool out/cmp-pool 8843
 ```
+
+`THEMES` (a comma list, or `all` for the story's whole family) runs each length in each theme, labelled
+`<story>-<theme>-<length>s`, from one build; `SKIP_BUILD=1` reuses `<out dir>/dist`.
 
 It builds the bench, renders the frames on our engine and on Remotion in the local headless Chromium (the one
 `stills.sh` uses; Remotion needs the network for Google Fonts), runs the shell checks in the browser and writes

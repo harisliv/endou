@@ -272,7 +272,7 @@ function duckParade(frame: number): Node[] {
   return [0, 1, 2, 3, 4].map((k) => {
     const y = PY1 + 60 - ((frame * 1.3 + span - k * 48) % span) + (k ? 0 : -14);
     const sway = Math.sin(frame * 0.08 + k * 0.9) * 10;
-    return duck(x + sway, y + k * 0, sway * 0.6, k ? 0.62 : 1, frame);
+    return duck(x + sway, y, sway * 0.6, k ? 0.62 : 1, frame);
   });
 }
 

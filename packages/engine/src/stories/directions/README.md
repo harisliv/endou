@@ -2,7 +2,7 @@
 
 Each direction is one 30 s run story for endou (1080×1920, 30 fps, 900 frames), written as a draw-list scene
 for our own engine and rendered to PNG stills on the demo run. Read the repo's `CLAUDE.md` (product rules),
-`../lapTrack.ts` (a full story written this way) and `../../drawlist.ts` / `../../text.ts` (the vocabulary).
+`../lap.ts` and `../lap/` (a full story written this way) and `../../drawlist.ts` / `../../text.ts` (the vocabulary).
 
 ## The contract
 
