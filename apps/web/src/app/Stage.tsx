@@ -362,7 +362,7 @@ export function Stage({
                 {exportState.kind === 'error' && <Note error>Export failed: {exportState.message}</Note>}
                 {exportState.kind === 'unsupported' && (
                   <Note error>
-                    This device can&apos;t make videos ({exportState.reason}). You can still export the image.
+                    This device can&apos;t make videos. {exportState.reason} You can still export the image.
                   </Note>
                 )}
               </div>

@@ -2,8 +2,9 @@
 // draw list and painter the preview uses. Video needs the device's H.264 encoder, so it is gated by the engine's
 // startup check: a real two-second test encode through the export path, cached per browser and OS version.
 
-import { exportScene, renderStill } from '@endou/engine/export';
-import { startupCheck, type StartupResult } from '@endou/engine/startup';
+// The encoder and its muxer load with the first export or check, not with the app.
+
+import type { StartupResult } from '@endou/engine/startup';
 import type { Story } from '@endou/engine/story';
 
 /** What Export makes: the video, or a still of its closing card. */
@@ -13,12 +14,14 @@ let check: Promise<StartupResult> | null = null;
 
 /** Whether this device can make videos: the startup check, run once per page (and cached across visits). */
 export function canMakeVideos(): Promise<StartupResult> {
-  check ??= startupCheck().catch((e: unknown): StartupResult => ({
-    ok: false,
-    reason: String((e as Error)?.message ?? e),
-    ms: 0,
-    cached: false,
-  }));
+  check ??= import('@endou/engine/startup')
+    .then((m) => m.startupCheck())
+    .catch((e: unknown): StartupResult => ({
+      ok: false,
+      reason: String((e as Error)?.message ?? e),
+      ms: 0,
+      cached: false,
+    }));
   return check;
 }
 
@@ -30,6 +33,7 @@ export async function exportStory(
   onProgress: (p: number) => void,
   signal?: AbortSignal,
 ): Promise<File> {
+  const { exportScene, renderStill } = await import('@endou/engine/export');
   if (format === 'image') {
     const png = await renderStill(story.scene, story.closingFrame);
     return new File([png], `${fileName}.png`, { type: 'image/png' });

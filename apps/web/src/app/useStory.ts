@@ -14,7 +14,7 @@ import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@en
 import { themeFor, type Theme } from '@endou/core/story/themes';
 import type { StoryLength } from '@endou/core/story/timeline';
 import { weatherDuring } from '@endou/core/weather';
-import { loadStoryMap, type LoadedMap } from '@endou/engine/map';
+import type { LoadedMap } from '@endou/engine/map';
 import {
   makeStory,
   mapKey,
@@ -175,9 +175,10 @@ export function useStory(
   useEffect(() => {
     if (!wantedMap || !request || requested.current === wantedMap) return;
     requested.current = wantedMap;
-    void loadStoryMap(request.activity, storyMapOptions(request)!).then(
-      (m) => requested.current === wantedMap && setMap({ key: wantedMap, map: m }),
-    );
+    // The map builder (vector tiles, projection) loads with the first route story.
+    void import('@endou/engine/map')
+      .then(({ loadStoryMap }) => loadStoryMap(request.activity, storyMapOptions(request)!))
+      .then((m) => requested.current === wantedMap && setMap({ key: wantedMap, map: m }));
   }, [wantedMap, request]);
   const currentMap = map && map.key === wantedMap ? map.map : null;
 
