@@ -27,7 +27,7 @@ on:
       - 'lab/ios-shell/**'
       - '.github/workflows/engine-matrix.yml'
 concurrency:
-  group: engine-matrix
+  group: engine-matrix-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
