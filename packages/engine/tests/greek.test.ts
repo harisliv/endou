@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, test } from 'vite-plus/test';
 import type { Activity } from '@endou/core/model';
 import { THEMES, type Theme } from '@endou/core/story/themes';
 import { buildActivity } from '@endou/core/strava/group';
-import { demoActivities, demoStreams } from '@endou/story/strava/demo';
+import { demoActivities, demoStreams } from '@endou/core/strava/demo';
 import { textNodes, type Text } from '../src/drawlist';
 import {
   accentedCaps,

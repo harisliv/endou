@@ -25,7 +25,6 @@ Status on 2026-12-16. Statuses: **to do**, **blocked** (names what it waits for)
 | WorkOS production: Apple and Google sign-in with our own credentials | to do | https://dashboard.workos.com |
 | Accept the data processing agreements of WorkOS, Convex, Vercel and RevenueCat; note Convex's production region | to do | Each provider's dashboard |
 | Strava Developer Program review, to pass 10 athletes. Say in the form that Premium sells design only, and get the answer in writing | to do | [Form](https://share.hsforms.com/1VXSwPUYqSH6IxK0y51FjHwcnkd8), background in [the research doc](../research/2026-10-strava-limits-and-stack.md) |
-| Remotion licence: nothing to buy while we are 3 people or fewer, and nothing at all once Remotion is removed | blocked: engine replacing Remotion | https://www.remotion.pro/license |
 | Decide on a support address on endou.app (today: a personal Gmail in the app and both legal pages) | blocked: domain | Registrar or mail provider |
 
 ## Agent
@@ -44,7 +43,7 @@ Status on 2026-12-16. Statuses: **to do**, **blocked** (names what it waits for)
 | Delete account also deletes the RevenueCat customer and the user's Premium flag (the privacy policy promises it) | in review | `app/payments`, `apps/web/convex/users.ts` |
 | Website: link Pricing and Refunds (`/terms#pricing`, `/terms#refunds`) from the start screen for Paddle's review. In the apps outside the US storefront, show no price, link or note that points to buying on the web, including through the legal pages | blocked: price | `apps/web/src/app/Gate.tsx`, [stack plan](../plans/2026-12-app-stack-and-payments.md) §4 |
 | Move the Open-Meteo key server-side and update the privacy policy in the same release | blocked: Open-Meteo plan | `apps/web/src/app/useWeather.ts` |
-| Remove Remotion and Google Fonts from the privacy policy and terms in the release that drops them | blocked: engine | Both legal pages |
+| Remove Remotion and Google Fonts from the privacy policy and terms in the release that drops them (no Remotion licence needed after it) | in review | `engine/switch`, both legal pages |
 | Check Strava's webhook subscription points at the production Convex deployment | to do (needs production keys) | [domain.md](domain.md#steps), step 8 |
 | App Store privacy labels and Play Data safety form, from the privacy policy | blocked: payments, store accounts | App Store Connect, Play Console |
 | Store screenshots and marketing with demo data only (Strava data can't be used in advertising) | blocked: apps | [research doc](../research/2026-10-strava-limits-and-stack.md), Policy §5.9 |

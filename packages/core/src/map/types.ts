@@ -1,4 +1,4 @@
-// Shapes the map builder (packages/story) produces and the story layout code reads.
+// Shapes the map builder (packages/engine/src/map/buildMap.ts) produces and the story layout code reads.
 
 export type WaterLabel = { text: string; x: number; y: number; fontSize: number };
 

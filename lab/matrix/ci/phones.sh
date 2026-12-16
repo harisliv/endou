@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Firebase Test Lab: the bare WebView shell on the devices listed in $LIST (one "model=…,version=…" per line),
-# as a game-loop test: the app starts once, runs every story in stories.txt on our engine, writes its results
+# as a game-loop test: the app starts once, runs every story in stories.txt, writes its results
 # to a file and closes. One run per phone, whatever the number of stories.
 # The free plan allows 5 real-phone runs and 10 virtual-device runs a day, so every line counts.
 set -u

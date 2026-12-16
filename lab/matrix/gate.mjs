@@ -1,11 +1,11 @@
-// Decides whether a matrix run passed, and writes the run's table: target × story, each cell ours and
-// Remotion with their export times.
+// Decides whether a matrix run passed, and writes the run's table: target × story, each cell our engine's
+// result with its export time.
 //
 //   node lab/matrix/gate.mjs --expected plan/expected.json --known lab/matrix/ci/known-limits.txt --out gate.md <collected dir>…
 //
 // Fails (exit 1) when any test of ours that the plan expects failed or never reported, unless a line in
 // known-limits.txt covers it. A story that reported nothing fails as `report`, so a job that timed out, crashed
-// or never opened the page is as red as a broken export. Remotion is the reference: shown, never judged.
+// or never opened the page is as red as a broken export.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -88,12 +88,6 @@ function failuresOf(ms, tests) {
 const esc = (s) => String(s).replace(/\s+/g, ' ').replaceAll('|', '\\|').slice(0, 400);
 const seconds = (m) => (m?.ms ? ` ${(m.ms / 1000).toFixed(m.ms < 10_000 ? 1 : 0)} s` : '');
 
-function remotionCell(ms) {
-  const exp = results(ms, 'remotion', 'export')[0];
-  if (exp) return exp.ok ? `✅${seconds(exp)}` : '❌';
-  return ms.some((m) => m.engine === 'remotion') ? '❌' : '–';
-}
-
 const rows = new Map(); // target → story → cell
 const failed = [];
 const allowed = [];
@@ -132,14 +126,14 @@ for (const e of expected) {
           ? `⚠️ ${[...new Set(ok.map((f) => f.test))].join(', ')}`
           : `✅${seconds(exp)}`;
       if (!rows.has(target)) rows.set(target, new Map());
-      rows.get(target).set(story, `${ours}<br>R ${remotionCell(ms)}`);
+      rows.get(target).set(story, ours);
     }
   }
 }
 
 let md = `## Engine matrix: ${failed.length ? `❌ ${failed.length} failure${failed.length > 1 ? 's' : ''} of ours` : expected.length ? '✅ ours passed' : 'no device targets in this run'}\n\n`;
 if (rows.size) {
-  md += 'First line of a cell: our engine, with its export time. Second line (R): Remotion, the reference, never judged. ⚠️: only known limits failed.\n\n';
+  md += '✅ passed, with the export time. ❌ the tests that failed or never reported. ⚠️ only known limits failed.\n\n';
   md += `| target | ${stories.join(' | ')} |\n|---|${stories.map(() => '---').join('|')}|\n`;
   for (const [target, cells] of rows) md += `| ${target} | ${stories.map((s) => cells.get(s) ?? '').join(' | ')} |\n`;
 }

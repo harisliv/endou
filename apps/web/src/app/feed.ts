@@ -27,9 +27,9 @@ export type Picked = {
 };
 
 export const demoFeed: ActivityFeed = {
-  list: async () => (await import('@endou/story/strava/demo')).demoActivities(),
-  streams: async (id) => (await import('@endou/story/strava/demo')).demoStreams(id),
-  weather: async (activity) => (await import('@endou/story/strava/demo')).demoWeather(activity),
+  list: async () => (await import('@endou/core/strava/demo')).demoActivities(),
+  streams: async (id) => (await import('@endou/core/strava/demo')).demoStreams(id),
+  weather: async (activity) => (await import('@endou/core/strava/demo')).demoWeather(activity),
 };
 
 /** One activity, or back-to-back ones joined into a race. */

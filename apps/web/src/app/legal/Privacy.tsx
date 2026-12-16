@@ -141,17 +141,6 @@ export function Privacy() {
           address and that place with them. Turn off <b>Show weather</b> in the story options and nothing is sent.
         </li>
         <li>
-          {/* TODO(owner) P8: Google Fonts and Remotion are true today. Drop both items (here and in the terms) in the
-              release that moves stories to our own engine, which bundles its fonts. */}
-          <b>Google Fonts</b> supplies the typefaces used in videos; your browser downloads them from Google, which sees
-          your IP address.
-        </li>
-        <li>
-          <b>Remotion</b>, the video library, receives a licence-counting event when you export a video: your IP
-          address, our site&apos;s domain and whether it was a video or an image. No video content or activity data is
-          sent.
-        </li>
-        <li>
           <b>Garmin</b>: when an activity was recorded on a Garmin device, the video names the device, as Garmin
           requires. Nothing is sent to Garmin.
         </li>

@@ -43,8 +43,7 @@ import java.util.concurrent.Executors;
  *
  *   adb shell am start -n app.endou.enginelab/.MainActivity --es label android-webview --es server http://10.0.2.2:8799
  *
- * Started as a Test Lab game loop it runs every story in assets/stories.txt one after another, our engine
- * only, as <label>~<story>, and closes after the last: one app session for the whole list.
+ * Started as a Test Lab game loop it runs every story in assets/stories.txt one after another, as <label>~<story>, and closes after the last: one app session for the whole list.
  */
 public class MainActivity extends Activity {
   static final String TAG = "endou-lab";
@@ -156,7 +155,7 @@ public class MainActivity extends Activity {
   private void loadStory() {
     String[] s = stories.get(story);
     main.postDelayed(next, STORY_LIMIT_MS);
-    load(label + "~" + s[0], s[1] + "&engines=ours&preview=4&limit=120");
+    load(label + "~" + s[0], s[1] + "&preview=4&limit=120");
   }
 
   private void readStories() {

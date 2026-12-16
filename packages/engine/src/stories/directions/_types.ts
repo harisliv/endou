@@ -1,7 +1,7 @@
 // The contract between a design direction and the stills harness (apps/directions), and the shape of the
 // demo run every direction draws. Plain types and two pure helpers; no data and no runtime dependencies.
-// The harness builds the data (apps/directions/src/data.ts) from the demo activities in @endou/story, which
-// the engine only has as a dev dependency, so the engine itself never imports demo data.
+// The harness builds the data (apps/directions/src/data.ts) from the demo activities in @endou/core/strava/demo,
+// so the engine itself never imports demo data.
 //
 // A direction is one file in this folder, <slug>.ts, exporting:
 //

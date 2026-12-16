@@ -1,7 +1,7 @@
 // Theme gallery, filling the phone screen: every theme of a family as a small card showing its fonts and colours.
-// App UI, not a story component, so the render-safe styling rule doesn't apply here.
+// App UI, not a story, so it is HTML; its type is the story's own, the engine's bundled faces (@endou/engine/fonts).
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   alpha,
   casing,
@@ -12,8 +12,8 @@ import {
   type Theme,
   type ThemeFamily,
 } from '@endou/core/story/themes';
-import { bodyFamily, displayFamily } from '@endou/story/story/ui';
-import { loadThemeFonts } from '@endou/story/story/fonts';
+import { faceCss, loadFaces } from '@endou/engine/fonts';
+import { kitFaces, storyKit } from '@endou/engine/shell/kit';
 import { Dialog, DialogClose, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { FAMILY_LABEL } from '@endou/core/story/select';
@@ -109,8 +109,10 @@ function ThemeCard({ theme: t, selected, onPick }: { theme: Theme; selected: boo
     return () => io.disconnect();
   }, []);
   useEffect(() => {
-    if (visible) loadThemeFonts(t).catch(() => {});
+    if (visible) loadFaces(kitFaces(t)).catch(() => {});
   }, [visible, t]);
+  // The faces the story itself would pick for the theme's weights.
+  const kit = useMemo(() => storyKit({ theme: t }), [t]);
 
   const premium = usePremium();
   const locked = premium.isLocked({ kind: 'theme', family: t.family, id: t.id });
@@ -130,17 +132,13 @@ function ThemeCard({ theme: t, selected, onPick }: { theme: Theme; selected: boo
     >
       <div className="theme-swatch" style={swatchStyle(t)}>
         {locked && <PremiumTag className="absolute top-2 right-2 z-10" />}
-        <span
-          className="theme-title"
-          style={{ fontFamily: displayFamily(t), fontWeight: font.heavy, fontSize: `${13 * font.scale}cqw` }}
-        >
+        <span className="theme-title" style={{ ...faceCss(kit.display('heavy')), fontSize: `${13 * font.scale}cqw` }}>
           {sample.title}
         </span>
-        <span className="theme-value" style={{ fontFamily: bodyFamily(t), color: alpha(t.ink, 0.72) }}>
+        <span className="theme-value" style={{ ...faceCss(kit.body('regular')), color: alpha(t.ink, 0.72) }}>
           <b
             style={{
-              fontFamily: displayFamily(t),
-              fontWeight: font.bold,
+              ...faceCss(kit.display('bold')),
               fontSize: `${24 * font.scale}cqw`,
               color: t.accent,
             }}
