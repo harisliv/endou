@@ -95,8 +95,15 @@ straight one), and no blur on strokes outside a group's `blur`.
   clock) and the rest to the other; long text shrinks, then ends in an ellipsis. Never let text push a neighbour.
 - **Bundled fonts only.** Faces come from `kit.display()` / `kit.body()` (CSS font matching, so a weight lands
   on the file Remotion paints with). All 30 theme families are bundled (`fonts/README.md`); Latin everywhere,
-  Greek in Inter, JetBrains Mono, Press Start 2P and Syne. A character a face lacks (emoji, Cyrillic, Greek in a
-  Latin-only face, Orbitron's middle dot) is dropped before layout, never painted in a system face.
+  Greek in Inter, JetBrains Mono, Press Start 2P and Syne. Every other character a face lacks (Greek in a
+  Latin-only face, Polish or Czech letters, Orbitron's middle dot) is painted by the face's bundled fallback
+  (`src/fallbacks.ts`: one Greek-capable face per style, scaled to the face's cap height), on every device; the
+  text node keeps the theme's face and the layout measures it run by run. Characters no bundled face has (emoji,
+  Cyrillic) are dropped before layout, never painted in a system face. You need do nothing for this: `textBox`,
+  `titleBlock`, `caps` and the rest handle it, and the backend loads the Greek and fallback files only when a
+  frame's text needs them (`prepare`, called by the player, the export and the still).
+- **Capitals through `upper()`** (shell/type.ts), never `toUpperCase()`: Greek capitals drop their accents, as
+  Greek typesetting does ("Πρωινό τρέξιμο" → "ΠΡΩΙΝΟ ΤΡΕΞΙΜΟ"). `checkStory` flags capitals that kept them.
 - **Colours from the theme.** `kit.t`, `kit.dim()`, `alpha`, `mix`, `casing`, `onColor`; heart rates always
   through `kit.hrColor()` (Garmin zones). No hard-coded colours.
 - **Credits through `storyScene`.** Never draw "Powered by Strava" or the Garmin credit yourself, except the
@@ -109,8 +116,9 @@ straight one), and no blur on strokes outside a group's `blur`.
 `tests/<story>.test.ts`, in Node, no browser (`vp test` in `packages/engine`):
 
 ```ts
-const r = checkStory(scene, activity); // every frame: finite numbers, text in its box and a listed face,
-expect(r.problems).toEqual([]);        // device credit last and on screen, source credits on the closing card
+const r = checkStory(scene, activity); // every frame: finite numbers, text in its box and a listed face, no
+expect(r.problems).toEqual([]);        // accented Greek capitals, device credit last and on screen, source
+                                       // credits on the closing card
 ```
 
 Run it for every length, every theme of the story's family, every totals effect, weather on and off, and
@@ -137,6 +145,10 @@ Query keys: `theme`, `demo` (`+` joins activities into a race, `leg=N` picks its
 in the serialized image and the renderer applies it again), so an exported SVG fade is squared while the Player
 fades it once. Put the opacity on a wrapping `div` in the Remotion story (SplitsStory does) before comparing.
 
+Greek: the bench's `fonts` test (`apps/bench/src/fonts.ts`, on every CI target) checks that every face file and
+every fallback run paints within 3% of the layout's widths; `tests=fonts&specimens=<theme ids>` also sends one
+still per theme with a Greek title, place name and a mixed line.
+
 **The tolerance** (`lab/matrix/compare.mjs`). Layout differs by design (fixed boxes and font-file metrics vs
 flexbox and browser shaping), so pixel counts are not the test. Frames are compared in 8×8 averaged blocks; a
 block differs when a channel differs by more than 16/255. A frame fails when 8 or more touching blocks differ
@@ -159,4 +171,5 @@ the summary compares each with `mac-chrome~<name>` and Remotion vs ours with the
 - Text sits in fixed boxes: a label too long for its box shrinks and gets an ellipsis where flexbox would
   overflow or wrap. The header's date and clock boxes are measured, so ordinary text lands where flexbox puts it.
 - The credits are the last nodes of every frame (on top of everything), where Remotion had them in the header.
-- Glyphs a face lacks are dropped (above); a browser would paint them in a fallback face.
+- Glyphs a face lacks paint in our bundled fallback (above), where a browser would pick a system face; glyphs no
+  bundled face has are dropped.

@@ -22,6 +22,7 @@
 // - Tabular figures as a text option; here every digit is its own text node in a fixed cell.
 // - Dashes on a stroke, and an even-odd fill or a subtracting clip to knock type out of an ink.
 
+import { nameCaps } from '@endou/core/story/mapNames';
 import { hrZoneColor, DEFAULT_MAX_HR } from '@endou/core/hrZones';
 import { alpha, themeFor, type Theme } from '@endou/core/story/themes';
 import { circlePath, linePath, type Node, type Scene, type Text } from '../../drawlist';
@@ -381,7 +382,7 @@ export function scene(data: RunData): Scene {
 
   // ----- static type: the title, the device credit under it, the date and the weather -----
   const header: Node[] = [
-    textBox(data.title.toUpperCase(), {
+    textBox(nameCaps(data.title), {
       face: BLACK,
       size: 126,
       tracking: -0.025,

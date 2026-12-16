@@ -21,6 +21,7 @@ import { pacing, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timel
 import { buildActivity } from '@endou/core/strava/group';
 import { weatherDuring, type Weather } from '@endou/core/weather';
 import { demoActivities, demoStreams, demoWeather } from '@endou/story/strava/demo';
+import type { FontsResult } from './fonts';
 import { STORIES, STORY_KEYS } from './stories';
 
 export type StoryInput = {
@@ -117,4 +118,6 @@ export type EngineRunner = {
   detail?: Record<string, unknown>;
   /** Ours only: the shell's per-frame checks (text in its box, credits on every frame). */
   checks?(): { ok: boolean; problems: string[]; examples: string[] };
+  /** Ours only: every face file and fallback run paints at the layout's widths here (fonts.ts). */
+  fonts?(specimens: string[]): Promise<FontsResult>;
 };

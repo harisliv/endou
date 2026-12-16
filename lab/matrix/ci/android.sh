@@ -5,7 +5,7 @@ set -u
 API="$1"
 OUT=out
 mkdir -p "$OUT"
-QUERY="tests=${TESTS:-encoders,startup,checks,export,playback,stills,preview}&preview=8"
+QUERY="tests=${TESTS:-encoders,startup,checks,export,playback,stills,preview,fonts}&preview=8"
 . lab/matrix/ci/stories.sh
 {
   adb shell getprop ro.build.version.release

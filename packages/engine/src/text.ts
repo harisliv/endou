@@ -6,12 +6,16 @@
 // - text that doesn't fit shrinks in steps down to the box's minimum size, then ends in an ellipsis;
 // - a line can mix runs of different faces and sizes and is still one box;
 // - a stack is a list of fixed-height rows; a row that would fall outside is left out;
-// - characters a face doesn't have are dropped before layout, so nothing paints in a system font.
+// - a character a face doesn't have is painted by the face's bundled fallback (fallbacks.ts: Greek in a Latin-only
+//   theme face, Orbitron's middle dot), scaled to the face's cap height, so a line runs in more than one face and
+//   is measured run by run, each with its own advances and kerning; it is still one text in one box;
+// - characters no bundled face has (emoji, Cyrillic) are dropped before layout, so nothing paints in a system font.
 //
-// Metrics load per family, on demand: `await loadMetrics(ids)` (fonts.ts) before laying out a scene;
-// from then on everything here is synchronous.
+// Metrics load per family, on demand: `await loadMetrics(ids)` (fonts.ts) before laying out a scene, which also
+// loads the metrics of the faces' fallbacks; from then on everything here is synchronous.
 
 import type { Paint, Text } from './drawlist';
+import { fallbackOf } from './fallbacks';
 import { FACE_FAMILY, FAMILY_METRICS, FACE_IDS } from './fontFiles';
 
 export type Face = {
@@ -30,6 +34,8 @@ export type Face = {
   advance: Map<string, number>;
   /** Kerning per pair of characters, per em. */
   kern: Map<string, number>;
+  /** The face that paints what this one lacks (fallbacks.ts), or null. */
+  fallback: string | null;
 };
 
 type RawFace = {
@@ -67,18 +73,32 @@ function addFace(id: string, raw: RawFace) {
     capHeight: raw.capHeight / u,
     advance,
     kern,
+    fallback: fallbackOf(id),
   });
 }
 
 const families = new Map<string, Promise<void>>();
 
-/** Loads the metrics of these faces' families (each family once). Works in a browser and in Node. */
+/** A face and the faces it falls back on, in order. */
+function chainIds(id: string): string[] {
+  const out: string[] = [];
+  for (let at: string | null = id; at && !out.includes(at); at = fallbackOf(at)) out.push(at);
+  return out;
+}
+
+/**
+ * Loads the metrics of these faces' families, and of their fallbacks (each file once). Works in a browser and
+ * in Node.
+ */
 export function loadMetrics(ids: readonly string[]): Promise<void> {
   const wanted = new Set<string>();
   for (const id of ids) {
-    const family = FACE_FAMILY[id];
-    if (!family) throw new Error(`No bundled font face "${id}"`);
-    wanted.add(family);
+    for (const at of chainIds(id)) {
+      const family = FACE_FAMILY[at];
+      if (!family)
+        throw new Error(at === id ? `No bundled font face "${id}"` : `${id}: its fallback ${at} is not bundled`);
+      wanted.add(family);
+    }
   }
   return Promise.all(
     [...wanted].map((family) => {
@@ -114,44 +134,122 @@ export const BOX_MARGIN = 0.03;
 const SHRINK_STEP = 0.04;
 const ELLIPSIS = '…';
 
-/** The text without the characters the face can't draw (emoji, other scripts), spaces tidied. */
+/** A fallback is scaled so its capitals stand as tall as the face's own, within these bounds. */
+const FALLBACK_SCALE: [min: number, max: number] = [0.75, 1.4];
+
+/** The faces that paint for `f`: itself, then its fallbacks (fallbacks.ts), with each one's scale against `f`. */
+const chains = new Map<string, { face: Face; scale: number }[]>();
+function chainOf(f: Face): { face: Face; scale: number }[] {
+  let c = chains.get(f.id);
+  if (!c) {
+    c = chainIds(f.id).map((id, i) => {
+      const g = i ? face(id) : f;
+      const scale = i
+        ? Math.round(Math.min(FALLBACK_SCALE[1], Math.max(FALLBACK_SCALE[0], f.capHeight / g.capHeight)) * 1000) / 1000
+        : 1;
+      return { face: g, scale };
+    });
+    chains.set(f.id, c);
+  }
+  return c;
+}
+
+/**
+ * The face that paints `c` in text set in `f`, and its size as a share of the text's: `f` itself when it has the
+ * character, else the first fallback that does; null when no bundled face has it (it is dropped).
+ */
+export function glyphFace(f: Face, c: string): { face: Face; scale: number } | null {
+  const chain = chainOf(f);
+  if (f.advance.has(c)) return chain[0];
+  for (let i = 1; i < chain.length; i++) if (chain[i].face.advance.has(c)) return chain[i];
+  return null;
+}
+
+/** The text without the characters no face in `f`'s chain can draw (emoji, other scripts), spaces tidied. */
 export function clean(f: Face, text: string): string {
   let out = '';
-  for (const c of text) if (f.advance.has(c)) out += c;
+  for (const c of text) if (glyphFace(f, c)) out += c;
   return out === text ? text : out.replace(/ {2,}/g, ' ').trim();
 }
 
-/** Width in px. `tracking` (em) is added after every glyph, the last one too, like CSS letter-spacing. */
+/**
+ * Width in px. `tracking` (em) is added after every glyph, the last one too, like CSS letter-spacing. Glyphs a
+ * fallback paints take its advances at its scale; kerning applies between glyphs of the same face only.
+ */
 export function measure(f: Face, text: string, size: number, tracking = 0): number {
   let w = 0;
   let prev = '';
+  let prevFace: Face | null = null;
   let n = 0;
   for (const c of text) {
-    w += f.advance.get(c) ?? 0;
-    if (prev) w += f.kern.get(prev + c) ?? 0;
-    prev = c;
     n++;
+    if (f.advance.has(c)) {
+      w += f.advance.get(c)!;
+      if (prevFace === f) w += f.kern.get(prev + c) ?? 0;
+      prevFace = f;
+    } else {
+      const g = glyphFace(f, c);
+      if (g) {
+        w += g.face.advance.get(c)! * g.scale;
+        if (prevFace === g.face) w += (g.face.kern.get(prev + c) ?? 0) * g.scale;
+      }
+      prevFace = g?.face ?? null;
+    }
+    prev = c;
   }
   return (w + n * tracking) * size;
 }
 
-/** Where each glyph starts, from the line's left edge, whether the face has it, and the line's width. */
+/**
+ * Where each glyph starts, from the line's left edge, which face paints it at what size (null and 0 for one no
+ * face has), whether some face has it, and the line's width.
+ */
 export function glyphRun(
   f: Face,
   text: string,
   size: number,
   tracking = 0,
-): { glyphs: string[]; xs: Float64Array; known: boolean[]; width: number } {
+): {
+  glyphs: string[];
+  xs: Float64Array;
+  known: boolean[];
+  faces: (string | null)[];
+  sizes: Float64Array;
+  width: number;
+} {
   const glyphs = Array.from(text);
   const xs = new Float64Array(glyphs.length);
-  const known = glyphs.map((g) => f.advance.has(g));
+  const sizes = new Float64Array(glyphs.length);
+  const faces: (string | null)[] = [];
   let x = 0;
+  let prevFace: Face | null = null;
   for (let i = 0; i < glyphs.length; i++) {
-    if (i) x += f.kern.get(glyphs[i - 1] + glyphs[i]) ?? 0;
+    const c = glyphs[i];
+    const g = glyphFace(f, c);
+    if (g && prevFace === g.face) x += (g.face.kern.get(glyphs[i - 1] + c) ?? 0) * g.scale;
     xs[i] = x * size;
-    x += (f.advance.get(glyphs[i]) ?? 0) + tracking;
+    sizes[i] = g ? size * g.scale : 0;
+    faces.push(g?.face.id ?? null);
+    x += (g ? g.face.advance.get(c)! * g.scale : 0) + tracking;
+    prevFace = g?.face ?? null;
   }
-  return { glyphs, xs, known, width: x * size };
+  return { glyphs, xs, known: faces.map((id) => id !== null), faces, sizes, width: x * size };
+}
+
+/**
+ * The line cut into runs by the face that paints them: what the backend paints with each face, and what the
+ * width checks measure each run against.
+ */
+export function faceRuns(f: Face, text: string): { face: string; scale: number; text: string }[] {
+  const runs: { face: string; scale: number; text: string }[] = [];
+  for (const c of text) {
+    const g = glyphFace(f, c);
+    if (!g) continue;
+    const last = runs.at(-1);
+    if (last && last.face === g.face.id) last.text += c;
+    else runs.push({ face: g.face.id, scale: g.scale, text: c });
+  }
+  return runs;
 }
 
 /**

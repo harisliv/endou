@@ -1,6 +1,7 @@
 // The checks every ported story must pass on every frame, in Node (vp test) and in the browser harnesses:
-// numbers are finite, text stays in its box and in a listed face, the device credit is on every frame of a
-// Garmin activity and the source credits on the closing card, both last in the list, untransformed.
+// numbers are finite, text stays in its box and in a listed face, capitals have no Greek accents, the device credit
+// is on every frame of a Garmin activity and the source credits on the closing card, both last in the list,
+// untransformed.
 
 import type { Activity } from '@endou/core/model';
 import { HEIGHT, WIDTH } from '@endou/core/story/timeline';
@@ -37,6 +38,18 @@ export function overflows(nodes: Node[]): Text[] {
     const [x0, x1] = textExtent(n);
     return x0 < n.box[0] - 0.5 || x1 > n.box[1] + 0.5;
   });
+}
+
+/** Greek capitals with a tonos (Ά Έ Ή Ί Ό Ύ Ώ). */
+const TONOS_CAPS = /[\u0386\u0388-\u038A\u038C\u038E\u038F]/u;
+
+/**
+ * True when a text is set in capitals (two letters or more, none lower case) and keeps a Greek accent: it was
+ * uppercased with toUpperCase() instead of `upper()` (shell/type.ts), which drops them as Greek typesetting does.
+ */
+export function accentedCaps(text: string): boolean {
+  const letters = text.match(/\p{L}/gu);
+  return !!letters && letters.length > 1 && text === text.toUpperCase() && TONOS_CAPS.test(text);
 }
 
 /** True when a top-level text is the device credit: whole, or cut to fit with an ellipsis. */
@@ -83,6 +96,8 @@ export function checkStory(
     for (const n of textNodes(nodes)) {
       if (!faces.has(n.face)) note('text in a face scene.faces does not list', `frame ${f}: "${n.text}" in ${n.face}`);
       if (!n.box) note('text without a box', `frame ${f}: "${n.text}" has no box`);
+      if (accentedCaps(n.text))
+        note('capitals keep Greek accents (use upper())', `frame ${f}: "${n.text}" is in capitals with accents`);
     }
     for (const n of imageNodes(nodes))
       if (!scene.images?.[n.id])
