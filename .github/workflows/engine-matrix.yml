@@ -8,6 +8,7 @@
 #   [phones]                Test Lab real phones in lab/matrix/ci/phones.txt (5 runs a day)
 #   [bs]                    BrowserStack Automate real phones in lab/matrix/ci/browserstack.txt (the free
 #                           trial is a fixed number of device minutes in total: every run spends them)
+#   [bs-clips]              cuts the clips again from an earlier [bs] run (browserstack-clips.txt), no devices
 name: engine matrix
 on:
   push:
@@ -232,6 +233,36 @@ jobs:
           name: results-browserstack
           path: out
           retention-days: 7
+
+  browserstack-clips:
+    if: contains(github.event.head_commit.message, '[bs-clips]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: src
+        run: echo "run=$(grep -v '^#' lab/matrix/ci/browserstack-clips.txt | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: results-browserstack
+          path: out
+          run-id: ${{ steps.src.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: which ffprobe || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+      - run: rm -rf out/clips && node lab/matrix/clips.mjs --out out
+      - run: sed 's/^/    /' out/clips/clips.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browserstack-clips
+          path: out/clips
+          retention-days: 14
 
   # Collects a Test Lab run that already happened (a phone can sit in Test Lab's queue for longer than a
   # job may wait), without starting a new one: [phones-fetch] with the run's folder in phones-fetch.txt.

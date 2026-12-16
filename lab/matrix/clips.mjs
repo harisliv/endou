@@ -3,7 +3,7 @@
 // Needs ffmpeg. Reads what browserstack.mjs wrote.
 //
 //   node lab/matrix/clips.mjs --out out
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -25,6 +25,11 @@ const H = 720;
 
 const { results } = JSON.parse(readFileSync(join(BS, 'sessions.json'), 'utf8'));
 const ff = (args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
+// ffmpeg's analysis filters write to stdout and stderr; both are wanted.
+const run = (args) => {
+  const r = spawnSync('ffmpeg', ['-hide_banner', ...args], { encoding: 'utf8', maxBuffer: 256 * 1048576 });
+  return `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+};
 const duration = (file) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim());
 // drawtext's own escaping: backslash, colon, quote and percent.
 const text = (s) => s.replace(/\\/g, '\\\\\\\\').replace(/:/g, '\\:').replace(/'/g, '\u2019').replace(/%/g, '\\%');
@@ -38,11 +43,40 @@ for (const r of results.sort((a, b) => a.label.localeCompare(b.label))) {
     continue;
   }
   const length = duration(video);
-  // The recording runs until the session is ended, so its end is the anchor: count back from there.
-  let start = r.previewStartedAt && r.endedAt ? length - (r.endedAt - r.previewStartedAt) / 1000 + LEAD : null;
-  if (start == null || !Number.isFinite(start)) {
-    notes.push(`${r.label}: no preview start, clip taken ${LENGTH + 3} s before the end`);
-    start = length - LENGTH - 3;
+  // An Android recording shows the phone in the middle of a wider black frame: keep the phone.
+  const crops = [...run(['-i', video, '-vf', 'cropdetect=limit=10:round=2:reset=0', '-f', 'null', '-']).matchAll(/crop=(\d+:\d+:\d+:\d+)/g)];
+  const crop = crops.length ? `crop=${crops[crops.length - 1][1]},` : '';
+  // The recording's clock is not the session's (it drops and repeats frames), so the preview is found in
+  // the picture itself: the story's light page makes the screen much brighter for the 10 s it plays.
+  // The longest bright stretch is the preview; the browser's start page at the beginning is shorter.
+  const stats = run(['-i', video, '-vf', `${crop}scale=64:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`, '-f', 'null', '-']);
+  const samples = [];
+  let at = null;
+  for (const line of stats.split('\n')) {
+    const t = /pts_time:([\d.]+)/.exec(line);
+    if (t) at = Number(t[1]);
+    const y = /YAVG=([\d.]+)/.exec(line);
+    if (y && at != null) samples.push({ t: at, y: Number(y[1]) });
+  }
+  const median = [...samples].sort((a, b) => a.y - b.y)[Math.floor(samples.length / 2)]?.y ?? 0;
+  let best = null;
+  let cur = null;
+  for (const s of samples) {
+    if (s.y > median + 25) {
+      if (cur && s.t - cur.to < 0.8) cur.to = s.t;
+      else cur = { from: s.t, to: s.t };
+      if (!best || cur.to - cur.from > best.to - best.from) best = { ...cur };
+    }
+  }
+  let start;
+  if (best && best.to - best.from >= 3) {
+    // A second in, once the story is moving, and never past the end of the bright stretch.
+    start = Math.max(best.from, Math.min(best.from + 1, best.to - LENGTH));
+    notes.push(`${r.label}: preview on screen ${best.from.toFixed(1)}–${best.to.toFixed(1)} s of the recording`);
+  } else {
+    // No bright stretch: count back from the end of the recording, which is when the session ended.
+    start = r.previewStartedAt && r.endedAt ? length - (r.endedAt - r.previewStartedAt) / 1000 + LEAD : length - LENGTH - 3;
+    notes.push(`${r.label}: preview NOT found in the picture (median ${median.toFixed(0)}), clip timed from the session instead`);
   }
   start = Math.max(0, Math.min(start, length - LENGTH));
   const ios = /^iphone|^ipad/i.test(r.device ?? '');
@@ -51,11 +85,13 @@ for (const r of results.sort((a, b) => a.label.localeCompare(b.label))) {
   const clip = join(CLIPS, `${r.label}.mp4`);
   ff([
     '-ss', start.toFixed(2), '-i', video, '-t', String(LENGTH),
-    '-vf', `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,${draw}`,
+    '-vf', `${crop}scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,${draw}`,
     '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', clip,
   ]);
   // One frame a second with its time, to see where the preview really is in the recording.
-  ff(['-i', video, '-vf', `drawtext=${FONT ? `fontfile='${FONT}':` : ''}text='%{pts\\:flt}':fontsize=40:fontcolor=yellow:box=1:boxcolor=black:x=10:y=10,fps=1,scale=160:-2,tile=10x${Math.ceil(length / 10)}`, '-frames:v', '1', join(CLIPS, `${r.label}-sheet.png`)]);
+  ff(['-i', video, '-vf', `${crop}drawtext=${FONT ? `fontfile='${FONT}':` : ''}text='%{pts\\:flt}':fontsize=40:fontcolor=yellow:box=1:boxcolor=black:x=10:y=10,fps=1,scale=160:-2,tile=10x${Math.ceil(length / 10)}`, '-frames:v', '1', join(CLIPS, `${r.label}-sheet.png`)]);
+  // The clip itself, one frame a second, to check it by eye.
+  ff(['-i', clip, '-vf', `fps=1,scale=180:-2,tile=5x1`, '-frames:v', '1', join(CLIPS, `${r.label}-clip.png`)]);
   made.push(clip);
   notes.push(`${r.label}: video ${length.toFixed(1)} s, clip from ${start.toFixed(1)} s (${caption})`);
 }
