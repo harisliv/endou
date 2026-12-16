@@ -15,17 +15,17 @@ it with Remotion gone. `lab/matrix/compare.sh` renders every case on our engine 
   network.
 
 Size: 71 labels, 238 frames (9.0 MB) and 79 tiles (13 MB): 22 MB on disk, about 17 MB compressed in git. Rendered
-on 2026-12-16 in Playwright's chrome-headless-shell 1255 (Chrome 159) on macOS from commit `GOLDEN_COMMIT` on
+on 2026-12-16 in Playwright's chrome-headless-shell 1255 (Chrome 159) on macOS from commit `5296159684` on
 `engine/switch`, the last commit with Remotion. Against it, that commit's engine passed every frame with a
 largest cluster of 2 blocks (226 frames 0, 7 frames 1, 5 frames 2).
 
 ## Regenerating
 
-Only a commit with Remotion can draw the golden frames: `GOLDEN_COMMIT` (or `70d181c` on `build/launch`, with the
+Only a commit with Remotion can draw the golden frames: `5296159684` (or `70d181c` on `build/launch`, with the
 four files below copied in).
 
 ```bash
-git worktree add ../endou-golden GOLDEN_COMMIT
+git worktree add ../endou-golden 5296159684
 cd ../endou-golden && pnpm install --frozen-lockfile
 # Bring the current cases and scripts over if they changed since:
 cp <repo>/lab/matrix/golden/cases.txt lab/matrix/golden/
