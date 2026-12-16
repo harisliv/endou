@@ -35,10 +35,10 @@ const STAGGER_FRAMES = 4;
 /** However many pieces there are, the last one sets off within this many frames of the first. */
 const MAX_SPREAD_FRAMES = 48;
 /** A chained lap effect (relay) lands every piece end to end within this many frames: the route in about 3 s. */
-const CHAIN_SPREAD_FRAMES = 90;
+export const CHAIN_SPREAD_FRAMES = 90;
 
 /** Centre of the points of these index ranges that are on the map, which pop and zoom scale about. */
-function rangesCenter(map: StoryMap, ranges: [number, number][]): [number, number] {
+export function rangesCenter(map: StoryMap, ranges: [number, number][]): [number, number] {
   let x0 = Infinity;
   let x1 = -Infinity;
   let y0 = Infinity;
@@ -57,7 +57,8 @@ function rangesCenter(map: StoryMap, ranges: [number, number][]): [number, numbe
 }
 
 /** The part of a point range drawn so far: its first `draw` share. */
-const drawnEnd = (a: number, b: number, draw: number) => (draw >= 1 ? b : a + Math.max(2, Math.ceil((b - a) * draw)));
+export const drawnEnd = (a: number, b: number, draw: number) =>
+  draw >= 1 ? b : a + Math.max(2, Math.ceil((b - a) * draw));
 
 /**
  * A piece (or a workout group) `frame` frames into the story, in the picked lap effect, as a group: its opacity,

@@ -93,15 +93,20 @@ type Demo = { name: string; activity: Activity; weather: Weather };
 let demos: Demo[];
 
 /** The map a theme's story is built on, with no tiles; `sketch` adds the made-up one and a place name. */
-function mapFor(activity: Activity, theme: Theme, sketch: boolean): StoryMap {
-  const map = routeOnlyMap(activity, piecesMapOptions(activity, theme) as Parameters<typeof routeOnlyMap>[1]);
+function mapFor(
+  activity: Activity,
+  theme: Theme,
+  sketch: boolean,
+  o: Pick<PiecesProps, 'splitBy' | 'draw'> = { splitBy: 'distance' },
+): StoryMap {
+  const map = routeOnlyMap(activity, piecesMapOptions(activity, theme, o) as Parameters<typeof routeOnlyMap>[1]);
   return sketch ? { ...map, sketch: madeUpSketch(map), areaName: 'Athens' } : map;
 }
 
 const scene = (d: Demo, theme: Theme, length: StoryLength, o: Partial<PiecesProps> & { sketch?: boolean } = {}) =>
   piecesScene({
     activity: d.activity,
-    map: mapFor(d.activity, theme, o.sketch ?? true),
+    map: mapFor(d.activity, theme, o.sketch ?? true, { splitBy: o.splitBy ?? 'distance', draw: o.draw }),
     splitBy: 'distance',
     showHr: true,
     theme,
@@ -116,11 +121,13 @@ const problems = (s: ReturnType<typeof scene>, activity: Activity, frames?: numb
 };
 
 /** The frames worth looking at for a length: in, the journey, the card arriving and done, every 15th between. */
-function sampled(length: StoryLength): number[] {
+function sampled(
+  length: StoryLength,
+  ts = piecesTotalsStart({ activity: demos[0].activity, splitBy: 'distance', theme: PIECES[0], length }),
+): number[] {
   const p = pacing(length);
   const out = new Set<number>([0, 10, 20, endFrame(length)]);
   for (let f = 0; f < p.durationFrames; f += 15) out.add(f);
-  const ts = piecesTotalsStart(length);
   for (const f of [ts - 1, ts, ts + 6, ts + 20, ts + 60]) if (f >= 0 && f < p.durationFrames) out.add(f);
   return [...out].sort((a, b) => a - b);
 }
@@ -360,11 +367,134 @@ describe('both', () => {
     }
   });
 
-  test('a map theme, the route drawn whole and a workout are refused', () => {
-    const d = demos[0];
+  test('a map theme is refused: that is the splits story', () => {
     const map = ROUTE.find((t) => t.layout === 'map')!;
-    expect(() => scene(d, map, 30)).toThrow(/layout 'pieces' or 'wire'/);
-    // @ts-expect-error: not ported
-    expect(() => scene(d, first('run', 'pieces'), 30, { draw: 'whole' })).toThrow(/whole/);
+    expect(() => scene(demos[0], map, 30)).toThrow(/layout 'pieces' or 'wire'/);
+  });
+});
+
+const texts = (nodes: Node[]) => textNodes(nodes).map((n) => n.text);
+
+describe('route drawn whole', () => {
+  test.each(STORY_LENGTHS)(
+    'every frame of every demo passes the shell checks at %i s, flat and wireframe',
+    (length) => {
+      for (const d of demos)
+        for (const layout of ['pieces', 'wire'] as const) {
+          const theme = first(d.activity.legs[0].kind, layout);
+          const s = scene(d, theme, length, { weather: d.weather, draw: 'whole' });
+          expect(problems(s, d.activity), `${d.name} ${layout}`).toEqual([]);
+        }
+    },
+  );
+
+  test.each(PIECES.map((t) => [t.id, t] as [string, Theme]))(
+    'the %s theme passes drawn whole on every demo of its sport at every length',
+    (_id, theme) => {
+      for (const d of demoFor(theme))
+        for (const length of STORY_LENGTHS)
+          expect(
+            problems(scene(d, theme, length, { draw: 'whole' }), d.activity, sampled(length)),
+            `${d.name} ${length} s`,
+          ).toEqual([]);
+    },
+  );
+
+  test.each(WIRE.map((t) => [t.id, t] as [string, Theme]))('the %s wireframe passes drawn whole', (_id, theme) => {
+    for (const d of demoFor(theme))
+      expect(problems(scene(d, theme, 30, { draw: 'whole' }), d.activity, sampled(30)), d.name).toEqual([]);
+  });
+
+  test('the chart reads out the split being run, then the fastest; the wireframe drawn whole has no flags', () => {
+    const d = demos[0];
+    const s = scene(d, first('run', 'pieces'), 30, { draw: 'whole' });
+    const p = pacing(30);
+    const during = texts(s.sceneAt(p.introEnd + 100));
+    expect(during.some((t) => /^KM \d$/.test(t))).toBe(true);
+    const done = texts(
+      s.sceneAt(piecesTotalsStart({ ...d, splitBy: 'distance', theme: first('run', 'pieces'), length: 30 }) - 2),
+    );
+    expect(done.some((t) => t.startsWith('FASTEST · KM'))).toBe(true);
+    const w = scene(d, first('run', 'wire'), 30, { draw: 'whole' });
+    const end = w.sceneAt(endFrame(30));
+    // No km badges: the splits are charted, not flagged.
+    expect(texts(end).filter((t) => /^\d$/.test(t))).toEqual([]);
+  });
+});
+
+describe('workout', () => {
+  let workouts: Demo[];
+  beforeAll(async () => {
+    workouts = await Promise.all(
+      ['Track Tuesday 8×400', 'Track 3×[2000·1000·400]'].map(async (name) => {
+        const activity = await demo(name);
+        return {
+          name,
+          activity,
+          weather: { ...weatherDuring(demoWeather(activity), activity)!, credit: OPEN_METEO_CREDIT },
+        };
+      }),
+    );
+  });
+  const laps = (d: Demo, theme: Theme, length: StoryLength, o: Partial<PiecesProps> = {}) =>
+    scene(d, theme, length, { splitBy: 'laps', ...o });
+  const totalsAt = (d: Demo, theme: Theme, length: StoryLength) =>
+    piecesTotalsStart({ activity: d.activity, splitBy: 'laps', theme, length });
+
+  test('the totals arrive at 6 s, and the map fits the main laps', () => {
+    const theme = first('run', 'pieces');
+    expect(totalsAt(workouts[0], theme, 30)).toBe(180);
+    expect(piecesTotalsStart({ activity: workouts[0].activity, splitBy: 'distance', theme, length: 30 })).toBe(300);
+    expect(piecesMapOptions(workouts[0].activity, theme, { splitBy: 'laps' }).fit).toBeDefined();
+  });
+
+  test.each(STORY_LENGTHS)('every frame of both workouts passes the shell checks at %i s', (length) => {
+    for (const d of workouts)
+      expect(problems(laps(d, first('run', 'pieces'), length, { weather: d.weather }), d.activity), d.name).toEqual([]);
+  });
+
+  test.each(PIECES.filter((t) => t.family === 'run').map((t) => [t.id, t] as [string, Theme]))(
+    'the %s theme passes on both workouts at every length',
+    (_id, theme) => {
+      for (const d of workouts)
+        for (const length of STORY_LENGTHS)
+          expect(
+            problems(laps(d, theme, length), d.activity, sampled(length, totalsAt(d, theme, length))),
+            `${d.name} ${length} s`,
+          ).toEqual([]);
+    },
+  );
+
+  test.each(LAP_EFFECTS.map((e) => e.id))('the %s laps effect lands every group', (effect) => {
+    const theme = first('run', 'pieces');
+    for (const d of workouts)
+      for (const length of STORY_LENGTHS) {
+        const s = laps(d, theme, length, { effects: { ...DEFAULT_EFFECTS, laps: effect } });
+        expect(problems(s, d.activity, sampled(length, totalsAt(d, theme, length))), `${d.name} ${length} s`).toEqual(
+          [],
+        );
+      }
+  });
+
+  test.each(TOTALS_EFFECTS.map((e) => e.id))('the %s totals effect passes', (effect) => {
+    const theme = first('run', 'pieces');
+    for (const d of workouts)
+      for (const length of STORY_LENGTHS) {
+        const s = laps(d, theme, length, { effects: { ...DEFAULT_EFFECTS, totals: effect } });
+        expect(problems(s, d.activity, sampled(length, totalsAt(d, theme, length))), `${d.name} ${length} s`).toEqual(
+          [],
+        );
+      }
+  });
+
+  test('each group lands with its letter and its row of averages', () => {
+    const theme = first('run', 'pieces');
+    const d = workouts[1];
+    const end = texts(laps(d, theme, 30).sceneAt(endFrame(30)));
+    expect(end).toEqual(expect.arrayContaining(['A', 'B', 'C', 'MOVING TIME']));
+    expect(end.filter((t) => t.includes('×'))).toHaveLength(3);
+    // The 3D switch still draws the wireframe, split by lap.
+    const w = laps(d, { ...theme, layout: 'wire' }, 30);
+    expect(texts(w.sceneAt(endFrame(30)))).not.toContain('A');
   });
 });

@@ -37,6 +37,7 @@ import {
   valueLine,
   valueUnit,
   type Kit,
+  type Pose,
   type StatItem,
 } from '../../shell';
 import { BOX_MARGIN, face, lineOfRuns, measure, textBox, type Run } from '../../text';
@@ -179,7 +180,7 @@ export function liveStats(kit: Kit, activity: Activity, splits: Split[]) {
 }
 
 /** The OpenStreetMap and OpenMapTiles credit on the closing card (MapCredit): 22 px, centred, 370 px from the bottom. */
-function mapCredit(kit: Kit): { text: Text; top: number } {
+export function mapCredit(kit: Kit): { text: Text; top: number } {
   const size = 22;
   const top = HEIGHT - 370 - size * LINE;
   const faceId = kit.body('regular');
@@ -215,33 +216,17 @@ export function mapCorner(kit: Kit, opacity: number): Node[] {
 }
 
 /**
- * The totals under the finished route (PiecesStory Totals): the moving time, distance, average pace or speed,
- * heart rate or elevation, the fastest split, and the map's credit. `frame` counts from the card's arrival.
+ * MOVING TIME and the clock counting up to it at the top of a totals card (Totals, WorkoutTotals): CSS, a
+ * column from 1010 px, 28 px small caps (line 42), then the 168 px time on a 172 px line.
  */
-export function routeTotals(kit: Kit, activity: Activity, splits: Split[], showHr: boolean, beat: Beat) {
-  const elev = elevationProfile(activity.points);
-  const kind = activity.legs[0].kind;
-  // Time and pace leave the pauses out, as Strava and the watch count them.
-  const duration = activity.moving;
-  const distance = splits[splits.length - 1].distEnd - splits[0].distStart;
-  const avg = formatPace(kind, duration > 0 ? distance / duration : 0);
-  const gain = elev.has ? elev.gain[splits[splits.length - 1].lastPoint - 1] - elev.gain[splits[0].firstPoint] : null;
-  const fastest = splits.reduce((best, s, k) => (!s.rest && s.speed > splits[best].speed ? k : best), 0);
-  const fastestPace = formatPace(kind, splits[fastest].speed);
-  const hr = showHr ? activity.avgHr : null;
-  const credit = mapCredit(kit);
-  // CSS: a column from 1010 px: 28 px small caps (line 42), the 168 px time on a 172 px line, the stats
-  // 8 px under it, then the fastest split's line 28 px under them.
+export function movingTime(kit: Kit, duration: number) {
   const top = 1010;
   const capsH = 28 * LINE;
   const clockTop = top + capsH;
-  const statsTop = clockTop + 172 + 8;
-  const fastestTop = statsTop + statLayout(kit).height + 28;
   const clockBase = baseline(kit.display('heavy'), kit.fs(168), 172);
-
-  return (frame: number, colors: string[]): Node[] => {
-    const { countUp, appear } = cardEntrances(frame, beat, kit.effects.totals);
-    const nodes: Node[] = [
+  return {
+    bottom: clockTop + 172,
+    draw: (appear: (delay: number) => Pose, countUp: (delay: number) => number): Node[] => [
       entrance(appear(10), [caps(kit, 'MOVING TIME', { left: LEFT, right: RIGHT, top, size: 28 })], {
         left: LEFT,
         top,
@@ -260,7 +245,45 @@ export function routeTotals(kit: Kit, activity: Activity, splits: Split[], showH
         ],
         { left: LEFT, top: clockTop, height: 172 },
       ),
-    ];
+    ],
+  };
+}
+
+/**
+ * A line of runs in different sizes that each take the body's line height of 1.5 of their own size (a span
+ * inside a span, neither with its own line height): the baseline from the line's top, and its height.
+ */
+export function mixedLine(runs: Pick<Run, 'face' | 'size'>[]) {
+  const above = runs.map((r) => baseline(r.face, r.size));
+  const below = runs.map((r, i) => r.size * LINE - above[i]);
+  const top = Math.max(...above);
+  return { baseline: top, height: top + Math.max(...below) };
+}
+
+/**
+ * The totals under the finished route (PiecesStory Totals): the moving time, distance, average pace or speed,
+ * heart rate or elevation, the fastest split, and the map's credit. `frame` counts from the card's arrival.
+ */
+export function routeTotals(kit: Kit, activity: Activity, splits: Split[], showHr: boolean, beat: Beat) {
+  const elev = elevationProfile(activity.points);
+  const kind = activity.legs[0].kind;
+  // Time and pace leave the pauses out, as Strava and the watch count them.
+  const duration = activity.moving;
+  const distance = splits[splits.length - 1].distEnd - splits[0].distStart;
+  const avg = formatPace(kind, duration > 0 ? distance / duration : 0);
+  const gain = elev.has ? elev.gain[splits[splits.length - 1].lastPoint - 1] - elev.gain[splits[0].firstPoint] : null;
+  const fastest = splits.reduce((best, s, k) => (!s.rest && s.speed > splits[best].speed ? k : best), 0);
+  const fastestPace = formatPace(kind, splits[fastest].speed);
+  const hr = showHr ? activity.avgHr : null;
+  const credit = mapCredit(kit);
+  // CSS: the moving time (movingTime), the stats 8 px under it, then the fastest split's line 28 px under them.
+  const clock = movingTime(kit, duration);
+  const statsTop = clock.bottom + 8;
+  const fastestTop = statsTop + statLayout(kit).height + 28;
+
+  return (frame: number, colors: string[]): Node[] => {
+    const { countUp, appear } = cardEntrances(frame, beat, kit.effects.totals);
+    const nodes: Node[] = clock.draw(appear, countUp);
     const dist = formatDistance(distance * countUp(16));
     const stats: StatItem[] = [
       { label: 'DISTANCE', value: dist.value, unit: dist.unit, delay: 16 },

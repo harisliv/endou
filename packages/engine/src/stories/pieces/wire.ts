@@ -66,12 +66,15 @@ import {
   totalsStartOf,
   WIRE_STEP_FADE,
 } from './parts';
+import { CHART_TOP, chartColors, splitsChart, WHOLE_DRAW_FRAMES } from './whole';
 
 /**
  * Where the wireframe route and the lowest flag tops fit, all the way round the turntable; the grid and map
  * around it may run past. Its top leaves room for the tags above the posts.
  */
 const WIRE_BOX = { x: 90, y: 560, w: 900, h: 820 };
+/** Drawn whole, the route fits above its splits chart. */
+const WIRE_WHOLE_BOX = { x: 90, y: 480, w: 900, h: 640 };
 /** Where the route sits on the closing card: the room between the header and the totals. */
 const WIRE_CARD_BOX = { x: 90, y: 480, w: 900, h: 500 };
 
@@ -87,10 +90,10 @@ function wireFrame(fit: WireFit) {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-/** The wireframe's camera and the closing card's fit, keeping room above the route for the flags. */
-function wireCamera(model: WireModel) {
-  const lift = wireFlagRoom(model);
-  const viewAt = wireView(model, WIRE_BOX, lift);
+/** The wireframe's camera and the closing card's fit, keeping room above the route for the flags (none when whole). */
+function wireCamera(model: WireModel, draw: RouteDraw) {
+  const lift = draw === 'whole' ? 0 : wireFlagRoom(model);
+  const viewAt = wireView(model, draw === 'whole' ? WIRE_WHOLE_BOX : WIRE_BOX, lift);
   return { viewAt, fit: wireCardFit(model, viewAt, WIRE_CARD_BOX, lift) };
 }
 
@@ -98,9 +101,14 @@ function wireCamera(model: WireModel) {
  * The route-space area the wireframe's map must cover to fill the screen, given the route's projected points:
  * what the map builder fetches tiles for (PiecesStory wireMapCover, buildMap's `sketch.cover`).
  */
-export function wireMapCover(activity: Activity, xs: (number | null)[], ys: (number | null)[]) {
+export function wireMapCover(
+  activity: Activity,
+  xs: (number | null)[],
+  ys: (number | null)[],
+  draw: RouteDraw = 'splits',
+) {
   const model = wireModel(activity.points, xs, ys);
-  const { viewAt, fit } = wireCamera(model);
+  const { viewAt, fit } = wireCamera(model, draw);
   return wireRouteRect(model, wireCover(viewAt, wireFrame(fit)));
 }
 
@@ -199,27 +207,36 @@ export type WireProps = {
   splitBy: SplitBy;
   showHr: boolean;
   length: StoryLength;
+  /** Split by split in the palette, or drawn whole in the accent with the splits charted under it. */
+  draw?: RouteDraw;
   mapNames?: MapNames;
 };
 
+export type RouteDraw = 'splits' | 'whole';
+
 const round = { cap: 'round', join: 'round' } as const;
 
-export function wireframe(kit: Kit, { activity, map, splitBy, showHr, length, mapNames }: WireProps) {
+export function wireframe(
+  kit: Kit,
+  { activity, map, splitBy, showHr, length, draw: routeAs = 'splits', mapNames }: WireProps,
+) {
   const t = kit.t;
   const p = pacing(length);
+  const whole = routeAs === 'whole';
   const totalsStart = totalsStartOf(length);
   const splits = computeSplits(activity, splitBy);
-  const colors = splitColors(kit, splits);
+  const colors = splitColors(kit, splits, whole ? t.accent : undefined);
+  const nameBottom = whole ? CHART_TOP - 40 : NAME_BOTTOM;
   const model = wireModel(activity.points, map.xs, map.ys);
-  const camera = wireCamera(model);
+  const camera = wireCamera(model, routeAs);
   const { viewAt, fit } = camera;
   const kind = activity.legs[0].kind;
-  const flags = placeFlags(model, splits, kind, camera);
+  const flags = whole ? [] : placeFlags(model, splits, kind, camera);
   const sketch = wireSketch(model, map.sketch, wireCover(viewAt, wireFrame(fit)));
   const end = viewAt(wireYaw(endFrame(length), length));
   // Names keep off the tags on the closing card.
   const tagBoxes = flags.flatMap((f) => (f ? [wireFlagBox(end, model, f, f.tag)] : []));
-  const names = wireLabels(model, map.sketch, map.areaName, end, nameBox(fit, NAME_BOTTOM), tagBoxes, mapNames).map(
+  const names = wireLabels(model, map.sketch, map.areaName, end, nameBox(fit, nameBottom), tagBoxes, mapNames).map(
     (n) => ({
       ...n,
       caps: nameCaps(n.text),
@@ -228,7 +245,7 @@ export function wireframe(kit: Kit, { activity, map, splitBy, showHr, length, ma
     }),
   );
   const parkTint = mapColors(t).park;
-  const draw = routeDraw(activity, splits, p, WIRE_DRAW_FRAMES);
+  const draw = routeDraw(activity, splits, p, whole ? WHOLE_DRAW_FRAMES : WIRE_DRAW_FRAMES);
   const { steps, first, last, duration, reachedAt } = draw;
   // A split's flag rises once it is done: as the line reaches its end, or once it has landed in a steps story.
   const flagAt = splits.map((s) =>
@@ -242,6 +259,8 @@ export function wireframe(kit: Kit, { activity, map, splitBy, showHr, length, ma
   const header = routeHeader(kit, activity, map);
   const live = liveStats(kit, activity, splits);
   const totals = routeTotals(kit, activity, splits, showHr, p.beat);
+  const chartColorsOf = whole ? chartColors(kit, splits) : colors;
+  const chart = whole ? splitsChart(kit, splits, kind, chartColorsOf, showHr) : null;
   const nameFace = kit.body('strong');
 
   /** The sketch's rings and the names, seen from `v`: the map flat on the ground. */
@@ -280,7 +299,7 @@ export function wireframe(kit: Kit, { activity, map, splitBy, showHr, length, ma
     // Names stay upright, pinned to their spot on the ground as it turns.
     for (const n of names) {
       const [x, y] = wireScreen(v, [n.at[0], n.at[1], 0]);
-      const room = Math.min(y - NAME_TOP, NAME_BOTTOM - y, x - NAME_SIDE, WIDTH - NAME_SIDE - x);
+      const room = Math.min(y - NAME_TOP, nameBottom - y, x - NAME_SIDE, WIDTH - NAME_SIDE - x);
       const a = NAME_STRENGTH[n.ring] * Math.max(0, Math.min(1, room / NAME_FADE + 1));
       if (a <= 0) continue;
       out.push(
@@ -299,7 +318,7 @@ export function wireframe(kit: Kit, { activity, map, splitBy, showHr, length, ma
     frames: p.durationFrames,
     frame(frame): StoryFrame {
       const v = viewAt(wireYaw(frame, length));
-      const { progress, reach, stepIn, drawing } = draw.at(frame);
+      const { progress, reach, stepIn, ran, drawing } = draw.at(frame);
       // The route draws flat on the grid and rises out of it to its elevation, each point a moment after the
       // line reaches it (each split as it lands, in a steps story), so it stands up behind the drawing head.
       const route = frame >= risenAt ? model : wireLift(model, (i) => wireRise(frame - reached[i]));
@@ -394,10 +413,11 @@ export function wireframe(kit: Kit, { activity, map, splitBy, showHr, length, ma
 
       const head = header(movingAt(activity, duration * progress), 1 - outro, p.beat === 'card' ? fadeIn : 1);
       nodes.push(...head.nodes);
+      if (outro < 1 && chart) nodes.push(...chart(ran, (started ? 1 : 0) * (1 - outro)));
       if (outro < 1) nodes.push(...live(progress, (started ? 1 : 0) * (1 - outro)));
       if (outro < 1 && map.sketch) nodes.push(...mapCorner(kit, fadeIn * (1 - outro)));
       const closing = frame >= totalsStart;
-      if (closing) nodes.push(...totals(frame - totalsStart, colors));
+      if (closing) nodes.push(...totals(frame - totalsStart, chartColorsOf));
       return { nodes, credit: head.credit, closing };
     },
   });

@@ -10,16 +10,17 @@
 // by @endou/engine/map; `sceneAt` stays pure. With no tiles (network off) the map is the route alone: the
 // pieces draw on the theme's background, the wireframe draws its route, grid and flags.
 //
-// Not ported yet: the route drawn whole (`draw: 'whole'`) and a workout's groups of laps (splitBy 'laps' on a
-// workout). Both throw, so nothing falls back to a different picture.
+// Four pictures, as PiecesStory picks them: the wireframe (layout 'wire', or any route theme with the 3D
+// switch on), the route drawn whole with its splits chart (`draw: 'whole'`), a workout's groups of reps
+// (splitBy 'laps' on a workout), and the route pieces.
 
-import { isWorkout } from '@endou/core/laps';
+import { isWorkout, mainSpan } from '@endou/core/laps';
 import type { StoryMap } from '@endou/core/map/types';
 import type { Activity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { StoryEffects } from '@endou/core/story/effects';
 import type { MapNames } from '@endou/core/story/mapNames';
-import { PIECES_ROUTE_BOX, WORKOUT_ROUTE_BOX } from '@endou/core/story/piecesLayout';
+import { PIECES_ROUTE_BOX, WHOLE_ROUTE_BOX, WORKOUT_ROUTE_BOX } from '@endou/core/story/piecesLayout';
 import { mapColors, type Theme } from '@endou/core/story/themes';
 import { HEIGHT, WIDTH, type StoryLength } from '@endou/core/story/timeline';
 import type { Weather } from '@endou/core/weather';
@@ -27,9 +28,11 @@ import type { Scene, SceneImage } from '../drawlist';
 import { kitFaces, storyKit } from '../shell';
 import { flatPieces } from './pieces/flat';
 import { totalsStartOf } from './pieces/parts';
-import { wireframe, wireMapCover } from './pieces/wire';
+import { wireframe, wireMapCover, type RouteDraw } from './pieces/wire';
+import { flatWhole } from './pieces/whole';
+import { flatWorkout, workoutTotalsStart } from './pieces/workout';
 
-export { wireMapCover };
+export { wireMapCover, type RouteDraw };
 
 export type PiecesProps = {
   activity: Activity;
@@ -47,8 +50,8 @@ export type PiecesProps = {
   /** The weather during the activity, shown under the title; outdoor stories only. */
   weather?: Weather | null;
   length: StoryLength;
-  /** Split by split in the palette; the route drawn whole is not ported yet. */
-  draw?: 'splits';
+  /** Split by split in the palette (the default), or drawn whole as one line with the splits charted under it. */
+  draw?: RouteDraw;
   /** Which names the wireframe's map shows; the defaults when left out. */
   mapNames?: MapNames;
 };
@@ -56,8 +59,18 @@ export type PiecesProps = {
 /** The faces a theme's route story draws with: load their metrics (text.ts `loadMetrics`) before building it. */
 export const piecesFaces = (theme: Theme) => kitFaces(theme);
 
-/** Frame the totals card arrives: 10 s, or sooner in a shorter story (PiecesStory piecesTotalsStart). */
-export const piecesTotalsStart = (length: StoryLength) => totalsStartOf(length);
+/** Whether the story shows a workout's groups of reps, once each, instead of every lap. */
+const showsGroups = ({
+  activity,
+  splitBy,
+  theme,
+  draw = 'splits',
+}: Pick<PiecesProps, 'activity' | 'splitBy' | 'theme' | 'draw'>) =>
+  theme.layout === 'pieces' && draw !== 'whole' && splitBy === 'laps' && isWorkout(activity);
+
+/** Frame the totals card arrives: a workout's at 6 s, the others' at 10 s, or sooner in a shorter story. */
+export const piecesTotalsStart = (props: Pick<PiecesProps, 'activity' | 'splitBy' | 'theme' | 'draw' | 'length'>) =>
+  showsGroups(props) ? workoutTotalsStart(props.length) : totalsStartOf(props.length);
 
 /** Pieces fade the map out around the route so it floats on the theme's background (Story.tsx). */
 const PIECES_MAP_FEATHER = 190;
@@ -69,8 +82,10 @@ const LABEL_BOX: [[number, number], [number, number]] = [
 
 /**
  * The map a route story is built on, as Story.tsx buildRouteMap asks for it: pieces fit the route between the
- * callout columns over a street map faded out around it; the wireframe takes no street map, only the sketch of
- * the streets, water and names around the route, as far as its screen shows.
+ * callout columns over a street map faded out around it; a workout's map fits its main laps, wider, so a
+ * warm-up jog to the track doesn't shrink the track; a route drawn whole fits above its splits chart. The
+ * wireframe takes no street map, only the sketch of the streets, water and names around the route, as far as
+ * its screen shows.
  */
 export function piecesMapOptions(
   activity: Activity,
@@ -78,10 +93,19 @@ export function piecesMapOptions(
   {
     areaLevel = 'city',
     trimMeters = 200,
-  }: { areaLevel?: 'city' | 'neighbourhood' | 'hidden'; trimMeters?: number } = {},
+    splitBy = 'distance',
+    draw = 'splits',
+  }: {
+    areaLevel?: 'city' | 'neighbourhood' | 'hidden';
+    trimMeters?: number;
+    splitBy?: SplitBy;
+    draw?: RouteDraw;
+  } = {},
 ) {
   const wire = theme.layout === 'wire';
-  const box = wire ? WORKOUT_ROUTE_BOX : PIECES_ROUTE_BOX;
+  const workout = showsGroups({ activity, splitBy, theme, draw });
+  // The wireframe refits the route in 3D itself; the wide box only gives its projection more pixels.
+  const box = workout || wire ? WORKOUT_ROUTE_BOX : draw === 'whole' ? WHOLE_ROUTE_BOX : PIECES_ROUTE_BOX;
   return {
     width: WIDTH,
     height: HEIGHT,
@@ -89,9 +113,10 @@ export function piecesMapOptions(
     labelBox: LABEL_BOX,
     areaLevel,
     trimMeters,
+    fit: workout ? (mainSpan(activity) ?? undefined) : undefined,
     basemap: !wire,
     sketch: wire
-      ? { cover: (xs: (number | null)[], ys: (number | null)[]) => wireMapCover(activity, xs, ys) }
+      ? { cover: (xs: (number | null)[], ys: (number | null)[]) => wireMapCover(activity, xs, ys, draw) }
       : undefined,
     colors: mapColors(theme),
     fade: wire ? undefined : { box, feather: PIECES_MAP_FEATHER },
@@ -114,11 +139,14 @@ export function piecesScene({
 }: PiecesProps): Scene {
   if (!['run', 'bike', 'swim'].includes(theme.family) || theme.layout === 'map')
     throw new Error(`Theme ${theme.id}: the pieces story draws the route themes with layout 'pieces' or 'wire'.`);
-  if (draw !== 'splits') throw new Error('The route drawn whole is not ported to the engine yet.');
-  if (theme.layout === 'pieces' && splitBy === 'laps' && isWorkout(activity))
-    throw new Error("A workout's groups of laps are not ported to the engine yet.");
   const kit = storyKit({ theme, maxHr, effects, weather });
-  if (theme.layout === 'wire') return wireframe(kit, { activity, map, splitBy, showHr, length, mapNames });
-  const scene = flatPieces(kit, { activity, map, splitBy, showHr, length, mapImage: mapImage !== null });
+  if (theme.layout === 'wire') return wireframe(kit, { activity, map, splitBy, showHr, length, draw, mapNames });
+  const flat = { activity, map, splitBy, showHr, length, mapImage: mapImage !== null };
+  const scene =
+    draw === 'whole'
+      ? flatWhole(kit, flat)
+      : showsGroups({ activity, splitBy, theme, draw })
+        ? flatWorkout(kit, flat)
+        : flatPieces(kit, flat);
   return mapImage ? { ...scene, images: { map: mapImage } } : scene;
 }
