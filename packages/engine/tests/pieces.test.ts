@@ -24,7 +24,7 @@ const ROUTE = [...THEMES.run, ...THEMES.bike, ...THEMES.swim];
 const PIECES = ROUTE.filter((t) => t.layout === 'pieces');
 /** The wireframe themes, and any route theme with the 3D switch on (useStory gives it layout 'wire'). */
 const WIRE = ROUTE.map((t): Theme => (t.layout === 'wire' ? t : { ...t, layout: 'wire' }));
-const first = (family: Theme['family'], layout: Theme['layout']) =>
+const first = (family: string, layout: Theme['layout']) =>
   WIRE.concat(PIECES).find((t) => t.family === family && t.layout === layout)!;
 
 /** A route-space sketch around the route: a street grid, main roads, a river, parks, buildings and names. */
@@ -125,7 +125,7 @@ function sampled(length: StoryLength): number[] {
   return [...out].sort((a, b) => a - b);
 }
 
-const demoFor = (theme: Theme) => demos.filter((d) => d.activity.legs[0].kind === { run: 'run', bike: 'bike', swim: 'swim' }[theme.family]);
+const demoFor = (theme: Theme) => demos.filter((d) => d.activity.legs[0].kind === theme.family);
 
 beforeAll(async () => {
   await loadMetrics([...new Set(ROUTE.flatMap((t) => piecesFaces(t)))]);
@@ -159,7 +159,7 @@ describe('route pieces', () => {
 
   test.each(STORY_LENGTHS)('every frame of every demo passes the shell checks at %i s', (length) => {
     for (const d of demos) {
-      const theme = first(d.activity.legs[0].kind === 'bike' ? 'bike' : d.activity.legs[0].kind, 'pieces');
+      const theme = first(d.activity.legs[0].kind, 'pieces');
       expect(problems(scene(d, theme, length, { weather: d.weather }), d.activity), d.name).toEqual([]);
     }
   });

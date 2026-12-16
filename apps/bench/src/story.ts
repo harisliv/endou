@@ -8,11 +8,15 @@
 //   effects=slide,rise        the laps and totals effects (packages/core/src/story/effects.ts)
 //   weather=1                 the demo weather under the title (outdoor stories)
 //   frames=20,150,899         the frames the stills test renders; default checkFrames(length)
+//   demo=Triathlon&leg=2      the three triathlon demos joined into one race, then leg 2 cut out (legActivity),
+//                             as the app does; the legs are 0 swim, 1 T1, 2 ride, 3 T2, 4 run
+//   3d=1                      the options sheet's 3D switch: a route theme drawn as the wireframe
+//   tiles=0                   no map tiles, as with the network off: the route alone (route stories)
 
 import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
-import type { Activity } from '@endou/core/model';
+import { legActivity, type Activity } from '@endou/core/model';
 import { DEFAULT_EFFECTS, validEffects, type StoryEffects } from '@endou/core/story/effects';
-import { THEMES, themeFor, type Theme } from '@endou/core/story/themes';
+import { THEMES, themeFor, type Theme, type ThemeFamily } from '@endou/core/story/themes';
 import { pacing, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { buildActivity } from '@endou/core/strava/group';
 import { weatherDuring, type Weather } from '@endou/core/weather';
@@ -28,6 +32,8 @@ export type StoryInput = {
   length: StoryLength;
   effects: StoryEffects;
   weather: Weather | null;
+  /** Route stories: build the map from the tiles (true) or the route alone, as with no network (false). */
+  tiles: boolean;
 };
 
 const params = new URLSearchParams(location.search);
@@ -67,28 +73,41 @@ export async function storyInput(): Promise<StoryInput> {
   if (!entry) throw new Error(`No story "${STORY_KEY}"; there are: ${STORY_KEYS.join(', ')}`);
   const demo = params.get('demo') ?? entry.demo;
   const { activities } = await demoActivities();
-  const summary = activities.find((a) => a.name === demo);
-  if (!summary) throw new Error(`No demo activity "${demo}"`);
-  const activity = buildActivity([{ summary, streams: await demoStreams(summary.id) }]);
+  // "Triathlon" is the race the three triathlon demos make together, as the app joins them.
+  const summaries =
+    demo === 'Triathlon'
+      ? activities.filter((a) => a.name.startsWith('Triathlon '))
+      : activities.filter((a) => a.name === demo);
+  if (!summaries.length) throw new Error(`No demo activity "${demo}"`);
+  const race = buildActivity(
+    await Promise.all(summaries.map(async (summary) => ({ summary, streams: await demoStreams(summary.id) }))),
+  );
+  const leg = params.get('leg');
+  const activity = leg !== null ? legActivity(race, Number(leg)) : race;
+  const family: ThemeFamily = entry.familyOf?.(activity) ?? entry.family;
   const themeId = params.get('theme');
-  if (themeId && !THEMES[entry.family].some((t) => t.id === themeId))
-    throw new Error(`No theme "${themeId}" in the ${entry.family} family`);
+  if (themeId && !THEMES[family].some((t) => t.id === themeId))
+    throw new Error(`No theme "${themeId}" in the ${family} family`);
+  const picked = themeId ? themeFor(family, themeId) : (entry.defaultTheme?.(family) ?? themeFor(family, undefined));
+  // The 3D switch draws any route theme as the wireframe (useStory).
+  const theme: Theme = params.get('3d') === '1' && picked.layout !== 'wire' ? { ...picked, layout: 'wire' } : picked;
   const [laps, totals] = (params.get('effects') ?? '').split(',');
   return {
     story: STORY_KEY,
     activity,
-    theme: themeFor(entry.family, themeId ?? undefined),
+    theme,
     maxHr: Math.max(DEFAULT_MAX_HR, activity.maxHr ?? 0),
     showHr: true,
     length: LENGTH,
     effects: validEffects({ laps: laps || DEFAULT_EFFECTS.laps, totals: totals || DEFAULT_EFFECTS.totals }),
     weather: params.get('weather') === '1' ? weatherDuring(demoWeather(activity), activity) : null,
+    tiles: params.get('tiles') !== '0',
   };
 }
 
 /** One line naming the run, for the log. */
 export const describeInput = (i: StoryInput) =>
-  `${i.story} · ${i.activity.legs[0]?.label ?? ''} "${params.get('demo') ?? STORIES[i.story]?.demo}" · ${i.theme.id} · ${i.length} s · effects ${i.effects.laps}/${i.effects.totals}${i.weather ? ' · weather' : ''}`;
+  `${i.story} · ${i.activity.legs[0]?.label ?? ''} "${params.get('demo') ?? STORIES[i.story]?.demo}"${params.has('leg') ? ` leg ${params.get('leg')}` : ''} · ${i.theme.id}${i.theme.layout === 'wire' ? ' (wire)' : ''} · ${i.length} s · effects ${i.effects.laps}/${i.effects.totals}${i.weather ? ' · weather' : ''}${i.tiles ? '' : ' · no tiles'}`;
 
 /** What each engine has to do for the bench. */
 export type EngineRunner = {

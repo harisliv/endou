@@ -27,6 +27,7 @@ import {
   CARD_FADE,
   displayText,
   entrance,
+  headerDate,
   LEFT,
   LINE,
   RIGHT,
@@ -122,6 +123,10 @@ export function outroAt(
   return { fadeIn, outro, scale, cy, art };
 }
 
+/** "14 Oct 2026": PiecesStory prints the date as toLocaleDateString gives it, not upper case as the lap stories. */
+export const routeDate = (activity: Activity): string =>
+  headerDate(activity).replace(/ ([A-Z]+) /, (_, m: string) => ` ${m[0]}${m.slice(1).toLowerCase()} `);
+
 /**
  * The header (PiecesStory Header): the title and the area name in small caps with the date across, which fade
  * in with the 5-second card; the title and the moving clock, which fade out as the totals come; the credit row.
@@ -131,6 +136,7 @@ export function routeHeader(kit: Kit, activity: Activity, map: StoryMap) {
   const hours = activity.moving >= 3600;
   const header = storyHeader(kit, activity, {
     caption: [title, map.areaName].filter(Boolean).join(' · '),
+    date: routeDate(activity),
     fade: null,
     clockSample: formatClock(activity.moving, hours),
   });
