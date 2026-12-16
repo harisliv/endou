@@ -133,6 +133,9 @@ function sampled(
   return [...out].sort((a, b) => a - b);
 }
 
+/** Checking every frame of every demo takes about 2 s here and nearly three times that on a CI runner. */
+const EVERY_FRAME_MS = 30_000;
+
 const demoFor = (theme: Theme) => demos.filter((d) => d.activity.legs[0].kind === theme.family);
 
 beforeAll(async () => {
@@ -165,12 +168,16 @@ describe('route pieces', () => {
     ]);
   });
 
-  test.each(STORY_LENGTHS)('every frame of every demo passes the shell checks at %i s', (length) => {
-    for (const d of demos) {
-      const theme = first(d.activity.legs[0].kind, 'pieces');
-      expect(problems(scene(d, theme, length, { weather: d.weather }), d.activity), d.name).toEqual([]);
-    }
-  });
+  test.each(STORY_LENGTHS)(
+    'every frame of every demo passes the shell checks at %i s',
+    (length) => {
+      for (const d of demos) {
+        const theme = first(d.activity.legs[0].kind, 'pieces');
+        expect(problems(scene(d, theme, length, { weather: d.weather }), d.activity), d.name).toEqual([]);
+      }
+    },
+    EVERY_FRAME_MS,
+  );
 
   test.each(PIECES.map((t) => [t.id, t] as [string, Theme]))(
     'the %s theme passes on every demo of its sport at every length',
@@ -219,12 +226,16 @@ describe('route pieces', () => {
 });
 
 describe('wireframe', () => {
-  test.each(STORY_LENGTHS)('every frame of every demo passes the shell checks at %i s', (length) => {
-    for (const d of demos) {
-      const theme = first(d.activity.legs[0].kind, 'wire');
-      expect(problems(scene(d, theme, length, { weather: d.weather }), d.activity), d.name).toEqual([]);
-    }
-  });
+  test.each(STORY_LENGTHS)(
+    'every frame of every demo passes the shell checks at %i s',
+    (length) => {
+      for (const d of demos) {
+        const theme = first(d.activity.legs[0].kind, 'wire');
+        expect(problems(scene(d, theme, length, { weather: d.weather }), d.activity), d.name).toEqual([]);
+      }
+    },
+    EVERY_FRAME_MS,
+  );
 
   test.each(WIRE.map((t) => [t.id, t] as [string, Theme]))(
     'the %s theme as a wireframe passes on every demo of its sport at every length',
@@ -387,6 +398,7 @@ describe('route drawn whole', () => {
           expect(problems(s, d.activity), `${d.name} ${layout}`).toEqual([]);
         }
     },
+    EVERY_FRAME_MS,
   );
 
   test.each(PIECES.map((t) => [t.id, t] as [string, Theme]))(
