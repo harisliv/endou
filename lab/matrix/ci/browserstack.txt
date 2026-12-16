@@ -12,8 +12,6 @@ bs-and14-pixel8 | Google Pixel 8 | 14.0 | chrome | ours | 180
 bs-and15-pixel9 | Google Pixel 9 | 15.0 | chrome | ours | 180
 bs-and16-galaxys26 | Samsung Galaxy S26 | 16.0 | chrome | ours | 180
 bs-and16-pixel10 | Google Pixel 10 | 16.0 | chrome | ours | 180
-# Remotion's export stalled on the iOS simulator: does it on a real iPhone?
-bs-ios26-iphone15-remotion | iPhone 15 | 26 | safari | remotion | 300 | limit=180
 # More of the supported range while the budget lasts.
 bs-ios26-iphone17promax | iPhone 17 Pro Max | 26 | safari | ours | 180
 bs-ios26-iphone17e | iPhone 17e | 26 | safari | ours | 180

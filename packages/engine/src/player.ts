@@ -25,6 +25,12 @@ export async function createPlayer(
   /** The time the playhead was at frame 0. */
   let origin = 0;
   const listeners = new Set<(frame: number) => void>();
+  const stateListeners = new Set<(playing: boolean) => void>();
+  const setPlaying = (on: boolean) => {
+    if (playing === on) return;
+    playing = on;
+    for (const l of stateListeners) l(on);
+  };
   const stats = { drawn: 0, skipped: 0, drawMs: 0 };
 
   /** Font files still loading for a frame (Greek, a fallback face): the frame is drawn when they are in. */
@@ -71,11 +77,23 @@ export async function createPlayer(
         frame = -1;
       } else {
         f = scene.frames - 1;
-        playing = false;
+        setPlaying(false);
       }
     }
     show(f);
     if (playing) raf = requestAnimationFrame(tick);
+  }
+
+  function play() {
+    if (playing || disposed) return;
+    setPlaying(true);
+    origin = performance.now() - (Math.max(0, frame) * 1000) / scene.fps;
+    raf = requestAnimationFrame(tick);
+  }
+
+  function pause() {
+    cancelAnimationFrame(raf);
+    setPlaying(false);
   }
 
   return {
@@ -85,16 +103,9 @@ export async function createPlayer(
     get playing() {
       return playing;
     },
-    play() {
-      if (playing) return;
-      playing = true;
-      origin = performance.now() - (Math.max(0, frame) * 1000) / scene.fps;
-      raf = requestAnimationFrame(tick);
-    },
-    pause() {
-      playing = false;
-      cancelAnimationFrame(raf);
-    },
+    play,
+    pause,
+    toggle: () => (playing ? pause() : play()),
     seek(f: number) {
       const to = Math.min(scene.frames - 1, Math.max(0, Math.round(f)));
       origin = performance.now() - (to * 1000) / scene.fps;
@@ -103,7 +114,12 @@ export async function createPlayer(
     },
     onFrame(listener: (frame: number) => void) {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      return () => void listeners.delete(listener);
+    },
+    /** Called with true when the player starts playing and false when it stops (pause, or the end without loop). */
+    onPlayState(listener: (playing: boolean) => void) {
+      stateListeners.add(listener);
+      return () => void stateListeners.delete(listener);
     },
     /** Frames drawn and frames the playhead passed without drawing, since the last reset. */
     stats: () => ({ ...stats }),
@@ -115,6 +131,7 @@ export async function createPlayer(
       playing = false;
       cancelAnimationFrame(raf);
       listeners.clear();
+      stateListeners.clear();
       backend.dispose();
     },
   };

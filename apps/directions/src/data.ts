@@ -3,8 +3,8 @@
 // and strings (RunData in packages/engine/src/stories/directions/_types.ts). Demo data only; nothing here
 // touches Strava or Open-Meteo.
 //
-// It lives in the harness, not the engine: the demo activities come from @endou/story, which the engine only
-// has as a dev dependency.
+// It lives in the harness, not the engine: the demo activities come from @endou/core/strava/demo, and the engine's
+// stories never import demo data.
 
 import { garminCredit, movingAt } from '@endou/core/model';
 import { computeSplits, elevationProfile } from '@endou/core/splits';
@@ -15,7 +15,7 @@ import { SKY_LABEL, weatherDuring, weatherText } from '@endou/core/weather';
 import { WEATHER_ICONS, weatherIcon } from '@endou/core/weatherIcons';
 import { pathAbs } from '@endou/engine/pathAbs';
 import type { RoutePoint, RunData, Split } from '@endou/engine/stories/directions/_types';
-import { demoActivities, demoStreams, demoWeather } from '@endou/story/strava/demo';
+import { demoActivities, demoStreams, demoWeather } from '@endou/core/strava/demo';
 
 export const DEMO_RUN = 'Morning Run';
 

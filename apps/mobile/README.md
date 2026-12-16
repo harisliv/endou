@@ -100,6 +100,6 @@ Apple / Google, before a release: the bundle id `app.endou` in App Store Connect
    signed in to the Connect Strava step. Kill the app and open it again: still signed in.
 3. **Connect Strava**: Strava opens in the sheet; after Authorize you are back in the app with your activities.
 4. Make a story and Export, then Share: the share sheet offers Save Video / Instagram; save one and open it in Photos.
-   On iOS the video export is still Remotion's, which stalls there (issue #11, H.264 High); the Image export and
-   the share path work, and the video works once the engine replaces Remotion.
+   The video comes from the engine (H.264 Baseline, behind its startup check); a device that fails the check
+   says it can't make videos and still exports the Image.
 5. Account → Sign out: back to the start screen; kill and reopen: still signed out.
