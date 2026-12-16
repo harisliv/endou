@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # macOS runner: Safari, Chrome and Firefox on the Mac, then the iOS simulator: Safari, and the bare
 # WKWebView shell (lab/ios-shell) over http and over capacitor://, which is how Capacitor serves an app.
+# Runs the stories named in STORIES (one shard of the matrix); unset runs all of stories.txt.
 set -u
 OUT=out
 mkdir -p "$OUT" profiles

@@ -1,0 +1,12 @@
+# Failures of our engine that are limits of the test environment, not bugs of ours. lab/matrix/gate.mjs
+# fails the run on every other failure. A line needs a reason that is not our code and a link to where it
+# is tracked, and is reviewed like code. Six fields, separated by |:
+#
+#   target (glob) | story (glob) | test | text the error must contain (* = any) | reason | link
+#
+# The error text keeps a line from hiding a different failure of the same test. That includes hangs on these
+# emulators (a test that never reported): they stay red until somebody shows they are not ours.
+android-34-*        | * | startup | This device has no H.264 encoder | The Android 14 emulator image has no H.264 encoder | https://github.com/harisliv/endou/issues/11
+android-34-*        | * | export  | This device has no H.264 encoder | The Android 14 emulator image has no H.264 encoder | https://github.com/harisliv/endou/issues/11
+android14-capacitor | * | startup | This device has no H.264 encoder | The Android 14 emulator image has no H.264 encoder | https://github.com/harisliv/endou/issues/11
+android14-capacitor | * | export  | This device has no H.264 encoder | The Android 14 emulator image has no H.264 encoder | https://github.com/harisliv/endou/issues/11

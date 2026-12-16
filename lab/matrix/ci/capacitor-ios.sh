@@ -5,6 +5,7 @@
 #      scheme, then the https universal link) against lab/capacitor/mock-oauth.mjs, calls the RevenueCat plugin,
 #      and shows the Premium sheet with the pretend store (?premium-test);
 #   3. the same app shell with the engine bench (apps/bench/dist) in place of the web app runs the bench.
+# STORIES="name name" runs only those in 3 (one shard of the matrix), and APP_CHECKS=0 skips 1 and 2.
 # Needs `pnpm install`, apps/web/dist (VITE_VERCEL_ENV=preview) and apps/bench/dist. Locally: UDID=<device> OUT=out.
 set -u
 OUT="${OUT:-out}"
@@ -52,6 +53,9 @@ record() { # record <file> <seconds>
   local pid=$!
   sleep "$2"
   kill -INT "$pid" 2>/dev/null
+  # recordVideo does not always stop on SIGINT, and a bare wait would hang the job.
+  for _ in $(seq 15); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  kill -9 "$pid" 2>/dev/null
   wait "$pid" 2>/dev/null
 }
 
@@ -59,7 +63,9 @@ node "$ROOT/lab/capacitor/mock-oauth.mjs" --out "$OUT" >"$OUT/mock-oauth.log" 2>
 MOCK_PID=$!
 
 # ---------- 1 and 2: the app ----------
-if build ../web/dist && xcrun simctl install "$UDID" "$APP"; then
+if [ "${APP_CHECKS:-1}" = 0 ]; then
+  log "the app's own checks run in another shard"
+elif build ../web/dist && xcrun simctl install "$UDID" "$APP"; then
   log "app built and installed ($(du -sh "$APP" | cut -f1))"
   launch "endou://$DOMAIN/?demo"
   sleep 20
@@ -101,7 +107,7 @@ if build ../bench/dist && xcrun simctl install "$UDID" "$APP"; then
   for i in "${!STORY_NAMES[@]}"; do
     LAUNCH=()
     [ "$i" = 0 ] && LAUNCH=(-- xcrun simctl launch "$UDID" app.endou)
-    node "$ROOT/lab/matrix/run.mjs" --label "ios-capacitor~${STORY_NAMES[$i]}" --out "$OUT" --timeout 600 --match 'App$|com\.apple\.WebKit' "${LAUNCH[@]}"
+    node "$ROOT/lab/matrix/run.mjs" --label "ios-capacitor~${STORY_NAMES[$i]}" --out "$OUT" --timeout 600 --match 'App$|com\.apple\.WebKit' ${LAUNCH[@]+"${LAUNCH[@]}"} # macOS bash 3.2: an empty array is unbound under set -u
   done
   kill "$CLIP" 2>/dev/null
   xcrun simctl io "$UDID" screenshot "$OUT/ios-capacitor-bench.png" >/dev/null 2>&1

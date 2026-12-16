@@ -5,9 +5,12 @@
 #      the https App Link: unverified, then approved for the app by hand) against lab/capacitor/mock-oauth.mjs,
 #      calls the RevenueCat plugin and shows the Premium sheet with the pretend store (?premium-test);
 #   3. cap-bench.apk, the same shell around the engine bench, runs every story in lab/matrix/ci/stories.txt.
-#   capacitor-android.sh <api level>      (inside the emulator job, with cap-app.apk and cap-bench.apk here)
+# Each emulator job does one part: "app" is 1 and 2, a story's name is 3 with that story alone.
+#   capacitor-android.sh <api level> <app | story name>   (inside the emulator job, with the APKs here)
 set -u
 API="$1"
+PART="$2"
+[ "$PART" = app ] || export STORIES="$PART"
 OUT=out
 mkdir -p "$OUT"
 DOMAIN="$(node -p "require('./apps/web/site.json').domain")"
@@ -52,7 +55,9 @@ MOCK_PID=$!
 sleep 1
 
 # ---------- 1 and 2: the app ----------
-if adb install -r cap-app.apk; then
+if [ "$PART" != app ]; then
+  :
+elif adb install -r cap-app.apk; then
   open_link "endou://$DOMAIN/?demo"
   sleep 20
   dismiss
@@ -92,8 +97,23 @@ else
   log "cap-app.apk did not install"
 fi
 kill "$MOCK_PID" 2>/dev/null
+[ "$PART" = app ] && exit 0
 
 # ---------- 3: the engine bench in the same shell ----------
+# cap-bench.apk carries every story in its run.json; this job's copy is re-signed with its own story alone.
+BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+W="$(mktemp -d)"
+mkdir -p "$W/assets/public"
+unzip -p cap-bench.apk assets/public/run.json | node -e '
+  const run = JSON.parse(require("fs").readFileSync(0, "utf8"));
+  run.stories = run.stories.filter((s) => s.name === process.argv[1]);
+  if (!run.stories.length) throw new Error("no story " + process.argv[1] + " in run.json");
+  console.log(JSON.stringify(run));' "$PART" > "$W/assets/public/run.json"
+cp cap-bench.apk "$W/story.apk"
+(cd "$W" && zip -q story.apk assets/public/run.json)
+"$BT/zipalign" -f 4 "$W/story.apk" "$W/aligned.apk"
+keytool -genkeypair -keystore "$W/debug.keystore" -storepass android -keypass android -alias lab -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=endou lab" >/dev/null 2>&1
+"$BT/apksigner" sign --ks "$W/debug.keystore" --ks-pass pass:android --key-pass pass:android --out cap-bench.apk "$W/aligned.apk"
 node lab/matrix/server.mjs --root dist --out "$OUT" &
 SERVER=$!
 sleep 2

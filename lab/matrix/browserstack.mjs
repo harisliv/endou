@@ -7,6 +7,9 @@
 //   node lab/matrix/browserstack.mjs --list lab/matrix/ci/browserstack.txt --base https://….trycloudflare.com --out out
 //
 // Each list line:  label | device | os version | browser | engines | hard limit in seconds
+// A phone gets one session and runs every story in lab/matrix/ci/stories.txt in it, one page after another,
+// as <label>~<story>. Only the first story gets the encoder probe, the live preview (the clip is cut from
+// it) and the MP4 upload; the rest stop at what the gate needs, because device minutes are scarce.
 // The bench's results come back through its POSTs to the server; the page's own copy of them
 // (window.__bench) is read over WebDriver as well, and fills in whatever the POSTs did not deliver.
 // The free plan is a fixed number of device minutes, so a session ends as soon as the bench says "done",
@@ -25,7 +28,17 @@ const PARALLEL = Number(arg('parallel', 5));
 // Device seconds this run may start sessions within (as this runner counts them); the list is cut off there.
 const BUDGET = Number(arg('budget', process.env.BS_BUDGET ?? 2400));
 const LOCAL_ID = arg('local-id', null); // set when the phones come in through BrowserStack Local instead
-const QUERY = arg('query', 'tests=encoders,startup,export,playback,stills,preview,upload&preview=10&limit=90');
+const QUERY = arg('query', 'preview=10&limit=90');
+const FIRST_TESTS = 'encoders,startup,export,playback,stills,preview,upload';
+const TESTS = 'startup,export,playback,stills';
+const stories = readFileSync(process.env.STORIES_FILE ?? 'lab/matrix/ci/stories.txt', 'utf8')
+  .split('\n')
+  .map((l) => l.trim())
+  .filter((l) => l && !l.startsWith('#'))
+  .map((l) => {
+    const [name, query = ''] = l.split(/\s+/);
+    return { name, query };
+  });
 const BUILD = arg('build', `endou engine ${process.env.GITHUB_RUN_ID ?? new Date().toISOString().slice(0, 16)}`);
 const USER = process.env.BROWSERSTACK_USERNAME;
 const KEY = process.env.BROWSERSTACK_ACCESS_KEY;
@@ -106,10 +119,22 @@ const live = new Set();
 async function runOne(d) {
   const ios = /^iphone|^ipad/i.test(d.device);
   const base = LOCAL_ID ? (ios ? 'http://bs-local.com:8799' : 'http://localhost:8799') : BASE;
-  const url = `${base}/index.html?auto=1&label=${encodeURIComponent(d.label)}&engines=${d.engines}&${d.query}`;
+  const runs = stories.map((s, i) => {
+    const q = new URLSearchParams(s.query);
+    for (const [k, v] of new URLSearchParams(d.query)) q.set(k, v);
+    if (!q.has('tests')) q.set('tests', i ? TESTS : FIRST_TESTS);
+    const label = `${d.label}~${s.name}`;
+    return {
+      name: s.name,
+      label,
+      url: `${base}/index.html?auto=1&label=${encodeURIComponent(label)}&engines=${d.engines}&${q.toString().replaceAll('%2C', ',')}`,
+      polled: [],
+      tests: q.get('tests').split(','),
+      reason: null,
+    };
+  });
   const result = {
     ...d,
-    url,
     sessionId: null,
     outcome: 'not started',
     reason: null,
@@ -118,7 +143,6 @@ async function runOne(d) {
     seconds: null,
     error: null,
   };
-  const polled = [];
   let session = null;
   const t0 = Date.now();
   try {
@@ -160,74 +184,83 @@ async function runOne(d) {
     result.sessionId = session;
     live.add(session);
     const started = Date.now();
-    say(d.label, `session ${session} after ${Math.round((started - t0) / 1000)} s; opening ${url}`);
+    say(d.label, `session ${session} after ${Math.round((started - t0) / 1000)} s`);
     const wd = (method, path, body, ms) => call(method, `${HUB}/session/${session}${path}`, body, ms);
-    // Opening the page waits for its load; the bench starts itself from there.
-    await wd('POST', '/url', { url }, 90_000).catch((e) => say(d.label, `open: ${e.message}`));
 
-    const offsets = new Map(); // page load → how many of its messages were read
-    let lastNews = Date.now();
-    let lastCount = 0;
-    let done = false;
-    let errors = 0;
-    // A bench that has said nothing for this long is stuck: the export has its own limit in the query.
-    const quiet = (Number(new URLSearchParams(d.query).get('limit') ?? 150) + 40) * 1000;
-    while (!done) {
-      await new Promise((r) => setTimeout(r, 4000));
-      const elapsed = Date.now() - started;
-      if (elapsed > d.limit * 1000) {
-        result.reason = `hard limit ${d.limit} s`;
-        break;
-      }
-      try {
-        const v = (
-          await wd(
-            'POST',
-            '/execute/sync',
-            {
-              script:
-                'const b = window.__bench; if (!b) return null; const from = (arguments[0] || {})[b.page] || 0; return { page: b.page, msgs: b.log.slice(from), done: b.done, now: Date.now() };',
-              args: [Object.fromEntries(offsets)],
-            },
-            60_000,
-          )
-        ).value;
-        errors = 0;
-        // The phone's clock against this runner's, to place the page's own times on the session's video.
-        if (v?.now) result.clockOffset = v.now - Date.now();
-        if (v) {
-          offsets.set(v.page, (offsets.get(v.page) ?? 0) + v.msgs.length);
-          for (const m of v.msgs) polled.push(m);
-          if (v.done) done = true;
+    for (const run of runs) {
+      say(d.label, `opening ${run.url}`);
+      // Opening the page waits for its load; the bench starts itself from there.
+      await wd('POST', '/url', { url: run.url }, 90_000).catch((e) => say(d.label, `open: ${e.message}`));
+
+      const offsets = new Map(); // page load → how many of its messages were read
+      let lastNews = Date.now();
+      let lastCount = 0;
+      let done = false;
+      let errors = 0;
+      let over = false;
+      // A bench that has said nothing for this long is stuck: the export has its own limit in the query.
+      const quiet = (Number(new URL(run.url).searchParams.get('limit') ?? 150) + 40) * 1000;
+      while (!done) {
+        await new Promise((r) => setTimeout(r, 4000));
+        if (Date.now() - started > d.limit * 1000) {
+          run.reason = `hard limit ${d.limit} s`;
+          over = true;
+          break;
         }
-      } catch (e) {
-        // A page that is navigating to the next engine cannot answer; a dead session never will.
-        if (++errors >= 6 || /session.*(not|no longer)|invalid session|terminated/i.test(e.message)) {
-          result.reason = `WebDriver: ${e.message}`;
+        try {
+          const v = (
+            await wd(
+              'POST',
+              '/execute/sync',
+              {
+                script:
+                  'const b = window.__bench; if (!b) return null; const from = (arguments[0] || {})[b.page] || 0; return { page: b.page, msgs: b.log.slice(from), done: b.done, now: Date.now() };',
+                args: [Object.fromEntries(offsets)],
+              },
+              60_000,
+            )
+          ).value;
+          errors = 0;
+          // The phone's clock against this runner's, to place the page's own times on the session's video.
+          if (v?.now) result.clockOffset = v.now - Date.now();
+          if (v) {
+            offsets.set(v.page, (offsets.get(v.page) ?? 0) + v.msgs.length);
+            // The previous story's page can still answer while this one loads.
+            const own = v.msgs.filter((m) => m.label === run.label);
+            run.polled.push(...own);
+            if (v.done && own.some((m) => m.id === 'done')) done = true;
+          }
+        } catch (e) {
+          // A page that is navigating cannot answer; a dead session never will.
+          if (++errors >= 6 || /session.*(not|no longer)|invalid session|terminated/i.test(e.message)) {
+            run.reason = `WebDriver: ${e.message}`;
+            over = true;
+            break;
+          }
+        }
+        const posted = serverMessages(run.label);
+        if (posted.some((m) => m.id === 'done')) done = true;
+        const count = run.polled.length + posted.length;
+        if (count !== lastCount) {
+          lastCount = count;
+          lastNews = Date.now();
+        } else if (Date.now() - lastNews > (count ? quiet : 75_000)) {
+          run.reason = count ? `no news for ${Math.round(quiet / 1000)} s` : 'the bench never reported';
           break;
         }
       }
-      const posted = serverMessages(d.label);
-      if (posted.some((m) => m.id === 'done')) done = true;
-      const count = polled.length + posted.length;
-      if (count !== lastCount) {
-        lastCount = count;
-        lastNews = Date.now();
-      } else if (Date.now() - lastNews > (count ? quiet : 75_000)) {
-        result.reason = count ? `no news for ${Math.round(quiet / 1000)} s` : 'the bench never reported';
-        break;
+      if (done) run.reason = 'done';
+      // What the page shows when it ends, for a story that did not finish.
+      else {
+        try {
+          const shot = (await wd('GET', '/screenshot', undefined, 30_000)).value;
+          writeFileSync(join(OUT, 'browserstack', `${run.label}.png`), Buffer.from(shot, 'base64'));
+        } catch {
+          /* no screenshot */
+        }
       }
-    }
-    if (done) result.reason = 'done';
-    if (!done && !result.reason) result.reason = 'stopped';
-    // What the page shows when it ends, for a run that did not finish.
-    if (!done) {
-      try {
-        const shot = (await wd('GET', '/screenshot', undefined, 30_000)).value;
-        writeFileSync(join(OUT, 'browserstack', `${d.label}.png`), Buffer.from(shot, 'base64'));
-      } catch {
-        /* no screenshot */
-      }
+      say(d.label, `${run.name}: ${run.reason}`);
+      if (over) break;
     }
   } catch (e) {
     result.error = String(e.message ?? e);
@@ -243,41 +276,46 @@ async function runOne(d) {
   }
   result.seconds = Math.round((Date.now() - t0) / 1000);
 
-  // Whatever the POSTs did not deliver comes from the page's own copy.
-  const posted = serverMessages(d.label);
-  const have = new Set(posted.map(key));
-  const missing = polled.filter((m) => !have.has(key(m)));
-  if (missing.length)
-    appendFileSync(
-      join(OUT, 'results.jsonl'),
-      missing.map((m) => JSON.stringify({ t: m.at, via: 'webdriver', ...m })).join('\n') + '\n',
-    );
-  writeFileSync(
-    join(OUT, 'browserstack', `${d.label}-polled.jsonl`),
-    polled.map((m) => JSON.stringify(m)).join('\n') + '\n',
-  );
-  result.polled = polled.length;
-  // When the live preview started, on this runner's clock: the clip of the session's video is cut there.
-  const previewStart = (msgs) => msgs.find((m) => m.id === 'phase' && m.phase === 'preview' && m.state === 'start');
-  const ps = previewStart(posted);
-  const pp = previewStart(polled);
-  result.previewStartedAt = ps?.t ?? (pp && result.clockOffset != null ? pp.at - result.clockOffset : null);
-  result.posted = posted.length;
-
-  // Pass: every engine exported a right file that plays back, and its preview ran.
-  const all = [...posted, ...missing];
+  // Pass: every story exported a right file that plays back (and the first one's preview ran).
   const problems = [];
-  for (const engine of d.engines.split(',')) {
-    const r = (test) => all.find((m) => m.id === 'result' && m.engine === engine && m.test === test);
-    const exp = r('export');
-    if (!exp) problems.push(`${engine}: no export result`);
-    else if (!exp.ok) problems.push(`${engine}: export ${exp.error ?? JSON.stringify(exp.file)}`);
-    const play = r('playback');
-    if (exp?.ok && !play?.ok) problems.push(`${engine}: playback ${play?.error ?? 'missing'}`);
-    const pre = r('preview');
-    if (!pre?.ok) problems.push(`${engine}: preview ${pre?.error ?? 'missing'}`);
+  for (const run of runs) {
+    // Whatever the POSTs did not deliver comes from the page's own copy.
+    const posted = serverMessages(run.label);
+    const have = new Set(posted.map(key));
+    const missing = run.polled.filter((m) => !have.has(key(m)));
+    if (missing.length)
+      appendFileSync(
+        join(OUT, 'results.jsonl'),
+        missing.map((m) => JSON.stringify({ t: m.at, via: 'webdriver', ...m })).join('\n') + '\n',
+      );
+    writeFileSync(
+      join(OUT, 'browserstack', `${run.label}-polled.jsonl`),
+      run.polled.map((m) => JSON.stringify(m)).join('\n') + '\n',
+    );
+    result.polled += run.polled.length;
+    result.posted += posted.length;
+    // When the live preview started, on this runner's clock: the clip of the session's video is cut there.
+    const previewStart = (msgs) => msgs.find((m) => m.id === 'phase' && m.phase === 'preview' && m.state === 'start');
+    const ps = previewStart(posted);
+    const pp = previewStart(run.polled);
+    result.previewStartedAt ??= ps?.t ?? (pp && result.clockOffset != null ? pp.at - result.clockOffset : null);
+
+    const all = [...posted, ...missing];
+    for (const engine of d.engines.split(',')) {
+      const r = (test) => all.find((m) => m.id === 'result' && m.engine === engine && m.test === test);
+      const what = `${run.name}: ${engine}:`;
+      const exp = r('export');
+      if (!exp) problems.push(`${what} no export result`);
+      else if (!exp.ok) problems.push(`${what} export ${exp.error ?? JSON.stringify(exp.file)}`);
+      const play = r('playback');
+      if (exp?.ok && !play?.ok) problems.push(`${what} playback ${play?.error ?? 'missing'}`);
+      const pre = r('preview');
+      if (run.tests.includes('preview') && !pre?.ok) problems.push(`${what} preview ${pre?.error ?? 'missing'}`);
+    }
+    if (!all.some((m) => m.id === 'done'))
+      problems.push(`${run.name}: did not finish (${run.reason ?? result.error ?? 'not reached'})`);
   }
-  if (!all.some((m) => m.id === 'done')) problems.push(`did not finish (${result.reason ?? result.error})`);
+  result.reason = problems.length ? (result.error ?? problems[0]) : 'done';
   result.outcome = problems.length ? 'failed' : 'passed';
   result.problems = problems;
 

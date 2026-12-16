@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Debug;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
@@ -16,14 +18,18 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,6 +42,8 @@ import java.util.concurrent.Executors;
  * server (the CI emulator: http://10.0.2.2:8799).
  *
  *   adb shell am start -n app.endou.enginelab/.MainActivity --es label android-webview --es server http://10.0.2.2:8799
+ *
+ * Started as a Test Lab game loop it runs every story in assets/stories.txt one after another, as <label>~<story>, and closes after the last: one app session for the whole list.
  */
 public class MainActivity extends Activity {
   static final String TAG = "endou-lab";
@@ -45,6 +53,21 @@ public class MainActivity extends Activity {
   private String server;
   private String shell;
   private boolean testLoop;
+  private String label;
+  /** The game loop's stories as {name, query}, and which one is running. */
+  private final List<String[]> stories = new ArrayList<>();
+  private int story = 0;
+  private final Handler main = new Handler(Looper.getMainLooper());
+  /** A story that never says "done" must not keep the rest from running. */
+  private static final long STORY_LIMIT_MS = 240_000;
+  private final Runnable next = new Runnable() {
+    @Override
+    public void run() {
+      main.removeCallbacks(this);
+      if (++story < stories.size()) loadStory();
+      else finish();
+    }
+  };
 
   private static final Map<String, String> TYPES = new HashMap<>();
   static {
@@ -67,7 +90,7 @@ public class MainActivity extends Activity {
     testLoop = "com.google.intent.action.TEST_LOOP".equals(getIntent().getAction());
     server = getIntent().getStringExtra("server");
     String model = (Build.MANUFACTURER + " " + Build.MODEL).trim();
-    String label = getIntent().getStringExtra("label");
+    label = getIntent().getStringExtra("label");
     if (label == null) label = "phone-" + model.replaceAll("[^A-Za-z0-9]+", "-").toLowerCase();
     String query = getIntent().getStringExtra("query");
 
@@ -118,9 +141,32 @@ public class MainActivity extends Activity {
       }
     });
     setContentView(web);
+    if (testLoop) readStories();
+    if (stories.isEmpty()) load(label, query);
+    else loadStory();
+  }
+
+  private void load(String label, String query) {
     String url = "https://localhost/index.html?auto=1&label=" + Uri.encode(label) + (query == null || query.isEmpty() ? "" : "&" + query);
     Log.i(TAG, "loading " + url);
     web.loadUrl(url);
+  }
+
+  private void loadStory() {
+    String[] s = stories.get(story);
+    main.postDelayed(next, STORY_LIMIT_MS);
+    load(label + "~" + s[0], s[1] + "&preview=4&limit=120");
+  }
+
+  private void readStories() {
+    try (BufferedReader in = new BufferedReader(new InputStreamReader(getAssets().open("stories.txt"), StandardCharsets.UTF_8))) {
+      for (String line; (line = in.readLine()) != null; ) {
+        String[] parts = line.trim().split("\\s+", 2);
+        if (parts.length == 2 && !parts[0].startsWith("#")) stories.add(parts);
+      }
+    } catch (Exception e) {
+      Log.e(TAG, "no story list: running the default story", e);
+    }
   }
 
   private static String quote(String s) {
@@ -140,6 +186,8 @@ public class MainActivity extends Activity {
       // Every message gets the device it came from and the app's memory at that moment.
       final String line = "{\"shell\":" + shell + ",\"appPssMB\":" + (pssKb() / 1024) + "," + body.substring(1);
       final boolean done = body.startsWith("{\"id\":\"done\"");
+      // A story that was timed out can still finish late: only the running one's "done" moves on.
+      final boolean current = stories.isEmpty() || body.contains("\"label\":\"" + label + "~" + stories.get(story)[0] + "\"");
       sender.execute(new Runnable() {
         @Override
         public void run() {
@@ -165,12 +213,7 @@ public class MainActivity extends Activity {
               Log.e(TAG, "could not reach the server", e);
             }
           }
-          if (done && testLoop) runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-              finish();
-            }
-          });
+          if (done && testLoop && current) main.post(next);
         }
       });
     }

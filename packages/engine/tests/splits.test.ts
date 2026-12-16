@@ -218,7 +218,8 @@ describe('splits story on the street map', () => {
       expect(credits.length).toBe(1);
       expect(credits[0]!.text.endsWith('…')).toBe(true);
     }
-  });
+    // Two whole-story checks: past the 5 s default on a CI runner, like the lap story's.
+  }, 30_000);
 
   test('a Greek place name: every map theme, painted as written (the caption is not capitalised), no overflow', () => {
     const greekMap = (theme: Theme) => ({ ...mapFor(acts.run, theme), areaName: 'Άγιος Δημήτριος' });
@@ -231,7 +232,8 @@ describe('splits story on the street map', () => {
     const theme = themeFor('run', 'run-street-map');
     const texts = textNodes(scene(acts.run, theme, 30, { map: greekMap(theme) }).sceneAt(100)).map((n) => n.text);
     expect(texts).toContain('RUN · Άγιος Δημήτριος');
-  });
+    // A whole-story check per map theme and length: about 6 s on a CI runner.
+  }, 30_000);
 
   test('the same frame is the same draw list every time', () => {
     const s = scene(acts.run, themeFor('run', 'run-street-map'), 30, { weather });
