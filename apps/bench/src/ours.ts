@@ -10,6 +10,7 @@ import type { EngineRunner, StoryInput } from './story';
 export async function createRunner(input: StoryInput): Promise<EngineRunner> {
   const scene = await STORIES[input.story].ours(input);
   return {
+    detail: scene.detail,
     async startup() {
       const r = await startupCheck({ force: true });
       return { ok: r.ok, reason: r.reason, ms: r.ms, detail: r.detail };
@@ -28,6 +29,7 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
           encoder: r.encoder,
           config: r.config,
           layers: r.layers,
+          images: r.images,
           checks: r.checks,
           textOverflows: overflow,
         },

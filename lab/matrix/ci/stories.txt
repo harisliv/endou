@@ -3,3 +3,7 @@
 # with the label <target>~<name>; the summary compares each with mac-chrome~<name>.
 # Add a line when a story is ported (its key must be in apps/bench/src/stories.ts).
 lapTrack story=lapTrack&length=30
+splits story=splits&length=30&weather=1
+splitsBike story=splitsBike&length=30
+splitsSwim story=splitsSwim&length=30
+splitsNoMap story=splits&length=30&tiles=off

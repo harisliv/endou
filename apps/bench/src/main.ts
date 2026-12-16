@@ -371,8 +371,8 @@ async function runEngine(engine: EngineId) {
     return;
   }
   const loadMs = Math.round(performance.now() - t0);
-  await report('result', { engine, test: 'load', ok: true, ms: loadMs });
-  log(`${engine}: loaded in ${loadMs} ms`);
+  await report('result', { engine, test: 'load', ok: true, ms: loadMs, detail: runner.detail });
+  log(`${engine}: loaded in ${loadMs} ms${runner.detail ? ` ${JSON.stringify(runner.detail)}` : ''}`);
   const r = runner;
 
   await step('startup', async () => {

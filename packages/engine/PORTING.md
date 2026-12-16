@@ -62,6 +62,22 @@ return the card's slot as `credit`.
 
 `closingFrame(length)` is the frame Image export renders (core `endFrame`), the same card at every length.
 
+**Images** (the street map, any raster). A scene lists its images once in `Scene.images` (`{ id: SceneImage }`)
+and draws them by id with `image` nodes. `sceneImage(blob, w, h)` (`src/images.ts`) decodes the blob to one
+`ImageBitmap` the first time a backend acquires it, shares it between every backend open at once (preview plus
+export is one bitmap, not two) and closes it when the last one is disposed; the scene itself keeps only the encoded
+bytes. The backend acquires every image before frame 0 and fails whole if one does not decode, so a frame never
+paints with an image missing. Keep a story to one 1080×1920-ish raster (8.3 MB decoded): WebKit caps the total
+canvas memory of a page.
+
+**The street map** (`src/map.ts`). `loadStoryMap(activity, options, { timeoutMs })` builds the whole-route raster
+with the same `buildStoryMap` (OpenFreeMap tiles, `@endou/story/map/buildMap`) Remotion uses, once, before the
+story is made, and returns `{ map, image, tiles }`. It never throws for the network: when the tiles fail or take
+longer than 10 s it returns the route's projection alone (`routeOnlyMap`, no image), and the story draws the
+route on the theme background. Pass the map's attribution with `storyScene(kit, activity, { mapCredit: true })`:
+the shell draws "Map data from OpenStreetMap · © OpenMapTiles" on the closing card, entering with the story's
+`mapCreditPose`, and `checkStory` requires it there.
+
 The draw list has no dashes: cut dashed lines into segments (`dashPath`, or lapTrack's `dashedLine` for a
 straight one), and no blur on strokes outside a group's `blur`.
 
@@ -114,7 +130,12 @@ lab/matrix/compare.sh lapTrack out/cmp-night 8842 "theme=track-night&weather=1&e
 It builds the bench, renders the frames on our engine and on Remotion in the local headless Chromium (the one
 `stills.sh` uses; Remotion needs the network for Google Fonts), runs the shell checks in the browser and writes
 `out/<dir>/compare/<story>-<length>s/side-NNN.png` (Remotion | ours | differences in red) and `compare.json`.
-Query keys: `theme`, `demo`, `effects=<laps>,<totals>`, `weather=1`, `frames` (`apps/bench/src/story.ts`).
+Query keys: `theme`, `demo` (`+` joins activities into a race, `leg=N` picks its leg), `effects=<laps>,<totals>`,
+`weather=1`, `frames`, `tiles=off` (map stories without their map) (`apps/bench/src/story.ts`).
+
+**Remotion's web renderer draws an `<svg>`'s own `opacity` twice** (`turnSvgIntoDrawable` keeps the inline style
+in the serialized image and the renderer applies it again), so an exported SVG fade is squared while the Player
+fades it once. Put the opacity on a wrapping `div` in the Remotion story (SplitsStory does) before comparing.
 
 **The tolerance** (`lab/matrix/compare.mjs`). Layout differs by design (fixed boxes and font-file metrics vs
 flexbox and browser shaping), so pixel counts are not the test. Frames are compared in 8×8 averaged blocks; a

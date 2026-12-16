@@ -19,8 +19,10 @@ export type StoryEntry = {
   family: ThemeFamily;
   /** The demo activity (packages/story/src/strava/demo.ts) used when the URL names none. */
   demo: string;
-  /** Builds our scene, with its faces' metrics loaded. */
-  ours(input: StoryInput): Promise<Scene>;
+  /** The theme used when the URL names none; default the family's first. */
+  theme?: string;
+  /** Builds our scene, with its faces' metrics loaded (and `detail` for the report: how its map came, say). */
+  ours(input: StoryInput): Promise<Scene & { detail?: Record<string, unknown> }>;
   /** Remotion's component and props for the same story. */
   remotion(input: StoryInput): Promise<RemotionStory>;
 };
@@ -43,5 +45,69 @@ export const STORIES: Record<string, StoryEntry> = {
     },
   },
 };
+
+const params = new URLSearchParams(location.search);
+
+/**
+ * The street-map splits story, one entry per route family (run, ride, open-water swim). Both sides build the
+ * map from the same tiles with the same code (buildMap.ts), each on its own page load; ours goes through
+ * loadStoryMap, which falls back to the route alone when the tiles fail or are slow (tiles=off forces that).
+ */
+function splitsEntry(family: ThemeFamily, demo: string, theme: string): StoryEntry {
+  return {
+    family,
+    demo,
+    theme,
+    async ours(input) {
+      const [{ splitsFaces, splitsMapOptions, splitsScene }, { loadMetrics }, { loadStoryMap }] = await Promise.all([
+        import('@endou/engine/stories/splits'),
+        import('@endou/engine/text'),
+        import('@endou/engine/map'),
+      ]);
+      await loadMetrics(splitsFaces(input.theme));
+      const off = params.get('tiles') === 'off';
+      const loaded = await loadStoryMap(input.activity, splitsMapOptions(input.theme), {
+        timeoutMs: off ? 0 : undefined,
+      });
+      const scene = splitsScene({ ...input, map: loaded.map, mapImage: loaded.image, splitBy: 'distance' });
+      const raster = loaded.map.layers[0];
+      return Object.assign(scene, {
+        detail: {
+          map: {
+            tiles: loaded.tiles,
+            error: loaded.error,
+            ms: loaded.ms,
+            encodedBytes: loaded.bytes,
+            raster: raster && loaded.image ? `${loaded.image.width}×${loaded.image.height}` : null,
+            decodedBytes: loaded.image ? loaded.image.width * loaded.image.height * 4 : 0,
+            areaName: loaded.map.areaName,
+          },
+        },
+      });
+    },
+    async remotion(input) {
+      const [{ SplitsStory }, { buildRouteMap }, { routeOnlyMap }, { splitsMapOptions }] = await Promise.all([
+        import('@endou/story/story/SplitsStory'),
+        import('@endou/story/story/Story'),
+        import('@endou/story/map/buildMap'),
+        import('@endou/engine/stories/splits'),
+      ]);
+      // tiles=off: the route alone on both sides, so the story without its map is compared too.
+      const map =
+        params.get('tiles') === 'off'
+          ? routeOnlyMap(input.activity, splitsMapOptions(input.theme))
+          : await buildRouteMap(input.activity, input.theme, {
+              areaLevel: 'city',
+              trimMeters: 200,
+              splitBy: 'distance',
+            });
+      return { component: SplitsStory, props: { ...input, map, splitBy: 'distance' } };
+    },
+  };
+}
+
+STORIES.splits = splitsEntry('run', 'Morning Run', 'run-street-map');
+STORIES.splitsBike = splitsEntry('bike', 'Gravel Loop', 'bike-street-map');
+STORIES.splitsSwim = splitsEntry('swim', 'Open water', 'swim-coastline');
 
 export const STORY_KEYS = Object.keys(STORIES);
