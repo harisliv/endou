@@ -29,7 +29,13 @@ export function baseline(faceId: string, size: number, lineHeight = size * LINE)
  * The smaller text hangs lower in its share of the line, so the line grows past the line height. Returns the
  * baseline from the top, and the line's real height.
  */
-export function valueLine(valueFace: string, valueSize: number, unitFace: string, unitSize: number, lineHeight: number) {
+export function valueLine(
+  valueFace: string,
+  valueSize: number,
+  unitFace: string,
+  unitSize: number,
+  lineHeight: number,
+) {
   const above = baseline(valueFace, valueSize, lineHeight);
   const unitAbove = baseline(unitFace, unitSize, lineHeight);
   return {

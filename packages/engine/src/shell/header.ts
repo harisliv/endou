@@ -61,7 +61,9 @@ export function storyHeader(kit: Kit, activity: Activity, o: HeaderOptions) {
   const dateLeft = RIGHT - room(capsWidth(kit, date, HEADER.capsSize, HEADER.capsTracking));
   const captionRight = dateLeft - 20;
   const clockFace = face(kit.display('bold'));
-  const widest = [...'0123456789'].reduce((a, d) => ((clockFace.advance.get(d) ?? 0) > (clockFace.advance.get(a) ?? 0) ? d : a));
+  const widest = [...'0123456789'].reduce((a, d) =>
+    (clockFace.advance.get(d) ?? 0) > (clockFace.advance.get(a) ?? 0) ? d : a,
+  );
   const clockLeft = RIGHT - room(measure(clockFace, o.clockSample.replace(/\d/g, widest), kit.fs(HEADER.clockPx)));
   const labelRight = clockLeft - 20;
   const fade = o.fade === undefined ? { height: 560, stops: [55, 100] as [number, number] } : o.fade;
@@ -127,4 +129,3 @@ export function storyHeader(kit: Kit, activity: Activity, o: HeaderOptions) {
     },
   };
 }
-

@@ -80,7 +80,13 @@ export function valueUnit(
 ) {
   const runs: Run[] = [
     { text: o.value, face: kit.display('bold'), size: kit.fs(o.px), fill: o.fill ?? kit.t.ink },
-    { text: o.unit, face: kit.display('medium'), size: kit.fs(o.unitPx), fill: o.unitFill ?? kit.soft, gap: o.gap ?? 10 },
+    {
+      text: o.unit,
+      face: kit.display('medium'),
+      size: kit.fs(o.unitPx),
+      fill: o.unitFill ?? kit.soft,
+      gap: o.gap ?? 10,
+    },
   ];
   return lineOfRuns(runs, { left: o.left, right: o.right, y: o.y, align: o.align });
 }
@@ -123,7 +129,8 @@ export function titleBlock(
   });
   const lh = block.size * leading;
   return block.lines.map((line, i) => {
-    const x = o.align === 'right' ? o.right - line.width : o.align === 'center' ? (o.left + o.right - line.width) / 2 : o.left;
+    const x =
+      o.align === 'right' ? o.right - line.width : o.align === 'center' ? (o.left + o.right - line.width) / 2 : o.left;
     return {
       type: 'text' as const,
       text: line.text,

@@ -17,6 +17,7 @@
 // read within each file (no pairs across subsets). Ligatures and contextual forms are left out on purpose: the
 // backend paints glyph by glyph at these positions, so a browser never gets the chance to substitute them.
 
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -205,6 +206,8 @@ ${Object.keys(families)
 };
 `;
 writeFileSync(join(root, 'src', 'fontFiles.ts'), ts);
+// In the repository's own format, so `vp check` passes without a fix-up (the metrics JSON is left alone).
+execFileSync('pnpm', ['exec', 'vp', 'fmt', 'src/fontFiles.ts'], { cwd: root, stdio: 'ignore' });
 console.log(
   `Wrote ${list.length} faces in ${Object.keys(families).length} families to fonts/metrics/ (${(total / 1024).toFixed(0)} kB) and src/fontFiles.ts`,
 );

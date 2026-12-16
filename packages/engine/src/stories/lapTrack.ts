@@ -133,7 +133,8 @@ export function lapTrackScene({
   const motion = lapMotion(tl);
   const journey = pc.beat !== 'totals' && pc.beat !== 'card';
 
-  const effortColor = (lap: Lap) => (lap.role === 'main' ? t.accent : lap.role === 'rest' ? kit.dim(0.42) : kit.dim(0.75));
+  const effortColor = (lap: Lap) =>
+    lap.role === 'main' ? t.accent : lap.role === 'rest' ? kit.dim(0.42) : kit.dim(0.75);
   const lapName = (i: number) => (tl.numbers[i] === null ? 'REST' : `LAP ${tl.numbers[i]}`);
 
   // ----- static text -----

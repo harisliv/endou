@@ -94,7 +94,7 @@ describe('lap story on the track', () => {
   test('the weather sits across from the credit and the closing card credits Open-Meteo', () => {
     const s = scene(track, 30, { weather });
     const texts = textNodes(s.sceneAt(200)).map((n) => n.text);
-    expect(texts.some((x) => /°C$/.test(x))).toBe(true);
+    expect(texts.some((x) => x.endsWith('°C'))).toBe(true);
     const last = textNodes(s.sceneAt(s.frames - 1)).at(-1)!;
     expect(last.text).toBe(`Made with endou · Powered by Strava · ${OPEN_METEO_CREDIT}`);
   });

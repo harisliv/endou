@@ -112,7 +112,13 @@ export function backdrop(
       y: 0,
       w: WIDTH,
       h: HEIGHT,
-      fill: { linear: [0, 0, 0, HEIGHT], stops: [[0, t.bg], [1, t.bg2]] },
+      fill: {
+        linear: [0, 0, 0, HEIGHT],
+        stops: [
+          [0, t.bg],
+          [1, t.bg2],
+        ],
+      },
     });
   }
   if (t.glow && opacity > 0) {
@@ -129,7 +135,13 @@ export function backdrop(
         {
           type: 'path',
           d: circlePath(0, 0, 100),
-          fill: { radial: [0, 0, 100], stops: [[0, alpha(t.accent, g)], [1, alpha(t.accent, 0)]] },
+          fill: {
+            radial: [0, 0, 100],
+            stops: [
+              [0, alpha(t.accent, g)],
+              [1, alpha(t.accent, 0)],
+            ],
+          },
         },
       ],
     });

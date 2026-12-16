@@ -11,7 +11,8 @@
 #   bench query  optional: theme=, demo=, effects=, weather=1, frames= (apps/bench/src/story.ts)
 #
 # LENGTHS=30,20,15,10,5 runs each length (default 30); each is labelled <story>-<length>s.
-# HEADLESS_SHELL overrides the browser (default: Playwright's chrome-headless-shell, as stills.sh).
+# HEADLESS_SHELL overrides the browser (default: Playwright's chrome-headless-shell, as stills.sh); HEADLESS_FLAGS
+# adds flags to it (a full Chrome needs --headless=new, and --no-sandbox on CI).
 # Remotion's side loads the theme's Google fonts, so the machine needs the network.
 set -euo pipefail
 
@@ -49,8 +50,8 @@ for LENGTH in ${LENGTHS//,/ }; do
   [ -f "$OUT/results.tmp" ] && mv "$OUT/results.tmp" "$OUT/results.jsonl"
   QUERY="engines=ours,remotion&tests=checks,stills&story=$STORY&length=$LENGTH${EXTRA:+&$EXTRA}"
   node lab/matrix/run.mjs --label "$LABEL" --out "$OUT" --port "$PORT" --timeout 300 --query "$QUERY" -- \
-    "$HS" --user-data-dir="$OUT/browser-profile-$PORT" --remote-debugging-port=$((PORT + 10000)) --hide-scrollbars \
-    --autoplay-policy=no-user-gesture-required "{url}" 2>&1 | grep -E "^\[$LABEL\]" || true
+    "$HS" ${HEADLESS_FLAGS:-} --user-data-dir="$OUT/browser-profile-$PORT" --remote-debugging-port=$((PORT + 10000)) \
+    --hide-scrollbars --autoplay-policy=no-user-gesture-required "{url}" 2>&1 | grep -E "^\[$LABEL\]" || true
   # What the page reported: errors and the shell checks.
   node -e '
 const fs = require("fs");

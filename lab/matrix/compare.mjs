@@ -12,18 +12,18 @@
 // are compared in 8×8 blocks (averaged, as an eye sees them): a block differs when a channel's average differs
 // by more than 16 of 255. Antialiasing and subpixel shifts stay under that or make lone blocks; a moved or
 // missing shape makes a cluster of touching blocks as big as the shape. A frame passes when
-//   - its largest cluster of touching differing blocks is under CLUSTER blocks (24 blocks = 1,536 px², about
-//     one 24 px word: smaller than any element a story draws, bigger than a glyph's rounding), and
-//   - under AREAS of all its blocks differ (scattered rounding across the frame stays well under 1%).
-// Both numbers were set on the track lap story, whose port matches Remotion's layout by construction
-// (packages/engine/PORTING.md has the measurements).
+//   - its largest cluster of touching differing blocks is under CLUSTER (8 blocks), and
+//   - under AREAS (1%) of all its blocks differ.
+// Measured on the track lap story (all 14 minimal themes, every length, weather on, every totals effect): the
+// largest cluster was 2 blocks. Edits to a real still that must fail do: the device credit erased makes 23
+// blocks, the closing credit 57, the moving time 2 px lower 21, 4 px to the right 35, 8 px lower 101.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodePng, difference, downscale, encodePng, sideBySide } from './png.mjs';
 
 export const BLOCK = 8;
 export const TOLERANCE = 16;
-export const CLUSTER = 24;
+export const CLUSTER = 8;
 export const AREAS = 0.01;
 
 /** The differing 8×8 blocks and the biggest group of touching ones (4-neighbour), with its box in px. */
@@ -74,8 +74,7 @@ export function clusters(a, b) {
         }
       }
     }
-    if (size > best.size)
-      best = { size, box: [x0 * BLOCK, y0 * BLOCK, (x1 + 1) * BLOCK, (y1 + 1) * BLOCK] };
+    if (size > best.size) best = { size, box: [x0 * BLOCK, y0 * BLOCK, (x1 + 1) * BLOCK, (y1 + 1) * BLOCK] };
   }
   return { blocks: differing / (w * h), largest: best.size, box: best.box };
 }
@@ -97,7 +96,16 @@ export function compareDir(dir, out) {
       const side = join(out, `side-${String(frame).padStart(3, '0')}.png`);
       writeFileSync(side, encodePng(sideBySide(a, b)));
       const ok = c.largest < CLUSTER && c.blocks < AREAS;
-      rows.push({ frame, ok, pixels: d.pixels, areas: +c.blocks.toFixed(5), largest: c.largest, box: c.box, mean: d.mean, side });
+      rows.push({
+        frame,
+        ok,
+        pixels: d.pixels,
+        areas: +c.blocks.toFixed(5),
+        largest: c.largest,
+        box: c.box,
+        mean: d.mean,
+        side,
+      });
     } catch (e) {
       rows.push({ frame, ok: false, error: e.message });
     }

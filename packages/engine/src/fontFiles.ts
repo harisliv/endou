@@ -80,7 +80,8 @@ export type FaceId = (typeof FACE_IDS)[number];
 
 /** Google's unicode range of each subset; a face's file for a subset covers that range and no more. */
 export const SUBSET_RANGES = {
-  latin: 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+  latin:
+    'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
   greek: 'U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF',
 } as const;
 
@@ -92,19 +93,35 @@ export const FACE_FILES: Record<string, FaceFile[]> = {
   'archivo-500': [{ url: new URL('../fonts/archivo-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
   'archivo-700': [{ url: new URL('../fonts/archivo-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
   'archivo-900': [{ url: new URL('../fonts/archivo-latin-900.woff2', import.meta.url).href, subset: 'latin' }],
-  'archivo-black-400': [{ url: new URL('../fonts/archivo-black-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
+  'archivo-black-400': [
+    { url: new URL('../fonts/archivo-black-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+  ],
   'bangers-400': [{ url: new URL('../fonts/bangers-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
-  'barlow-condensed-500': [{ url: new URL('../fonts/barlow-condensed-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
-  'barlow-condensed-700': [{ url: new URL('../fonts/barlow-condensed-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
-  'barlow-condensed-800': [{ url: new URL('../fonts/barlow-condensed-latin-800.woff2', import.meta.url).href, subset: 'latin' }],
+  'barlow-condensed-500': [
+    { url: new URL('../fonts/barlow-condensed-latin-500.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'barlow-condensed-700': [
+    { url: new URL('../fonts/barlow-condensed-latin-700.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'barlow-condensed-800': [
+    { url: new URL('../fonts/barlow-condensed-latin-800.woff2', import.meta.url).href, subset: 'latin' },
+  ],
   'bebas-neue-400': [{ url: new URL('../fonts/bebas-neue-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
   'bungee-400': [{ url: new URL('../fonts/bungee-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
   'caveat-500': [{ url: new URL('../fonts/caveat-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
   'caveat-700': [{ url: new URL('../fonts/caveat-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
-  'chakra-petch-500': [{ url: new URL('../fonts/chakra-petch-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
-  'chakra-petch-600': [{ url: new URL('../fonts/chakra-petch-latin-600.woff2', import.meta.url).href, subset: 'latin' }],
-  'chakra-petch-700': [{ url: new URL('../fonts/chakra-petch-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
-  'dm-serif-display-400': [{ url: new URL('../fonts/dm-serif-display-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
+  'chakra-petch-500': [
+    { url: new URL('../fonts/chakra-petch-latin-500.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'chakra-petch-600': [
+    { url: new URL('../fonts/chakra-petch-latin-600.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'chakra-petch-700': [
+    { url: new URL('../fonts/chakra-petch-latin-700.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'dm-serif-display-400': [
+    { url: new URL('../fonts/dm-serif-display-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+  ],
   'fraunces-400': [{ url: new URL('../fonts/fraunces-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
   'fraunces-500': [{ url: new URL('../fonts/fraunces-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
   'fraunces-600': [{ url: new URL('../fonts/fraunces-latin-600.woff2', import.meta.url).href, subset: 'latin' }],
@@ -114,42 +131,101 @@ export const FACE_FILES: Record<string, FaceFile[]> = {
   'fredoka-500': [{ url: new URL('../fonts/fredoka-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
   'fredoka-600': [{ url: new URL('../fonts/fredoka-latin-600.woff2', import.meta.url).href, subset: 'latin' }],
   'fredoka-700': [{ url: new URL('../fonts/fredoka-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
-  'instrument-serif-400': [{ url: new URL('../fonts/instrument-serif-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
-  'instrument-serif-400-italic': [{ url: new URL('../fonts/instrument-serif-latin-400-italic.woff2', import.meta.url).href, subset: 'latin' }],
-  'inter-400': [{ url: new URL('../fonts/inter-latin-400.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/inter-greek-400.woff2', import.meta.url).href, subset: 'greek' }],
-  'inter-600': [{ url: new URL('../fonts/inter-latin-600.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/inter-greek-600.woff2', import.meta.url).href, subset: 'greek' }],
-  'jetbrains-mono-400': [{ url: new URL('../fonts/jetbrains-mono-latin-400.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/jetbrains-mono-greek-400.woff2', import.meta.url).href, subset: 'greek' }],
-  'jetbrains-mono-500': [{ url: new URL('../fonts/jetbrains-mono-latin-500.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/jetbrains-mono-greek-500.woff2', import.meta.url).href, subset: 'greek' }],
-  'jetbrains-mono-600': [{ url: new URL('../fonts/jetbrains-mono-latin-600.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/jetbrains-mono-greek-600.woff2', import.meta.url).href, subset: 'greek' }],
-  'jetbrains-mono-700': [{ url: new URL('../fonts/jetbrains-mono-latin-700.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/jetbrains-mono-greek-700.woff2', import.meta.url).href, subset: 'greek' }],
-  'jetbrains-mono-800': [{ url: new URL('../fonts/jetbrains-mono-latin-800.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/jetbrains-mono-greek-800.woff2', import.meta.url).href, subset: 'greek' }],
-  'luckiest-guy-400': [{ url: new URL('../fonts/luckiest-guy-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
+  'instrument-serif-400': [
+    { url: new URL('../fonts/instrument-serif-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'instrument-serif-400-italic': [
+    { url: new URL('../fonts/instrument-serif-latin-400-italic.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'inter-400': [
+    { url: new URL('../fonts/inter-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/inter-greek-400.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'inter-600': [
+    { url: new URL('../fonts/inter-latin-600.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/inter-greek-600.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'jetbrains-mono-400': [
+    { url: new URL('../fonts/jetbrains-mono-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/jetbrains-mono-greek-400.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'jetbrains-mono-500': [
+    { url: new URL('../fonts/jetbrains-mono-latin-500.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/jetbrains-mono-greek-500.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'jetbrains-mono-600': [
+    { url: new URL('../fonts/jetbrains-mono-latin-600.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/jetbrains-mono-greek-600.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'jetbrains-mono-700': [
+    { url: new URL('../fonts/jetbrains-mono-latin-700.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/jetbrains-mono-greek-700.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'jetbrains-mono-800': [
+    { url: new URL('../fonts/jetbrains-mono-latin-800.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/jetbrains-mono-greek-800.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'luckiest-guy-400': [
+    { url: new URL('../fonts/luckiest-guy-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+  ],
   'orbitron-500': [{ url: new URL('../fonts/orbitron-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
   'orbitron-700': [{ url: new URL('../fonts/orbitron-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
   'orbitron-900': [{ url: new URL('../fonts/orbitron-latin-900.woff2', import.meta.url).href, subset: 'latin' }],
   'oswald-500': [{ url: new URL('../fonts/oswald-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
   'oswald-600': [{ url: new URL('../fonts/oswald-latin-600.woff2', import.meta.url).href, subset: 'latin' }],
   'oswald-700': [{ url: new URL('../fonts/oswald-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
-  'permanent-marker-400': [{ url: new URL('../fonts/permanent-marker-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
-  'playfair-display-600': [{ url: new URL('../fonts/playfair-display-latin-600.woff2', import.meta.url).href, subset: 'latin' }],
-  'playfair-display-700': [{ url: new URL('../fonts/playfair-display-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
-  'playfair-display-800': [{ url: new URL('../fonts/playfair-display-latin-800.woff2', import.meta.url).href, subset: 'latin' }],
-  'playfair-display-900': [{ url: new URL('../fonts/playfair-display-latin-900.woff2', import.meta.url).href, subset: 'latin' }],
-  'press-start-2p-400': [{ url: new URL('../fonts/press-start-2p-latin-400.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/press-start-2p-greek-400.woff2', import.meta.url).href, subset: 'greek' }],
+  'permanent-marker-400': [
+    { url: new URL('../fonts/permanent-marker-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'playfair-display-600': [
+    { url: new URL('../fonts/playfair-display-latin-600.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'playfair-display-700': [
+    { url: new URL('../fonts/playfair-display-latin-700.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'playfair-display-800': [
+    { url: new URL('../fonts/playfair-display-latin-800.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'playfair-display-900': [
+    { url: new URL('../fonts/playfair-display-latin-900.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'press-start-2p-400': [
+    { url: new URL('../fonts/press-start-2p-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/press-start-2p-greek-400.woff2', import.meta.url).href, subset: 'greek' },
+  ],
   'rajdhani-500': [{ url: new URL('../fonts/rajdhani-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
   'rajdhani-700': [{ url: new URL('../fonts/rajdhani-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
   'righteous-400': [{ url: new URL('../fonts/righteous-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
-  'rubik-mono-one-400': [{ url: new URL('../fonts/rubik-mono-one-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
-  'space-grotesk-400': [{ url: new URL('../fonts/space-grotesk-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
-  'space-grotesk-500': [{ url: new URL('../fonts/space-grotesk-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
-  'space-grotesk-600': [{ url: new URL('../fonts/space-grotesk-latin-600.woff2', import.meta.url).href, subset: 'latin' }],
-  'space-grotesk-700': [{ url: new URL('../fonts/space-grotesk-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
+  'rubik-mono-one-400': [
+    { url: new URL('../fonts/rubik-mono-one-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'space-grotesk-400': [
+    { url: new URL('../fonts/space-grotesk-latin-400.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'space-grotesk-500': [
+    { url: new URL('../fonts/space-grotesk-latin-500.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'space-grotesk-600': [
+    { url: new URL('../fonts/space-grotesk-latin-600.woff2', import.meta.url).href, subset: 'latin' },
+  ],
+  'space-grotesk-700': [
+    { url: new URL('../fonts/space-grotesk-latin-700.woff2', import.meta.url).href, subset: 'latin' },
+  ],
   'space-mono-400': [{ url: new URL('../fonts/space-mono-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
   'space-mono-700': [{ url: new URL('../fonts/space-mono-latin-700.woff2', import.meta.url).href, subset: 'latin' }],
   'staatliches-400': [{ url: new URL('../fonts/staatliches-latin-400.woff2', import.meta.url).href, subset: 'latin' }],
-  'syne-500': [{ url: new URL('../fonts/syne-latin-500.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/syne-greek-500.woff2', import.meta.url).href, subset: 'greek' }],
-  'syne-700': [{ url: new URL('../fonts/syne-latin-700.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/syne-greek-700.woff2', import.meta.url).href, subset: 'greek' }],
-  'syne-800': [{ url: new URL('../fonts/syne-latin-800.woff2', import.meta.url).href, subset: 'latin' }, { url: new URL('../fonts/syne-greek-800.woff2', import.meta.url).href, subset: 'greek' }],
+  'syne-500': [
+    { url: new URL('../fonts/syne-latin-500.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/syne-greek-500.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'syne-700': [
+    { url: new URL('../fonts/syne-latin-700.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/syne-greek-700.woff2', import.meta.url).href, subset: 'greek' },
+  ],
+  'syne-800': [
+    { url: new URL('../fonts/syne-latin-800.woff2', import.meta.url).href, subset: 'latin' },
+    { url: new URL('../fonts/syne-greek-800.woff2', import.meta.url).href, subset: 'greek' },
+  ],
   'teko-500': [{ url: new URL('../fonts/teko-latin-500.woff2', import.meta.url).href, subset: 'latin' }],
   'teko-600': [{ url: new URL('../fonts/teko-latin-600.woff2', import.meta.url).href, subset: 'latin' }],
   'teko-700': [{ url: new URL('../fonts/teko-latin-700.woff2', import.meta.url).href, subset: 'latin' }],

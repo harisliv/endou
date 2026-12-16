@@ -2,12 +2,17 @@
 //
 //   node lab/matrix/summary.mjs --out <dir> [--dist apps/bench/dist] [--ref mac-chrome] <collected dir>…
 //
+// A label <target>~<story> is one story (lab/matrix/ci/stories.txt) on one target; its reference is
+// <ref>~<story>. Remotion vs ours uses compare.mjs's tolerance: a frame fails when a cluster of touching
+// differing 8×8 blocks reaches CLUSTER blocks or AREAS of the blocks differ (something moved or vanished).
+//
 // Each collected dir is searched for results.jsonl (written by server.mjs, frames already saved next to
 // it) and device-results.jsonl (written on a phone by the Android shell, frames still inside). Writes
 // <out>/summary.json, <out>/summary.md and side-by-side images for the look comparisons.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { AREAS, CLUSTER, clusters } from './compare.mjs';
 import { decodePng, difference, encodePng, sideBySide } from './png.mjs';
 
 const args = process.argv.slice(2);
@@ -134,6 +139,11 @@ function engineSummary(t, engine) {
       textOverflows: exp.detail?.textOverflows ?? null,
       checks: exp.detail?.checks ?? null,
     },
+    shellChecks: result('checks') && {
+      ok: result('checks').ok,
+      problems: result('checks').problems ?? [],
+      examples: result('checks').examples ?? [],
+    },
     playback: result('playback') && {
       ok: result('playback').ok,
       error: result('playback').error ?? null,
@@ -176,8 +186,9 @@ function compare(aPath, bPath, sidePath) {
     if (a.width !== b.width || a.height !== b.height)
       return { error: `sizes differ: ${a.width}×${a.height} and ${b.width}×${b.height}` };
     const d = difference(a, b);
+    const c = clusters(a, b);
     if (sidePath) writeFileSync(sidePath, encodePng(sideBySide(a, b)));
-    return d;
+    return { ...d, largest: c.largest, fails: c.largest >= CLUSTER || c.blocks >= AREAS };
   } catch (e) {
     return { error: String(e.message ?? e) };
   }
@@ -190,12 +201,17 @@ const worst = (ds) => {
     pixels: +(Math.max(...ok.map((d) => d.pixels)) * 100).toFixed(2),
     areas: +(Math.max(...ok.map((d) => d.areas)) * 100).toFixed(2),
     mean: Math.max(...ok.map((d) => d.mean)),
+    largest: Math.max(...ok.map((d) => d.largest ?? 0)),
+    failed: ok.filter((d) => d.fails).length,
   };
 };
 
-const ref = REF && targets.has(REF) ? targets.get(REF) : null;
+const storyOf = (label) => (label.includes('~') ? label.slice(label.indexOf('~')) : '');
+const refFor = (t) => (REF ? (targets.get(REF + storyOf(t.label)) ?? null) : null);
+const ref = REF ? (targets.get(REF) ?? [...targets.values()].find((t) => t.label.startsWith(`${REF}~`)) ?? null) : null;
 const summary = [];
 for (const t of [...targets.values()].sort((a, b) => a.label.localeCompare(b.label))) {
+  const ref = refFor(t);
   const side = join(OUT, 'look', safe(t.label));
   mkdirSync(side, { recursive: true });
   const stills = Object.keys(t.frames)
@@ -245,7 +261,13 @@ writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ ref: ref?.label ?? nul
 
 const yes = (v) => (v == null ? '–' : v ? 'yes' : 'NO');
 const mb = (b) => (b == null ? '–' : (b / 1e6).toFixed(2));
-const lookCell = (l) => (!l ? '–' : l.error ? `error: ${l.error}` : `${l.pixels}% (${l.areas}% areas)`);
+// Only Remotion vs ours is held to compare.mjs's tolerance; across browsers the cluster is shown for reference.
+const lookCell = (l, judged = false) =>
+  !l
+    ? '–'
+    : l.error
+      ? `error: ${l.error}`
+      : `${l.pixels}% (${l.areas}% areas, cluster ${l.largest})${judged && l.failed ? ` **${l.failed} of ${l.frames} frames moved or lost something**` : ''}`;
 let md = `| target | engine | startup check | export | speed | file | plays | preview | late frames | download (gzip) | peak memory | look vs ${ref?.label ?? 'ref'} |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
 for (const r of summary) {
   for (const e of ENGINES) {
@@ -259,7 +281,8 @@ for (const r of summary) {
     const mem = r.shell?.kind === 'android-webview' ? s.memory.peakHeapMB : (s.memory.peakRssMB ?? s.memory.peakHeapMB);
     md += `| ${r.label} | ${e} | ${s.startup ? (s.startup.ok ? `ok ${s.startup.ms} ms` : `NO: ${s.startup.reason}`) : '–'} | ${x ? (x.ok ? 'ok' : `NO: ${x.error ?? JSON.stringify(x.file)}`) : s.finished ? '–' : 'did not finish'} | ${x?.realtime ? `${x.seconds} s (${x.realtime}×)` : '–'} | ${x?.MB ? `${x.MB} MB ${x.file?.codec ?? ''}` : '–'} | ${yes(s.playback?.ok)} | ${s.preview ? (s.preview.ok ? `${s.preview.fps} fps` : `NO: ${s.preview.error}`) : '–'} | ${s.preview?.screen ? `${s.preview.screen.late} of ${s.preview.screen.frames}, worst ${s.preview.screen.worstMs} ms` : '–'} | ${s.downloads ? `${mb(s.downloads.ownBytes)} MB (${mb(s.downloads.ownGzip)})${s.downloads.otherFiles ? ` + ${s.downloads.otherFiles} from other sites` : ''}` : '–'} | ${mem ?? '–'} MB | ${lookCell(r.look.vsRef?.[e])} |\n`;
   }
-  md += `| ${r.label} | Remotion vs ours | | | | | | | | | | ${lookCell(r.look.remotionVsOurs)} |\n`;
+  const sc = r.engines.ours?.shellChecks;
+  md += `| ${r.label} | Remotion vs ours | ${sc ? (sc.ok ? 'shell checks ok' : `shell checks: ${sc.problems.join('; ')}`) : ''} | | | | | | | | | ${lookCell(r.look.remotionVsOurs, true)} |\n`;
 }
 md += '\n';
 md += '| target | H.264 Baseline | Main | High |\n|---|---|---|---|\n';

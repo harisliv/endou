@@ -75,8 +75,8 @@ describe('totals effects', () => {
   const kit = () => storyKit({ theme: themeFor('run', undefined) });
 
   test.each(TOTALS_EFFECTS.map((e) => e.id))('%s lands every item at rest and finite on the way', (id) => {
-    const effect = storyKit({ theme: themeFor('run', undefined), effects: { ...DEFAULT_EFFECTS, totals: id } })
-      .effects.totals;
+    const effect = storyKit({ theme: themeFor('run', undefined), effects: { ...DEFAULT_EFFECTS, totals: id } }).effects
+      .totals;
     for (const beat of ['totals', 'card'] as const) {
       for (let f = 0; f <= 90; f++) {
         const e = cardEntrances(f, beat, effect);
@@ -89,7 +89,14 @@ describe('totals effects', () => {
       }
       const done = cardEntrances(90, beat, effect);
       // JSON: -0 from (1 - 1) * -90 is at rest too.
-      expect(JSON.parse(JSON.stringify(done.appear(6)))).toEqual({ opacity: 1, x: 0, y: 0, scale: 1, scaleY: 1, rotate: 0 });
+      expect(JSON.parse(JSON.stringify(done.appear(6)))).toEqual({
+        opacity: 1,
+        x: 0,
+        y: 0,
+        scale: 1,
+        scaleY: 1,
+        rotate: 0,
+      });
       expect(done.countUp(6)).toBe(1);
       expect(done.cover).toBe(1);
     }
@@ -138,13 +145,20 @@ describe('text and credits', () => {
     const kit = storyKit({ theme: themeFor('run', undefined) });
     const s = storyScene(kit, run, {
       frames: 3,
-      frame: (f) => ({ nodes: [{ type: 'rect', x: 0, y: 0, w: 1080, h: 1920, fill: '#fff' }], credit: { top: 392 }, closing: f === 2 }),
+      frame: (f) => ({
+        nodes: [{ type: 'rect', x: 0, y: 0, w: 1080, h: 1920, fill: '#fff' }],
+        credit: { top: 392 },
+        closing: f === 2,
+      }),
     });
     const last = s.sceneAt(2);
     expect(textNodes(last.slice(-1))[0].text).toContain('Powered by Strava');
     expect(checkStory(s, run).problems).toEqual([]);
 
-    const covered = { ...s, sceneAt: (f: number): Node[] => [...s.sceneAt(f), { type: 'rect', x: 0, y: 0, w: 1080, h: 1920, fill: '#000' }] };
+    const covered = {
+      ...s,
+      sceneAt: (f: number): Node[] => [...s.sceneAt(f), { type: 'rect', x: 0, y: 0, w: 1080, h: 1920, fill: '#000' }],
+    };
     const r = checkStory(covered, run);
     expect(r.problems.join(' ')).toMatch(/source credits/);
     expect(r.problems.join(' ')).toMatch(/device credit/);

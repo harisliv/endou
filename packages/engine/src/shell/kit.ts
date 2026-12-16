@@ -81,7 +81,8 @@ function resolve(t: Theme, loaded: Map<string, number[]>, name: string, weight: 
   const have = loaded.get(slug);
   if (!have) throw new Error(`Theme ${t.id}: the family ${name} is not one of its faces`);
   const id = `${slug}-${matchWeight(have, weight)}`;
-  if (!FACE_FAMILY[id]) throw new Error(`Theme ${t.id}: ${id} is not bundled (packages/engine/scripts/fetch-fonts.mjs)`);
+  if (!FACE_FAMILY[id])
+    throw new Error(`Theme ${t.id}: ${id} is not bundled (packages/engine/scripts/fetch-fonts.mjs)`);
   return id;
 }
 
@@ -93,7 +94,12 @@ export function kitFaces(t: Theme): string[] {
 
 export type Kit = ReturnType<typeof storyKit>;
 
-export function storyKit({ theme: t, maxHr = DEFAULT_MAX_HR, effects = DEFAULT_EFFECTS, weather = null }: StoryOptions) {
+export function storyKit({
+  theme: t,
+  maxHr = DEFAULT_MAX_HR,
+  effects = DEFAULT_EFFECTS,
+  weather = null,
+}: StoryOptions) {
   const loaded = loadedWeights(t);
   const displayName = FONTS[t.font].family;
   const bodyName = BODY_FONTS[t.body].family;

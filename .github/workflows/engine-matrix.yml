@@ -9,10 +9,14 @@
 #   [bs]                    BrowserStack Automate real phones in lab/matrix/ci/browserstack.txt (the free
 #                           trial is a fixed number of device minutes in total: every run spends them)
 #   [bs-clips]              cuts the clips again from an earlier [bs] run (browserstack-clips.txt), no devices
+#
+# Every target runs every story in lab/matrix/ci/stories.txt (labels <target>~<story>). The compare job runs
+# on every push: each story at every length on our engine and on Remotion in headless Chrome, diffed by
+# lab/matrix/compare.mjs, with the side-by-side PNGs as an artifact.
 name: engine matrix
 on:
   push:
-    branches: [feat/html-css-video-engine]
+    branches: [feat/html-css-video-engine, 'engine/**', build/launch]
     paths:
       - 'apps/bench/**'
       - 'packages/engine/**'
@@ -28,7 +32,7 @@ concurrency:
 permissions:
   contents: read
 env:
-  TESTS: encoders,startup,export,playback,stills,preview
+  TESTS: encoders,startup,checks,export,playback,stills,preview
 
 jobs:
   build:
@@ -60,6 +64,38 @@ jobs:
           name: lab-apk
           path: lab.apk
           retention-days: 3
+
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.14.0
+      - run: pnpm install --frozen-lockfile
+      - name: Every story at every length, ours against Remotion (lab/matrix/compare.sh)
+        env:
+          HEADLESS_SHELL: /usr/bin/google-chrome
+          HEADLESS_FLAGS: --headless=new --no-sandbox --disable-gpu
+          LENGTHS: 30,20,15,10,5
+        run: |
+          status=0
+          while read -r name query; do
+            case "$name" in '' | '#'*) continue ;; esac
+            story=$(sed -n 's/.*story=\([^&]*\).*/\1/p' <<< "$query")
+            extra=$(sed -e 's/story=[^&]*&\{0,1\}//' -e 's/length=[^&]*&\{0,1\}//' -e 's/&$//' <<< "$query")
+            lab/matrix/compare.sh "$story" "out/$name" 8841 "$extra" < /dev/null 2>&1 | tee -a compare.txt || status=1
+          done < lab/matrix/ci/stories.txt
+          { echo '### Ours against Remotion'; echo '```'; grep -E '^(==|frame|shell checks|page error)' compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare
+          path: out/*/compare
+          retention-days: 7
 
   windows:
     needs: build

@@ -5,7 +5,8 @@ set -u
 API="$1"
 OUT=out
 mkdir -p "$OUT"
-QUERY="tests=${TESTS:-encoders,startup,export,playback,stills,preview}&preview=8"
+QUERY="tests=${TESTS:-encoders,startup,checks,export,playback,stills,preview}&preview=8"
+. lab/matrix/ci/stories.sh
 {
   adb shell getprop ro.build.version.release
   adb shell getprop ro.product.model
@@ -27,16 +28,24 @@ if adb shell pm list packages | grep -q com.android.chrome; then
   # Skip Chrome's welcome screens.
   adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
   adb shell am set-debug-app --persistent com.android.chrome
-  node lab/matrix/run.mjs --label "android-$API-chrome" --out "$OUT" --timeout 720 --adb-match 'chrome' --query "$QUERY" -- adb shell "am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d '{url}'"
-  adb exec-out screencap -p > "$OUT/android-$API-chrome.png" || true
-  adb shell am force-stop com.android.chrome
+  for i in "${!STORY_NAMES[@]}"; do
+    S=${STORY_NAMES[$i]}
+    node lab/matrix/run.mjs --label "android-$API-chrome~$S" --out "$OUT" --timeout 720 --adb-match 'chrome' --query "${STORY_QUERIES[$i]}&$QUERY" -- adb shell "am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d '{url}'"
+    adb exec-out screencap -p > "$OUT/android-$API-chrome~$S.png" || true
+    adb shell am force-stop com.android.chrome
+  done
 else
   echo "Chrome is not in this emulator image" | tee -a "$OUT/android-$API-setup.txt"
 fi
 
 adb install -r lab.apk
-node lab/matrix/run.mjs --label "android-$API-webview" --out "$OUT" --timeout 720 --adb-match 'enginelab|webview' -- adb shell "am start -n app.endou.enginelab/.MainActivity --es label android-$API-webview --es server http://10.0.2.2:8799 --es query '$QUERY'"
-adb exec-out screencap -p > "$OUT/android-$API-webview.png" || true
+for i in "${!STORY_NAMES[@]}"; do
+  S=${STORY_NAMES[$i]}
+  L="android-$API-webview~$S"
+  node lab/matrix/run.mjs --label "$L" --out "$OUT" --timeout 720 --adb-match 'enginelab|webview' -- adb shell "am start -S -n app.endou.enginelab/.MainActivity --es label '$L' --es server http://10.0.2.2:8799 --es query '${STORY_QUERIES[$i]}&$QUERY'"
+  adb exec-out screencap -p > "$OUT/$L.png" || true
+  adb shell am force-stop app.endou.enginelab
+done
 # The file Firebase Test Lab will pull from a real phone: check it is where the phones job expects it.
 adb shell ls -la /sdcard/Android/data/app.endou.enginelab/files/ 2>&1 | tee -a "$OUT/android-$API-setup.txt"
 adb logcat -d -s endou-lab:V chromium:V AndroidRuntime:E 2>/dev/null | tail -400 > "$OUT/android-$API-logcat.txt" || true
