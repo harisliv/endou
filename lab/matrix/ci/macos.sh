@@ -4,7 +4,7 @@
 set -u
 OUT=out
 mkdir -p "$OUT" profiles
-QUERY="tests=${TESTS:-encoders,startup,checks,export,playback,stills,preview}&preview=8"
+QUERY="tests=${TESTS:-encoders,startup,checks,export,playback,stills,preview,fonts}&preview=8"
 . lab/matrix/ci/stories.sh
 sw_vers | tee "$OUT/macos-setup.txt"
 system_profiler SPDisplaysDataType 2>/dev/null | grep -E "Chipset|Metal|Vendor" | tee -a "$OUT/macos-setup.txt"

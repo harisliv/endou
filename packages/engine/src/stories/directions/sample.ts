@@ -2,6 +2,7 @@
 // itself, the distance counting up, and a closing card with the totals and the static credits.
 // Not a design. It will be deleted once the real directions exist.
 
+import { nameCaps } from '@endou/core/story/mapNames';
 import { alpha, dim, themeFor } from '@endou/core/story/themes';
 import { circlePath, type Node, type Scene } from '../../drawlist';
 import { textBox, lineOfRuns } from '../../text';
@@ -57,11 +58,11 @@ export function scene(data: RunData): Scene {
       right: RIGHT,
       y: 200,
     }),
-    textBox(data.title.toUpperCase(), { face: bold, size: 104, fill: t.ink, left: LEFT, right: RIGHT, y: 300 }),
+    textBox(nameCaps(data.title), { face: bold, size: 104, fill: t.ink, left: LEFT, right: RIGHT, y: 300 }),
   ];
   if (data.deviceCredit) {
     header.push(
-      textBox(data.deviceCredit.toUpperCase(), {
+      textBox(nameCaps(data.deviceCredit), {
         face: medium,
         size: 24,
         tracking: 0.12,

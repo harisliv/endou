@@ -26,12 +26,35 @@ export async function createPlayer(
   const listeners = new Set<(frame: number) => void>();
   const stats = { drawn: 0, skipped: 0, drawMs: 0 };
 
+  /** Font files still loading for a frame (Greek, a fallback face): the frame is drawn when they are in. */
+  let waiting: Promise<void> | null = null;
+  let disposed = false;
+
   function show(f: number) {
     if (f === frame) return;
     if (frame >= 0 && f > frame + 1) stats.skipped += f - frame - 1;
     frame = f;
+    const nodes = scene.sceneAt(f);
+    const fontsReady = backend.prepare(nodes);
+    if (fontsReady) {
+      // Never paint a frame without its fonts: keep the last frame up, then draw whatever frame is current.
+      if (!waiting)
+        waiting = fontsReady.then(
+          () => {
+            waiting = null;
+            if (disposed) return;
+            const now = frame;
+            frame = -1;
+            show(now);
+          },
+          () => {
+            waiting = null;
+          },
+        );
+      return;
+    }
     const t = performance.now();
-    backend.draw(scene.sceneAt(f));
+    backend.draw(nodes);
     stats.drawMs += performance.now() - t;
     stats.drawn++;
     for (const l of listeners) l(f);
@@ -87,6 +110,7 @@ export async function createPlayer(
       stats.drawn = stats.skipped = stats.drawMs = 0;
     },
     dispose() {
+      disposed = true;
       playing = false;
       cancelAnimationFrame(raf);
       listeners.clear();

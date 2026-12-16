@@ -22,6 +22,7 @@ import { BOX_MARGIN, face, measure, textBox } from '../text';
 import { entrance, type Pose } from './entrance';
 import { baseline, LEFT, LINE, RIGHT } from './css';
 import type { Kit } from './kit';
+import { upper } from './type';
 
 /** The credit's small caps: the body's strong weight at 24 px, tracked 0.12 em, ink at 65%. */
 const CREDIT_SIZE = 24;
@@ -40,7 +41,10 @@ const SOURCE_BOTTOM = 300;
 const SOURCE_LINE = 36;
 
 /** "GARMIN FORERUNNER 965", or null when Garmin did not record the activity. */
-export const deviceCreditText = (activity: Activity) => garminCredit(activity.source)?.toUpperCase() ?? null;
+export const deviceCreditText = (activity: Activity) => {
+  const credit = garminCredit(activity.source);
+  return credit ? upper(credit) : null;
+};
 
 /** Where the device credit's line box starts this frame; LEFT and RIGHT unless the story's column is narrower. */
 export type CreditSlot = { top: number; left?: number; right?: number };

@@ -10,6 +10,8 @@
 //   stills    the check frames as PNGs, through the export's painter (the compare harness diffs these)
 //   mp4       two frames grabbed back out of the exported file
 //   preview   8 s of the live preview, counting the frames it showed
+//   fonts     ours only, after the rest: every face file and fallback run paints at the layout's widths
+//             (fonts.ts); specimens=<theme ids> also sends a Greek specimen still per theme
 //
 // Results go to whoever is listening: the iOS shell's message handler, the Android shell's bridge,
 // or POST /report on the server that served the page (ci/server.mjs).
@@ -485,6 +487,19 @@ async function runEngine(engine: EngineId) {
   });
 
   await report('engine-done', { engine, heapMB: heapMB(), downloads: downloads() });
+
+  // After engine-done, so its font files count in neither the story's download nor its memory.
+  if (r.fonts)
+    await step('fonts', async () => {
+      const f = await r.fonts!(params.get('specimens')?.split(',').filter(Boolean) ?? []);
+      const pct = (v?: number) => (v == null ? '–' : `${(v * 100).toFixed(2)}%`);
+      log(
+        `${engine}: fonts ${f.ok ? 'ok' : `FAILED: ${f.failures.join('; ')}`}: ${f.faceFiles} files, worst ${pct(f.worstFile?.widthError)} (${f.worstFile?.file}); ${f.lines} lines, worst ${pct(f.worstLine?.widthError)} (${f.worstLine?.face} "${f.worstLine?.text}")`,
+      );
+      for (const s of f.stills)
+        await report('frame', { engine, kind: `greek-${s.theme}`, frame: 0, png: await dataUrl(s.png) });
+      await report('result', { engine, test: 'fonts', ...f, stills: f.stills.map((s) => s.theme) });
+    });
 }
 
 async function main() {
