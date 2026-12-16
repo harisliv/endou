@@ -807,7 +807,8 @@ export function splitBySplitScene({
         nodes.push(...(panel >= 1 ? all : [{ type: 'group', opacity: panel, children: all } as Node]));
       }
       const closing = frame >= totalsStart;
-      const mark = closing ? fastest : cur >= 0 ? cur : (readout?.k ?? fastest);
+      // No bar is outlined while the pieces land: the readout's km once it shows, the fastest on the card.
+      const mark = closing ? fastest : cur >= 0 ? cur : (readout?.k ?? -1);
       const barsIn = beat === 'full' ? 1 : beat === 'steps' || beat === 'reveal' ? fadeIn : 0;
       // The bars go on top of the card, as in the stories that start on it, so the closing card is the same list.
       const moving: Node[] = [];
