@@ -67,14 +67,28 @@ function cut(r) {
     const y = /YAVG=([\d.]+)/.exec(line);
     if (y && at != null) samples.push({ t: at, y: Number(y[1]) });
   }
-  const median = [...samples].sort((a, b) => a.y - b.y)[Math.floor(samples.length / 2)]?.y ?? 0;
+  // A recording only has a frame when the screen changes, so a playing preview has many more frames than
+  // the rest; weigh each frame by how long it stays on screen to find what the screen usually looks like.
+  const timed = samples.map((x, i) => ({ y: x.y, w: (samples[i + 1]?.t ?? length) - x.t })).sort((a, b) => a.y - b.y);
+  const half = timed.reduce((a, x) => a + x.w, 0) / 2;
+  let median = 0;
+  for (let acc = 0, i = 0; i < timed.length; i++) {
+    acc += timed[i].w;
+    if (acc >= half) {
+      median = timed[i].y;
+      break;
+    }
+  }
+  // Bright stretches: a frame stays on screen until the next one, so a stretch ends at its first dark frame.
   let best = null;
   let cur = null;
-  for (const s of samples) {
-    if (s.y > median + 25) {
-      if (cur && s.t - cur.to < 0.8) cur.to = s.t;
-      else cur = { from: s.t, to: s.t };
-      if (!best || cur.to - cur.from > best.to - best.from) best = { ...cur };
+  for (let i = 0; i < samples.length; i++) {
+    const bright = samples[i].y > median + 25;
+    if (bright && !cur) cur = { from: samples[i].t };
+    if (cur && (!bright || i === samples.length - 1)) {
+      cur.to = bright ? length : samples[i].t;
+      if (!best || cur.to - cur.from > best.to - best.from) best = cur;
+      cur = null;
     }
   }
   let start;
