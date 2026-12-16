@@ -88,6 +88,11 @@ straight one), and no blur on strokes outside a group's `blur`.
   frame's text needs them (`prepare`, called by the player, the export and the still).
 - **Capitals through `upper()`** (shell/type.ts), never `toUpperCase()`: Greek capitals drop their accents, as
   Greek typesetting does ("Πρωινό τρέξιμο" → "ΠΡΩΙΝΟ ΤΡΕΞΙΜΟ"). `checkStory` flags capitals that kept them.
+- **SVG text sets `svg: true`.** Remotion paints an `<svg>` through Chrome's SVG image path, where a `<text>`
+  baseline sits on a 1/64 px grid in the group's scaled space (y × scale, cut toward zero) before the group's
+  translation. In a translated or scaled group it can land half a pixel off where a canvas rounds the same y
+  (the wire flags' .505 baselines). Text that is SVG in the Remotion story gets the flag (the pieces' `svgRuns`
+  sets it); HTML text never does.
 - **Colours from the theme.** `kit.t`, `kit.dim()`, `alpha`, `mix`, `casing`, `onColor`; heart rates always
   through `kit.hrColor()` (Garmin zones). No hard-coded colours.
 - **Credits through `storyScene`.** Never draw "Powered by Strava" or the Garmin credit yourself, except the
@@ -152,3 +157,6 @@ the summary compares each with `mac-chrome~<name>` and Remotion vs ours with the
 - The credits are the last nodes of every frame (on top of everything), where Remotion had them in the header.
 - Glyphs a face lacks paint in our bundled fallback (above), where a browser would pick a system face; glyphs no
   bundled face has are dropped.
+- Remotion's web renderer clips an `<svg>` to its own box even with `overflow: visible`, though its Player
+  shows the overflow. We draw what the Player shows: the splits chart's dot over its tallest bar (a 2–4 block
+  cluster in the 20 s route-drawn-whole compare, frame 210).
