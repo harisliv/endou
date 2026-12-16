@@ -14,7 +14,8 @@ import { Progress } from '@/components/ui/progress';
 import { Slider } from '@/components/ui/slider';
 import type { Picked } from './feed';
 import { Icon } from './icons';
-import { OptionsSheet } from './OptionsSheet';
+import { lapsLand, OptionsSheet } from './OptionsSheet';
+import { usePremium } from './premium';
 import { LENGTH_HINT, StoryWizard, type Flow } from './StoryWizard';
 import { ThemePicker } from './ThemeGallery';
 import type { StoryState } from './useStory';
@@ -45,6 +46,7 @@ export function Stage({
   onBack: () => void;
 }) {
   const { story, theme, family } = s;
+  const premium = usePremium();
   const [format, setFormat] = useState<Format>('video');
   const [player, setPlayer] = useState<PlayerRef | null>(null);
   const [playing, setPlaying] = useState(true);
@@ -169,6 +171,13 @@ export function Stage({
   };
 
   const rendering = exportState.kind === 'rendering';
+  const locked = premium.locked({
+    theme: theme && family ? { family, id: theme.id } : null,
+    // The laps effect only plays where the route pieces land one by one (AnimationRows in OptionsSheet).
+    effects: { laps: lapsLand(s) ? s.effects.laps : '', totals: s.effects.totals },
+    format,
+    length: story?.props.length,
+  });
   const status = error ?? s.mapError;
   const asleep =
     mode === 'story' &&
@@ -309,13 +318,24 @@ export function Stage({
                           onLength={s.setLength}
                         />
                       )}
-                      <button
-                        type="button"
-                        className={`pill border-transparent bg-swim text-primary-foreground ${format === 'image' ? 'h-11 flex-1 text-[15px]' : ''}`}
-                        onClick={onExport}
-                      >
-                        {format === 'image' ? 'Export image' : 'Export'}
-                      </button>
+                      {locked.length > 0 ? (
+                        // Previewing a Premium look is free; exporting it asks for Premium (Convex's flag).
+                        <button
+                          type="button"
+                          className={`pill border-transparent bg-[linear-gradient(135deg,#f6d365,#fda085)] font-bold text-[#1d1206] ${format === 'image' ? 'h-11 flex-1 text-[15px]' : ''}`}
+                          onClick={premium.openSheet}
+                        >
+                          ✦ Unlock Premium
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`pill border-transparent bg-swim text-primary-foreground ${format === 'image' ? 'h-11 flex-1 text-[15px]' : ''}`}
+                          onClick={onExport}
+                        >
+                          {format === 'image' ? 'Export image' : 'Export'}
+                        </button>
+                      )}
                     </div>
                   </>
                 )}

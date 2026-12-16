@@ -2,7 +2,8 @@
 # The real Capacitor app (apps/mobile) on the Android emulator, next to the bare WebView shell in android.sh:
 #   1. the app (cap-app.apk, a preview build of apps/web) opens on endou://<domain>/?demo;
 #   2. /native-lab signs in, restores on a fresh launch, signs out and opens Connect Strava (custom scheme, then
-#      the https App Link: unverified, then approved for the app by hand) against lab/capacitor/mock-oauth.mjs;
+#      the https App Link: unverified, then approved for the app by hand) against lab/capacitor/mock-oauth.mjs,
+#      calls the RevenueCat plugin and shows the Premium sheet with the pretend store (?premium-test);
 #   3. cap-bench.apk, the same shell around the engine bench, runs every story in lab/matrix/ci/stories.txt.
 #   capacitor-android.sh <api level>      (inside the emulator job, with cap-app.apk and cap-bench.apk here)
 set -u
@@ -77,6 +78,14 @@ if adb install -r cap-app.apk; then
   adb shell pm set-app-links-user-selection --user cur --package app.endou true "$DOMAIN" 2>&1 | tee -a "$OUT/capacitor-android-$API.txt"
   adb shell pm get-app-links app.endou 2>&1 | tee -a "$OUT/capacitor-android-$API.txt"
   lab strava-https 45 strava-https-approved
+  # Payments: the RevenueCat plugin answers over the bridge, and the Premium sheet with the pretend store.
+  lab premium 60
+  adb shell am force-stop app.endou
+  open_link "endou://$DOMAIN/?demo&premium-test&premium-sheet"
+  sleep 15
+  dismiss
+  sleep 2
+  adb exec-out screencap -p >"$OUT/android-$API-capacitor-premium.png"
   grep -h '"test"' "$OUT/native-lab.jsonl" | tee -a "$OUT/capacitor-android-$API.txt"
   adb logcat -d -s Capacitor:V Capacitor/Console:V chromium:V AndroidRuntime:E 2>/dev/null | tail -300 >"$OUT/android-$API-capacitor-logcat.txt" || true
 else

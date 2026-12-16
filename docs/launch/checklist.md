@@ -18,7 +18,8 @@ Status on 2026-12-16. Statuses: **to do**, **blocked** (names what it waits for)
 | Google payments profile (merchant) | blocked: Play Console | https://support.google.com/googleplay/android-developer/answer/7161426 |
 | Paddle: confirm it accepts an individual seller in Greece (ask support before building on it); Polar is the backup | to do | https://www.paddle.com/help, https://www.paddle.com/legal/aup, backup https://polar.sh |
 | Paddle: account verification and website (domain) review | blocked: domain, legal TODOs, price, Paddle's yes | https://www.paddle.com/help/start/account-verification/what-is-domain-verification |
-| RevenueCat account and project | to do | https://app.revenuecat.com |
+| RevenueCat account and project, then the store products, sandbox testers, webhook and keys | to do | [payments.md](payments.md#what-the-owner-sets-up-sandbox-first) |
+| Decide what Premium unlocks (themes, effects, formats, lengths) and fill `PREMIUM_ITEMS` | to do | `packages/core/src/story/premium.ts` |
 | Set the Premium price in App Store Connect, Play Console and Paddle, and write it in the terms | blocked: the three accounts | terms, section "Premium and pricing" |
 | Open-Meteo API plan (its free API is non-commercial only) | to do, before the first sale | https://open-meteo.com/en/pricing |
 | WorkOS production: Apple and Google sign-in with our own credentials | to do | https://dashboard.workos.com |
@@ -38,8 +39,9 @@ Status on 2026-12-16. Statuses: **to do**, **blocked** (names what it waits for)
 | Change `site.json` to endou.app | blocked: domain | [domain.md](domain.md#steps), step 4 |
 | Static SPA with client-side AuthKit; keep `/privacy` and `/terms` loading as direct URLs and take the production redirect URI from `lib/site.ts` | done in `app/spa`; real sign-in and Strava connect still to check by hand | [stack plan](../plans/2026-12-app-stack-and-payments.md) §1–2 |
 | Capacitor apps (`app.endou`): sign-in plugin, Strava return path, Associated Domains, App Links | to do | [stack plan](../plans/2026-12-app-stack-and-payments.md) §2–3 |
-| Payments: RevenueCat, Paddle checkout, webhook to Convex, Premium flag, Restore Purchases; test buy, restore and refund on all three | blocked: owner's accounts | [stack plan](../plans/2026-12-app-stack-and-payments.md) §4, [issue #11](https://github.com/harisliv/endou/issues/11) |
-| Delete account also deletes the RevenueCat customer and the user's Premium flag (the privacy policy promises it) | blocked: payments | `apps/web/convex/users.ts` |
+| Payments: RevenueCat, Paddle checkout, webhook to Convex, Premium flag, Restore Purchases | in review | `app/payments`, [payments.md](payments.md) |
+| Test buy, restore and refund on iOS, Android and the website in the sandboxes | blocked: owner's accounts | [payments.md](payments.md#the-end-to-end-sandbox-test), [issue #11](https://github.com/harisliv/endou/issues/11) |
+| Delete account also deletes the RevenueCat customer and the user's Premium flag (the privacy policy promises it) | in review | `app/payments`, `apps/web/convex/users.ts` |
 | Website: link Pricing and Refunds (`/terms#pricing`, `/terms#refunds`) from the start screen for Paddle's review. In the apps outside the US storefront, show no price, link or note that points to buying on the web, including through the legal pages | blocked: price | `apps/web/src/app/Gate.tsx`, [stack plan](../plans/2026-12-app-stack-and-payments.md) §4 |
 | Move the Open-Meteo key server-side and update the privacy policy in the same release | blocked: Open-Meteo plan | `apps/web/src/app/useWeather.ts` |
 | Remove Remotion and Google Fonts from the privacy policy and terms in the release that drops them | blocked: engine | Both legal pages |

@@ -30,6 +30,7 @@ export function AccountPanel({
   account,
   strava,
   actions,
+  premium,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -38,6 +39,8 @@ export function AccountPanel({
   /** The connected Strava athlete, or null. */
   strava: { name: string } | null;
   actions: AccountActions;
+  /** The Premium row, or null while nothing is Premium (app/premium.tsx). */
+  premium?: { active: boolean; onOpen: () => void } | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -96,6 +99,25 @@ export function AccountPanel({
                 <p className="m-0 text-[13px] text-[#a3aec0]">Strava is not connected.</p>
               )}
             </section>
+          )}
+
+          {premium && (
+            <button
+              type="button"
+              className="flex h-[50px] items-center justify-between rounded-[14px] border border-line bg-[#0f1520] px-3.5 text-left"
+              onClick={premium.onOpen}
+            >
+              <span className="flex items-center gap-2">
+                <span className="text-[#f6d365]" aria-hidden="true">
+                  ✦
+                </span>
+                endou Premium
+              </span>
+              <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                {premium.active ? 'Unlocked' : 'Unlock'}
+                <Icon name="next" className="size-4" />
+              </span>
+            </button>
           )}
 
           <Links label="About endou">
@@ -167,8 +189,8 @@ export function AccountPanel({
             (confirmDelete ? (
               <div className="flex flex-col gap-2 rounded-xl border border-hr/50 p-3">
                 <p className="m-0 text-[13px]">
-                  Delete your endou account? This revokes Strava access and deletes your account, connection and
-                  preferences. It can&apos;t be undone.
+                  Delete your endou account? This revokes Strava access and deletes your account, connection,
+                  preferences and Premium. It can&apos;t be undone.
                 </p>
                 <div className="flex gap-2">
                   <button

@@ -2,7 +2,8 @@
 # The real Capacitor app (apps/mobile) on the iOS simulator, next to the bare shells in macos.sh:
 #   1. the app, built from a preview build of apps/web, opens on endou://<domain>/?demo and plays the demo story;
 #   2. /native-lab signs in, restores the session on a fresh launch, signs out, and opens Connect Strava (custom
-#      scheme, then the https universal link) against lab/capacitor/mock-oauth.mjs;
+#      scheme, then the https universal link) against lab/capacitor/mock-oauth.mjs, calls the RevenueCat plugin,
+#      and shows the Premium sheet with the pretend store (?premium-test);
 #   3. the same app shell with the engine bench (apps/bench/dist) in place of the web app runs the bench.
 # Needs `pnpm install`, apps/web/dist (VITE_VERCEL_ENV=preview) and apps/bench/dist. Locally: UDID=<device> OUT=out.
 set -u
@@ -75,6 +76,11 @@ if build ../web/dist && xcrun simctl install "$UDID" "$APP"; then
   lab restore 30
   lab strava 60
   lab strava-https 45
+  # Payments: the RevenueCat plugin answers over the bridge, and the Premium sheet with the pretend store.
+  lab premium 45
+  launch "endou://$DOMAIN/?demo&premium-test&premium-sheet"
+  sleep 15
+  xcrun simctl io "$UDID" screenshot "$OUT/ios-capacitor-premium.png" >/dev/null 2>&1
   grep -h '"test"' "$OUT/native-lab.jsonl" | tee -a "$OUT/capacitor-ios.txt"
 else
   log "the app did not build or install (capacitor-ios-build.txt)"

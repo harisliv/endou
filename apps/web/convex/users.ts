@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc } from './_generated/dataModel';
 import { action, internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
+import { deleteCustomer, revenueCatConfigured } from './lib/revenuecat';
 import { revoke } from './lib/stravaApi';
 import { unseal } from './lib/seal';
 import { forgetWorkouts } from './workouts';
@@ -78,7 +79,10 @@ export const purge = internalMutation({
   },
 });
 
-/** Delete account: revoke Strava, delete the connection, preferences, lap roles and user, then the WorkOS user. */
+/**
+ * Delete account: revoke Strava, delete the connection, preferences, lap roles and user (with its Premium flag),
+ * then the RevenueCat customer and the WorkOS user. A failure part-way can be retried: each step is idempotent.
+ */
 export const deleteAccount = action({
   args: {},
   handler: async (ctx): Promise<void> => {
@@ -89,6 +93,8 @@ export const deleteAccount = action({
       const refreshEnc = await ctx.runMutation(internal.users.purge, { userId: user._id });
       if (refreshEnc) await revoke(await unseal(refreshEnc));
     }
+    // The privacy policy promises it. Without the key (a deployment with no payments) there is no customer.
+    if (revenueCatConfigured()) await deleteCustomer(identity.subject);
     const apiKey = process.env.WORKOS_API_KEY;
     if (!apiKey) throw new Error('WORKOS_API_KEY is not set');
     const res = await fetch(`https://api.workos.com/user_management/users/${encodeURIComponent(identity.subject)}`, {
