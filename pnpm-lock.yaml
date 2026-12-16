@@ -167,6 +167,12 @@ catalogs:
     '@base-ui/react':
       specifier: ^1.9.0
       version: 1.9.0
+    '@revenuecat/purchases-capacitor':
+      specifier: 15.3.0
+      version: 15.3.0
+    '@revenuecat/purchases-js':
+      specifier: 1.83.0
+      version: 1.83.0
     '@types/node':
       specifier: ^24
       version: 24.19.2
@@ -315,6 +321,9 @@ importers:
       '@capacitor/share':
         specifier: 9.0.0
         version: 9.0.0(@capacitor/core@9.0.0)
+      '@revenuecat/purchases-capacitor':
+        specifier: 'catalog:'
+        version: 15.3.0(@capacitor/core@9.0.0)
     devDependencies:
       '@capacitor/cli':
         specifier: 9.0.0
@@ -355,6 +364,12 @@ importers:
       '@remotion/player':
         specifier: 4.0.534
         version: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@revenuecat/purchases-capacitor':
+        specifier: 'catalog:'
+        version: 15.3.0(@capacitor/core@9.0.0)
+      '@revenuecat/purchases-js':
+        specifier: 'catalog:'
+        version: 1.83.0
       '@tanstack/react-router':
         specifier: 1.170.45
         version: 1.170.45(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1308,6 +1323,17 @@ packages:
     peerDependencies:
       react: '>=18.0.0'
       react-dom: '>=18.0.0'
+
+  '@revenuecat/purchases-capacitor@15.3.0':
+    resolution: {integrity: sha512-v1QqPHO0avEkvP1Iwnzjwbze3j5h+ETp5zA75yrTo6JA14CTiaw4qgOnZOHgzMgx3MhErocp3Mvp1bOwDR4k4g==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
+
+  '@revenuecat/purchases-js@1.83.0':
+    resolution: {integrity: sha512-s7qC/SNWLxY1lqcbNrBjbErspiD0p5F0wOaoPDAibzX5WtOumFpKfTgUYdoG4IWKz732uLn2ScQ9iy7QIHasiQ==}
+
+  '@revenuecat/purchases-typescript-internal-esm@21.9.0':
+    resolution: {integrity: sha512-90fsuMwTat9YoSbZCqZ41O38JEFDgXpRLL6RtoXLu/H4EKL5N5tOKGgeGngh50isFgJ0RiwiQIaciAc+AOzlqg==}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     resolution: {integrity: sha512-aWR+XKH9+rW7m5fWq/5360J3mHycrx/o6xZM2DQFdJnTMdyP7/WzxPjhtLbVWdKo2y612/4U1bWqb3HQhiF7vg==}
@@ -4602,6 +4628,15 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       remotion: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+
+  '@revenuecat/purchases-capacitor@15.3.0(@capacitor/core@9.0.0)':
+    dependencies:
+      '@capacitor/core': 9.0.0
+      '@revenuecat/purchases-typescript-internal-esm': 21.9.0
+
+  '@revenuecat/purchases-js@1.83.0': {}
+
+  '@revenuecat/purchases-typescript-internal-esm@21.9.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     optional: true

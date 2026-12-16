@@ -58,7 +58,7 @@ return the card's slot as `credit`.
 | `shell/entrance.ts` | `cardEntrances()` with every totals effect (rise, pop, stamp, slide, unfold, fade), `entrance()` (CSS transform-origin semantics) | cardEntrances, useCardEntrances, poseStyle |
 | `shell/card.ts` | `cardHead()` (caption, moving time, credit row), `statsRow()` (Stat, space-between) | LapTotals/SplitsTotals top, Stat |
 | `shell/checks.ts` | `checkStory()`: the checks every story passes on every frame | |
-| `shell/route.ts` | `routeStroke()`: a route path in the theme's route style (solid, glow, outline, dashed, double, chunky, marker), the landing flash, `unit` for non-scaling strokes; `dashPath()`, `withAlpha()` | RouteStroke |
+| `shell/route.ts` | `routeStroke()`: a route path in the theme's route style (solid, glow, outline, dashed, double, chunky, marker), the landing flash, `unit` for non-scaling strokes (the dashed style is cut by shapes.ts `dashPath`); `withAlpha()` | RouteStroke |
 
 `closingFrame(length)` is the frame Image export renders (core `endFrame`), the same card at every length.
 
@@ -87,8 +87,8 @@ route on the theme background. Pass the map's attribution with `storyScene(kit, 
 the shell draws "Map data from OpenStreetMap · © OpenMapTiles" on the closing card, entering with the story's
 `mapCreditPose`, and `checkStory` requires it there.
 
-The draw list has no dashes: cut dashed lines into segments (`dashPath`, or lapTrack's `dashedLine` for a
-straight one), and no blur on strokes outside a group's `blur`.
+The draw list has no dashes: cut dashed lines into segments with shapes.ts `dashPath` (the one dash cutter;
+`routeStroke` uses it too), or lapTrack's `dashedLine` for a straight one, and no blur on strokes outside a group's `blur`.
 
 ## Rules
 
@@ -113,6 +113,11 @@ straight one), and no blur on strokes outside a group's `blur`.
   frame's text needs them (`prepare`, called by the player, the export and the still).
 - **Capitals through `upper()`** (shell/type.ts), never `toUpperCase()`: Greek capitals drop their accents, as
   Greek typesetting does ("Πρωινό τρέξιμο" → "ΠΡΩΙΝΟ ΤΡΕΞΙΜΟ"). `checkStory` flags capitals that kept them.
+- **SVG text sets `svg: true`.** Remotion paints an `<svg>` through Chrome's SVG image path, where a `<text>`
+  baseline sits on a 1/64 px grid in the group's scaled space (y × scale, cut toward zero) before the group's
+  translation. In a translated or scaled group it can land half a pixel off where a canvas rounds the same y
+  (the wire flags' .505 baselines). Text that is SVG in the Remotion story gets the flag (the pieces' `svgRuns`
+  sets it); HTML text never does.
 - **Colours from the theme.** `kit.t`, `kit.dim()`, `alpha`, `mix`, `casing`, `onColor`; heart rates always
   through `kit.hrColor()` (Garmin zones). No hard-coded colours, except where the Remotion scene paints its own
   fixed art (the classic track's tartan and grass, the pool water, the cartoon skin and props): keep those as
@@ -202,3 +207,6 @@ reported; failures that are the test environment's and not ours go in `lab/matri
   renderer multiplies `globalAlpha` per element (`drawing/opacity.ts`), so mid-fade its pill shows through the
   text. Frames where that crosses the tolerance (the BEST badge under the pop and slide totals effects in
   high-contrast themes) are Remotion's error, not the port's.
+- Remotion's web renderer clips an `<svg>` to its own box even with `overflow: visible`, though its Player
+  shows the overflow. We draw what the Player shows: the splits chart's dot over its tallest bar (a 2–4 block
+  cluster in the 20 s route-drawn-whole compare, frame 210).

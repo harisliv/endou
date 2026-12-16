@@ -61,6 +61,8 @@ Strava locally needs `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `SESSION_SECRET
 
 **Render-safe styling is a hard rule inside story components.** The web renderer drops `z-index` (use DOM order), CSS 3D / `perspective`, `backdrop-filter`, `mix-blend-mode`, `object-position`, and SVG `url()` filters and clip-paths. Use SVG, flexbox, transforms, opacity, canvas. 3D venues are projected to plain SVG paths in `story/scenes/perspective.ts` for exactly this reason. The cartoon scenes clip with a nested `<svg>` viewport and round their corners by painting the page colour over them, never with clip-paths. Colours and fonts come from the theme; margins live in `story/ui.tsx`.
 
+**Premium.** One-time unlock sold by Apple and Google in the apps and Paddle on the website, all through RevenueCat (entitlement `premium`, app user id = WorkOS user id). Convex's `users.premium` is the only truth: set by RevenueCat's webhook (`convex/http.ts`, which re-reads the customer from RevenueCat's REST API) or `premium.refresh`, read through `premium.status`; the SDKs are display hints. What is Premium is data (`PREMIUM_ITEMS` in `core/story/premium.ts`, empty until the owner decides); previewing is free and only Export is locked. Never gate an activity or Strava data. The apps never mention buying on the web. Setup and keys: `docs/launch/payments.md`.
+
 ## Strava rules that constrain features
 
 Full research, sources, and the review-form plan: `docs/research/2026-10-strava-limits-and-stack.md`. Check it before adding anything that stores, shares, monetizes, or analyzes Strava data. The rules most likely to bite:

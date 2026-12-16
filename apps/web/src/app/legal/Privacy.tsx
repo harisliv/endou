@@ -49,13 +49,15 @@ export function Privacy() {
         <li>
           <b>Staying signed in</b>: a cookie or token kept on your device. We use no advertising or tracking cookies.
         </li>
-        {/* TODO(owner) P4: Premium is not built yet. Before it goes on sale, check this item against what the
-            integration really sends and stores (docs/launch/checklist.md). Remove it if you launch without Premium. */}
+        {/* TODO(owner) P4: Premium is built (app/payments) but not yet tested end to end in the stores' sandboxes.
+            After that test (docs/launch/payments.md), check this item against what RevenueCat's dashboard shows it
+            received. Remove it if you launch without Premium. */}
         <li>
           <b>If you buy Premium</b>: Apple, Google or Paddle takes the payment, and we never see your card or bank
           details. We and RevenueCat process your endou user id, what you bought, when, in which store, the transaction
-          id and whether it was refunded, so that Premium works on all your devices. We store on your account that you
-          have Premium.
+          id and whether it was refunded, so that Premium works on all your devices. On the website we also pass your
+          account&apos;s email address to RevenueCat and Paddle so the checkout doesn&apos;t ask for it again. We store
+          on your account whether you have Premium, from which store, which product and when you bought it.
         </li>
         <li>
           <b>What we never store</b>: your activities, activity lists, GPS tracks, laps or any other workout data. They
@@ -111,8 +113,8 @@ export function Privacy() {
         </li>
         <li>
           <b>RevenueCat, Inc.</b> keeps the record of who has Premium, whichever store they bought it in. It receives
-          your endou user id, your purchases and technical data such as your device type, app version and IP address. It
-          receives no Strava data.
+          your endou user id, your purchases, your email address if you buy on the website, and technical data such as
+          your device type, app version and IP address. It receives no Strava data.
         </li>
         <li>
           <b>Paddle</b> sells Premium on our website as the merchant of record. You give it your email address, payment
@@ -168,16 +170,14 @@ export function Privacy() {
       <h2>Disconnecting and deletion</h2>
       {/* TODO(owner) P9: "Strava also notifies us" is true only once Strava's webhook subscription points at the
           production Convex deployment. Confirm with the check in docs/launch/domain.md, step 8. */}
-      {/* TODO(owner) P10: Delete account does not reach RevenueCat today (there is no integration yet). Confirm the
-          last sentence once it does, or handle those requests by hand. */}
       <p>
         Press <b>Disconnect Strava</b> in the account menu, or remove endou under{' '}
         <a href="https://www.strava.com/settings/apps">My Apps on Strava</a>. Either revokes our access and deletes your
         Strava connection (athlete id, name and tokens) straight away; your endou account stays. Strava also notifies us
         when you revoke access or delete an activity or account. <b>Delete account</b> in the account menu deletes your
-        account, Strava connection and preferences here and at WorkOS. To request deletion, or a copy of anything we
-        hold about you, email {MAIL}. We act within 30 days and confirm in writing. If you bought Premium, that includes
-        asking RevenueCat to delete what it holds about you.
+        account, Strava connection, preferences and Premium status here, your customer record at RevenueCat, and your
+        account at WorkOS. Apple, Google and Paddle keep their own purchase records. To request deletion, or a copy of
+        anything we hold about you, email {MAIL}. We act within 30 days and confirm in writing.
       </p>
 
       <h2>Your rights</h2>

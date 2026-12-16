@@ -17,6 +17,7 @@ import { AccountPanel, initials, type AccountActions } from './AccountPanel';
 import { ActivityList } from './ActivityList';
 import { loadSample, pickActivities, SAMPLE_KEY, type ActivityFeed, type Picked } from './feed';
 import { Icon } from './icons';
+import { usePremium } from './premium';
 import type { Preferences } from './prefs';
 import { SportIcon } from './SportIcon';
 import { Stage } from './Stage';
@@ -43,6 +44,7 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
   const [error, setError] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const pickRef = useRef<string | null>(null);
+  const premium = usePremium();
   const workout = useWorkout(picked);
   const s = useStory(picked, workout.labels, prefs, setPrefs);
 
@@ -159,6 +161,17 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
           account={session.account}
           strava={session.strava}
           actions={session.actions}
+          premium={
+            premium.visible
+              ? {
+                  active: premium.active,
+                  onOpen: () => {
+                    setAccountOpen(false);
+                    premium.openSheet();
+                  },
+                }
+              : null
+          }
         />
         <Toaster position="top-center" />
       </div>
