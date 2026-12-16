@@ -220,6 +220,19 @@ describe('splits story on the street map', () => {
     }
   });
 
+  test('a Greek place name: every map theme, painted as written (the caption is not capitalised), no overflow', () => {
+    const greekMap = (theme: Theme) => ({ ...mapFor(acts.run, theme), areaName: 'Άγιος Δημήτριος' });
+    for (const theme of MAP_THEMES) {
+      for (const length of [30, 5] as StoryLength[]) {
+        const s = scene(acts.run, theme, length, { map: greekMap(theme) });
+        expect(problems(s, acts.run), `${theme.id} ${length}s`).toEqual([]);
+      }
+    }
+    const theme = themeFor('run', 'run-street-map');
+    const texts = textNodes(scene(acts.run, theme, 30, { map: greekMap(theme) }).sceneAt(100)).map((n) => n.text);
+    expect(texts).toContain('RUN · Άγιος Δημήτριος');
+  });
+
   test('the same frame is the same draw list every time', () => {
     const s = scene(acts.run, themeFor('run', 'run-street-map'), 30, { weather });
     expect(JSON.stringify(s.sceneAt(431))).toBe(JSON.stringify(s.sceneAt(431)));
