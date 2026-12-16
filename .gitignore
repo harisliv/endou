@@ -14,3 +14,7 @@ dist-ssr
 .DS_Store
 .claude/worktrees/
 lab/vendor/
+
+# Capacitor: the bench run file CI writes, and Gradle/Xcode build output.
+apps/bench/dist/run.json
+build/

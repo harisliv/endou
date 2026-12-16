@@ -9,6 +9,9 @@
     "build": "vp build"
   },
   "dependencies": {
+    "@capacitor/app": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/filesystem": "9.0.0",
     "@endou/core": "workspace:*",
     "@endou/engine": "workspace:*",
     "@endou/story": "workspace:*",

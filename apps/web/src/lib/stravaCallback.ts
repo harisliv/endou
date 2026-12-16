@@ -1,8 +1,13 @@
 import type { ConnectResult } from '../../convex/strava';
+import { appStravaRedirect } from './native/links';
+import { isNativeApp } from './native/plugin';
 import { webOrigin } from './site';
 
-/** Where Strava sends the athlete back: this client route on the site's origin (Strava allows one callback domain). */
-export const stravaRedirectUri = () => `${webOrigin()}/auth/strava/callback`;
+/**
+ * Where Strava sends the athlete back: this client route on the site's origin, or in the apps
+ * endou://<domain>/auth/strava/callback (Strava allows one callback domain; the scheme's host is that domain).
+ */
+export const stravaRedirectUri = () => (isNativeApp() ? appStravaRedirect() : `${webOrigin()}/auth/strava/callback`);
 
 export type ConnectNotice = ConnectResult | { result: 'denied' };
 type Complete = (args: { code: string; state: string; scope: string }) => Promise<ConnectResult>;
