@@ -46,7 +46,7 @@ function browser(href: string) {
     expect(String(url)).toBe('https://api.workos.com/user_management/authenticate');
     // Tokens, never cookies: the refresh token travels in the body.
     expect(init.credentials).not.toBe('include');
-    const grant = JSON.parse(String(init.body)) as Grant;
+    const grant = JSON.parse(init.body as string) as Grant;
     api.grants.push(grant);
     if (grant.grant_type === 'refresh_token' && api.fail) {
       const status = api.fail;
