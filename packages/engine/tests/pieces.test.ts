@@ -15,6 +15,7 @@ import { buildActivity } from '@endou/core/strava/group';
 import { OPEN_METEO_CREDIT, weatherDuring, type Weather } from '@endou/core/weather';
 import { routeOnlyMap } from '@endou/story/map/buildMap';
 import { demoActivities, demoStreams, demoWeather } from '@endou/story/strava/demo';
+import { svgBaseline } from '../src/canvas2d';
 import { textNodes, type Node } from '../src/drawlist';
 import { checkStory } from '../src/shell';
 import { piecesFaces, piecesMapOptions, piecesScene, piecesTotalsStart, type PiecesProps } from '../src/stories/pieces';
@@ -496,5 +497,34 @@ describe('workout', () => {
     // The 3D switch still draws the wireframe, split by lap.
     const w = laps(d, { ...theme, layout: 'wire' }, 30);
     expect(texts(w.sceneAt(endFrame(30)))).not.toContain('A');
+  });
+});
+
+describe('SVG baselines', () => {
+  // Measured in headless Chromium with an SVG drawn as an image, translate(0 ty) scale(s): the device baseline
+  // at which a glyph first draws a pixel lower. A canvas rounds .5 up whatever the transform.
+  test.each([
+    [0.9644, -300.77, 100.5112, 100],
+    [0.9644, -300.77, 100.5116, 101],
+    [0.9644, -37.123, 100.5, 100],
+    [0.9644, -37.123, 100.502, 101],
+    [0.9644, 300.77, 100.4884, 100],
+    [0.9644, 300.77, 100.4888, 101],
+    [1, -300.77, 100.5, 100],
+    [1, 0, 100.5, 101],
+    [0.7, -11.5, 100.5, 101],
+    [1.37, -5, 100.5, 101],
+  ])('scale %f, translate %f: a baseline at %f draws on row %i', (s, ty, device, row) => {
+    expect(Math.round(s * svgBaseline((device - ty) / s, s) + ty)).toBe(row);
+  });
+
+  test('the SVG labels are marked, the HTML text is not', () => {
+    const d = demos[0];
+    const texts = textNodes(scene(d, first('run', 'wire'), 30).sceneAt(endFrame(30) - 1));
+    const svg = texts.filter((n) => n.svg).map((n) => n.text);
+    expect(svg).toContain('1');
+    const time = texts.find((n) => n.text === 'MOVING TIME');
+    expect(time).toBeDefined();
+    expect(time!.svg).toBeUndefined();
   });
 });

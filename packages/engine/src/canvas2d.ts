@@ -50,6 +50,17 @@ function makeCanvas(w: number, h: number, opts?: CanvasRenderingContext2DSetting
   return { canvas, ctx };
 }
 
+/**
+ * An SVG text baseline `y` in a group scaled by `scale`, moved to where Chrome lays it out: Blink places SVG
+ * text in the scaled space (y × scale, the translation still to come) as a LayoutUnit, 1/64 px cut toward
+ * zero. Measured in headless Chromium: with translate(0 -300.77) scale(.9644) a device baseline of 100.5112
+ * draws as 100, 100.5116 as 101; a canvas rounds both up. The 1e-6 keeps a cut that lands on .5 from
+ * slipping under it on the way back through the scale.
+ */
+export function svgBaseline(y: number, scale: number): number {
+  return (Math.trunc(y * scale * 64) / 64 + 1e-6) / scale;
+}
+
 function roundRectInto(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   if (!(r > 0)) {
     ctx.rect(x, y, w, h);
@@ -747,11 +758,12 @@ export async function createBackend({
   const singleDraw = (n: Node) =>
     n.type === 'path' ? !(n.fill && n.stroke) : n.type === 'text' ? !n.halo : n.type !== 'group';
 
-  function drawText(t: Target, n: Text) {
+  function drawText(t: Target, n: Text, s: number) {
     const run = runOf(n);
     const c = t.ctx;
     setFill(t, n.fill);
     const x0 = textLeft(n, run);
+    const y = n.svg ? svgBaseline(n.y, M[s * 6 + 3]) : n.y;
     // A character no bundled face has, or whose file is not loaded, is never painted: the browser would draw
     // it in a system face. The halo goes under every glyph first.
     const passes = n.halo ? (['halo', 'fill'] as const) : (['fill'] as const);
@@ -765,8 +777,8 @@ export async function createBackend({
           c.font = font;
           t.st.font = font;
         }
-        if (pass === 'halo') c.strokeText(run.glyphs[i], x0 + run.xs[i], n.y);
-        else c.fillText(run.glyphs[i], x0 + run.xs[i], n.y);
+        if (pass === 'halo') c.strokeText(run.glyphs[i], x0 + run.xs[i], y);
+        else c.fillText(run.glyphs[i], x0 + run.xs[i], y);
       }
     }
   }
@@ -798,7 +810,7 @@ export async function createBackend({
         break;
       }
       case 'text':
-        drawText(t, n);
+        drawText(t, n, s);
         break;
       case 'image': {
         const img = images[n.id];

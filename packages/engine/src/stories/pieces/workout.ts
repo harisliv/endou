@@ -38,6 +38,7 @@ import {
   ramp,
   routeHeader,
   STEP_SPREAD_FRAMES,
+  anchoredRuns,
   svgRuns,
 } from './parts';
 
@@ -115,11 +116,11 @@ function groupRows(
     const nodes: Node[] = [];
     let right = RIGHT;
     if (end) {
-      nodes.push(...svgRuns(end, RIGHT, lineY, 'end'));
+      nodes.push(...anchoredRuns(end, RIGHT, lineY, 'end'));
       right = RIGHT - Math.max(width(end), size * 2.6) - gap;
     }
     const paceLeft = right - width(paceRuns);
-    nodes.push(...svgRuns(paceRuns, right, lineY, 'end'));
+    nodes.push(...anchoredRuns(paceRuns, right, lineY, 'end'));
     nodes.push(
       ...lineOfRuns(
         [{ text: formatReps(kind, g.laps.length, g.distance, g.seconds), face: bold, size: valuePx, fill: t.ink }],

@@ -89,6 +89,11 @@ const room = (width: number) => width / (1 - BOX_MARGIN) + 1;
  * width, so it never shrinks. `anchor` is text-anchor: x is the start, the middle or the end of the line.
  */
 export function svgRuns(runs: Run[], x: number, y: number, anchor: 'start' | 'middle' | 'end' = 'start'): Text[] {
+  return anchoredRuns(runs, x, y, anchor).map((n) => ({ ...n, svg: true }));
+}
+
+/** Runs on baseline `y`, starting, centred on or ending at `x`; for HTML text (a right-aligned span), not SVG. */
+export function anchoredRuns(runs: Run[], x: number, y: number, anchor: 'start' | 'middle' | 'end'): Text[] {
   const width = runs.reduce(
     (w, r, i) => w + (i ? (r.gap ?? 0) : 0) + measure(face(r.face), r.text, r.size, r.tracking),
     0,
