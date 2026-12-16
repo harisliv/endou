@@ -6,6 +6,8 @@
 #   [models]                lists Firebase Test Lab's phones (free)
 #   [phones-virtual]        Test Lab virtual devices in lab/matrix/ci/phones-virtual.txt (10 runs a day)
 #   [phones]                Test Lab real phones in lab/matrix/ci/phones.txt (5 runs a day)
+#   [bs]                    BrowserStack Automate real phones in lab/matrix/ci/browserstack.txt (the free
+#                           trial is a fixed number of device minutes in total: every run spends them)
 name: engine matrix
 on:
   push:
@@ -187,6 +189,41 @@ jobs:
           path: out
           retention-days: 3
 
+  browserstack:
+    needs: build
+    if: contains(github.event.head_commit.message, '[bs]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-dist
+          path: dist
+      - name: ffmpeg, to check the exported files
+        run: which ffprobe || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+      - name: Real phones on BrowserStack
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: bash lab/matrix/ci/browserstack.sh
+      - name: Job summary
+        if: always()
+        run: |
+          cat out/browserstack/sessions.md >> "$GITHUB_STEP_SUMMARY" || true
+          cat out/browserstack/ffprobe.md >> "$GITHUB_STEP_SUMMARY" || true
+          node lab/matrix/summary.mjs --out out/summary --dist dist out > /dev/null || true
+          { echo; cat out/summary/summary.md; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-browserstack
+          path: out
+          retention-days: 7
+
   # Collects a Test Lab run that already happened (a phone can sit in Test Lab's queue for longer than a
   # job may wait), without starting a new one: [phones-fetch] with the run's folder in phones-fetch.txt.
   phones-fetch:
@@ -217,7 +254,7 @@ jobs:
           retention-days: 3
 
   summary:
-    needs: [build, windows, macos, android, phones]
+    needs: [build, windows, macos, android, phones, browserstack]
     if: always() && !cancelled() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10

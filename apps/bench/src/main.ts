@@ -43,8 +43,18 @@ const native = window as unknown as Native;
 const http = location.protocol === 'http:' || (location.protocol === 'https:' && !native.AndroidReport);
 let queue: Promise<unknown> = Promise.resolve();
 
+/**
+ * Every message this page load sent, without the PNGs, for a driver that can read the page but cannot
+ * receive its POSTs (a cloud device behind a tunnel, via WebDriver's executeScript).
+ */
+const kept = { page: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, log: [] as Record<string, unknown>[], done: false };
+(window as unknown as { __bench: typeof kept }).__bench = kept;
+
 function report(id: string, data: Record<string, unknown> = {}) {
-  const body = JSON.stringify({ id, label, at: Date.now(), ...data });
+  const message = { id, label, at: Date.now(), ...data };
+  const body = JSON.stringify(message);
+  kept.log.push({ ...message, png: undefined });
+  if (id === 'done') kept.done = true;
   const ios = native.webkit?.messageHandlers?.report;
   if (ios) ios.postMessage(body);
   else if (native.AndroidReport) native.AndroidReport.post(body);
