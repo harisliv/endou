@@ -29,8 +29,10 @@ export function sceneImage(blob: Blob, width: number, height: number): SceneImag
       users++;
       if (!bitmap) {
         bitmap = createImageBitmap(blob).then((b) => {
-          if (b.width !== width || b.height !== height)
+          if (b.width !== width || b.height !== height) {
+            b.close();
             throw new Error(`Scene image decoded at ${b.width}×${b.height}, not ${width}×${height}`);
+          }
           live.bitmaps++;
           live.bytes += b.width * b.height * 4;
           return b;
