@@ -68,9 +68,10 @@ function cut(r) {
     if (y && at != null) samples.push({ t: at, y: Number(y[1]) });
   }
   // A recording only has a frame when the screen changes, so a playing preview has many more frames than
-  // the rest; weigh each frame by how long it stays on screen to find what the screen usually looks like.
+  // the rest; weigh each frame by how long it stays on screen to find what the bench's dark page looks like.
   const timed = samples.map((x, i) => ({ y: x.y, w: (samples[i + 1]?.t ?? length) - x.t })).sort((a, b) => a.y - b.y);
-  const half = timed.reduce((a, x) => a + x.w, 0) / 2;
+  // The darker quarter: a phone can spend more than half its recording on a bright home screen.
+  const half = timed.reduce((a, x) => a + x.w, 0) / 4;
   let median = 0;
   for (let acc = 0, i = 0; i < timed.length; i++) {
     acc += timed[i].w;
