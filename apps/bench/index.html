@@ -59,6 +59,74 @@
         height: 100%;
       }
     </style>
+    <script>
+      // TEMPORARY Safari diagnostic (fix/safari-export): can a canvas be read back here? Runs before any module.
+      window.__probes = [];
+      window.__probe = function (tag) {
+        var r = { tag: tag, t: Math.round(performance.now()) };
+        function one(name, w, h, opts) {
+          var o = {};
+          try {
+            var c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            var x = c.getContext('2d', opts);
+            if (!x) {
+              o.ctx = 'null';
+              r[name] = o;
+              return;
+            }
+            x.fillStyle = '#e4572e';
+            x.fillRect(0, 0, w, h);
+            try {
+              var f = new VideoFrame(c, { timestamp: 0 });
+              o.frame = 'ok';
+              f.close();
+            } catch (e) {
+              o.frame = (e && e.name) + ': ' + (e && e.message);
+            }
+            try {
+              o.px = Array.prototype.slice.call(x.getImageData(w >> 1, h >> 1, 1, 1).data).join(',');
+            } catch (e) {
+              o.px = String(e);
+            }
+            o.blob = new Promise(function (res) {
+              try {
+                c.toBlob(function (b) {
+                  res(b ? b.size : null);
+                  c.width = 0;
+                  c.height = 0;
+                }, 'image/png');
+              } catch (e) {
+                res(String(e));
+              }
+            });
+          } catch (e) {
+            o.error = String(e);
+          }
+          r[name] = o;
+        }
+        one('big', 1080, 1920);
+        one('small', 64, 64);
+        one('bigCpu', 1080, 1920, { willReadFrequently: true });
+        try {
+          var oc = new OffscreenCanvas(1080, 1920);
+          var ox = oc.getContext('2d');
+          ox.fillRect(0, 0, 10, 10);
+          try {
+            var f2 = new VideoFrame(oc, { timestamp: 0 });
+            r.offscreen = 'ok';
+            f2.close();
+          } catch (e) {
+            r.offscreen = (e && e.name) + ': ' + (e && e.message);
+          }
+        } catch (e) {
+          r.offscreen = 'no: ' + e;
+        }
+        window.__probes.push(r);
+      };
+      window.__probe('inline');
+    </script>
   </head>
   <body>
     <pre id="log">endou engine bench</pre>
