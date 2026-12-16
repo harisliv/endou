@@ -48,6 +48,7 @@ while read -r NAME LENGTHS QUERY; do
   [ "$ONLY" != "  " ] && [[ "$ONLY" != *" $NAME "* ]] && continue
   for LENGTH in ${LENGTHS//,/ }; do
     LABEL="$NAME-${LENGTH}s"
+    echo "== $LABEL"
     FRAMES=$(node lab/matrix/golden.mjs frames "$LENGTH")
     rm -rf "$OUT/frames/$LABEL" "$OUT/compare/$LABEL"
     # run.mjs stops at the first "done" for the label, so earlier results for it must go.
@@ -69,7 +70,6 @@ if (c) console.log(`shell checks: ${c.ok ? "ok" : "FAILED"}`);
 else console.log("shell checks: FAILED (no result)");
 if (!c || !c.ok) process.exit(1);
 ' "$OUT/results.jsonl" "$LABEL" || STATUS=1
-    echo "== $LABEL"
     mkdir -p "$OUT/compare/$LABEL"
     node lab/matrix/golden.mjs check "$GOLDEN/$LABEL" "$OUT/frames/$LABEL" "$OUT/compare/$LABEL" \
       --json "$OUT/compare/$LABEL/compare.json" || STATUS=1
