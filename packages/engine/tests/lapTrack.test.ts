@@ -41,7 +41,8 @@ function overflows(s: ReturnType<typeof scene>) {
     for (const n of textNodes(nodes)) {
       if (!n.box) continue;
       const [x0, x1] = textExtent(n);
-      if (x0 < n.box[0] - 0.5 || x1 > n.box[1] + 0.5) bad.push(`frame ${f}: "${n.text}" ${x0.toFixed(1)}–${x1.toFixed(1)} leaves ${n.box[0]}–${n.box[1]}`);
+      if (x0 < n.box[0] - 0.5 || x1 > n.box[1] + 0.5)
+        bad.push(`frame ${f}: "${n.text}" ${x0.toFixed(1)}–${x1.toFixed(1)} leaves ${n.box[0]}–${n.box[1]}`);
     }
   }
   return bad;
@@ -58,7 +59,10 @@ describe('lap story on the track', () => {
     const activity = await demo('Track Tuesday 8×400');
     const long: Activity = {
       ...activity,
-      source: { ...activity.source, devices: [`Garmin Forerunner 965 ${'Solar Sapphire Titanium Anniversary Edition '.repeat(4)}`] },
+      source: {
+        ...activity.source,
+        devices: [`Garmin Forerunner 965 ${'Solar Sapphire Titanium Anniversary Edition '.repeat(4)}`],
+      },
     };
     const s = scene(long, 30);
     expect(overflows(s)).toEqual([]);
@@ -72,7 +76,9 @@ describe('lap story on the track', () => {
     const activity = await demo('Track Tuesday 8×400');
     for (const length of STORY_LENGTHS) {
       const s = scene(activity, length);
-      const words = textNodes(s.sceneAt(s.frames - 1)).map((n) => n.text).join(' ');
+      const words = textNodes(s.sceneAt(s.frames - 1))
+        .map((n) => n.text)
+        .join(' ');
       expect(words).toContain('Powered by Strava');
     }
   });

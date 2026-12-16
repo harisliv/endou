@@ -44,9 +44,9 @@ export function isWebKit() {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent ?? '';
   return !!(
-    /apple/i.test(navigator.vendor ?? '')
-    || (/AppleWebKit/.test(ua) && !/Chrome/.test(ua))
-    || /\b(iPad|iPhone|iPod)\b/.test(ua)
+    /apple/i.test(navigator.vendor ?? '') ||
+    (/AppleWebKit/.test(ua) && !/Chrome/.test(ua)) ||
+    /\b(iPad|iPhone|iPod)\b/.test(ua)
   );
 }
 
@@ -54,7 +54,7 @@ export function isWebKit() {
 export function describeCodec(codec) {
   const m = /^avc1\.([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(codec ?? '');
   if (!m) return codec ?? '';
-  const profile = { '64': 'High', '4d': 'Main', '42': 'Baseline' }[m[1].toLowerCase()] ?? `profile 0x${m[1]}`;
+  const profile = { 64: 'High', '4d': 'Main', 42: 'Baseline' }[m[1].toLowerCase()] ?? `profile 0x${m[1]}`;
   const level = parseInt(m[3], 16);
   return `${profile} ${Math.floor(level / 10)}.${level % 10}`;
 }
@@ -112,7 +112,10 @@ export async function probeEncoders({ width = 1080, height = 1920, fps = 30, bit
     for (const level of LEVELS) {
       for (const hw of HARDWARE) {
         rows.push({
-          label: `H.264 ${profile.name} ${level.id}`, family: 'h264', profile: profile.id, level: level.id,
+          label: `H.264 ${profile.name} ${level.id}`,
+          family: 'h264',
+          profile: profile.id,
+          level: level.id,
           config: h264Config(profile, level, hw, dims),
         });
       }
@@ -121,7 +124,8 @@ export async function probeEncoders({ width = 1080, height = 1920, fps = 30, bit
   for (const other of OTHER_CODECS) {
     for (const hw of HARDWARE) {
       rows.push({
-        label: other.label, family: other.family,
+        label: other.label,
+        family: other.family,
         config: { codec: other.codec, width, height, bitrate, framerate: fps, hardwareAcceleration: hw },
       });
     }
@@ -148,9 +152,7 @@ export async function probeEncoders({ width = 1080, height = 1920, fps = 30, bit
 export async function pickH264Config({ width = 1080, height = 1920, fps = 30, bitrate = 10_000_000 } = {}) {
   if (typeof VideoEncoder === 'undefined') return null;
   const dims = { width, height, fps, bitrate };
-  const profiles = isWebKit()
-    ? [PROFILES[2], PROFILES[0], PROFILES[1]]
-    : PROFILES;
+  const profiles = isWebKit() ? [PROFILES[2], PROFILES[0], PROFILES[1]] : PROFILES;
   for (const hw of HARDWARE) {
     for (const profile of profiles) {
       for (const level of LEVELS) {
@@ -214,12 +216,22 @@ function watchdog(promise, ms, what) {
       last = now;
       if (waited >= ms) {
         clearInterval(tick);
-        reject(new EncoderStallError(`The encoder stopped responding while ${what} (no progress for ${Math.round(ms / 1000)} s).`));
+        reject(
+          new EncoderStallError(
+            `The encoder stopped responding while ${what} (no progress for ${Math.round(ms / 1000)} s).`,
+          ),
+        );
       }
     }, 250);
     promise.then(
-      (v) => { clearInterval(tick); resolve(v); },
-      (e) => { clearInterval(tick); reject(e); },
+      (v) => {
+        clearInterval(tick);
+        resolve(v);
+      },
+      (e) => {
+        clearInterval(tick);
+        reject(e);
+      },
     );
   });
 }
@@ -240,7 +252,14 @@ function watchdog(promise, ms, what) {
  * @param {VideoEncoderConfig} [options.config] skip `pickH264Config` and use this config
  * @param {number} [options.stallMs] visible time an add or the final flush may take before it counts as a stall
  */
-export async function createMp4Encoder({ width, height, fps, bitrate = 10_000_000, config: forced, stallMs = 10_000 } = {}) {
+export async function createMp4Encoder({
+  width,
+  height,
+  fps,
+  bitrate = 10_000_000,
+  config: forced,
+  stallMs = 10_000,
+} = {}) {
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
     throw new Error('This browser has no WebCodecs VideoEncoder, so it cannot encode MP4 on the device.');
   }
@@ -295,15 +314,23 @@ export async function createMp4Encoder({ width, height, fps, bitrate = 10_000_00
   let lastIndex = -1;
   let mimeType = 'video/mp4';
 
-  const describe = () => `${picked.codec} ${describeCodec(picked.codec)}, ${picked.hardwareAcceleration ?? 'no-preference'}`;
+  const describe = () =>
+    `${picked.codec} ${describeCodec(picked.codec)}, ${picked.hardwareAcceleration ?? 'no-preference'}`;
 
   async function fail(e, where) {
     if (state === 'open') {
       state = 'failed';
-      const err = e instanceof EncoderStallError ? e : new Error(`H.264 encoding failed ${where} (${describe()}): ${errorText(e)}`, { cause: e });
+      const err =
+        e instanceof EncoderStallError
+          ? e
+          : new Error(`H.264 encoding failed ${where} (${describe()}): ${errorText(e)}`, { cause: e });
       if (e instanceof EncoderStallError) err.message += ` ${describe()}.`;
       failure = err;
-      try { await timeout(output.cancel(), 3000, 'cancel'); } catch { /* already broken */ }
+      try {
+        await timeout(output.cancel(), 3000, 'cancel');
+      } catch {
+        /* already broken */
+      }
     }
     throw failure;
   }
@@ -375,14 +402,20 @@ export async function createMp4Encoder({ width, height, fps, bitrate = 10_000_00
       state = 'finished';
       try {
         mimeType = await timeout(output.getMimeType(), 1000, 'getMimeType');
-      } catch { /* the plain type is fine */ }
+      } catch {
+        /* the plain type is fine */
+      }
       return new Blob([target.buffer], { type: 'video/mp4' });
     },
     /** Stops encoding and frees the encoder. Safe to call at any time. */
     async cancel() {
       if (state !== 'open') return;
       state = 'canceled';
-      try { await timeout(output.cancel(), 3000, 'cancel'); } catch { /* nothing left to free */ }
+      try {
+        await timeout(output.cancel(), 3000, 'cancel');
+      } catch {
+        /* nothing left to free */
+      }
     },
   };
 }

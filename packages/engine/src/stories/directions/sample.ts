@@ -10,7 +10,8 @@ import { fitRoute, polylinePath, STORY, type RunData } from './_types';
 export const meta = {
   slug: 'sample',
   name: 'Sample',
-  concept: 'The plainest possible run story, to prove the harness: the route draws itself, the distance counts up, a closing card.',
+  concept:
+    'The plainest possible run story, to prove the harness: the route draws itself, the distance counts up, a closing card.',
 };
 export const MID_FRAME = 450;
 export const FACES = ['space-grotesk-500', 'space-grotesk-700'];
@@ -47,16 +48,37 @@ export function scene(data: RunData): Scene {
 
   // Static on every frame: the title, and the device credit under it (never animated).
   const header: Node[] = [
-    textBox(data.date.label, { face: medium, size: 28, tracking: 0.18, fill: dim(t, 0.6), left: LEFT, right: RIGHT, y: 200 }),
+    textBox(data.date.label, {
+      face: medium,
+      size: 28,
+      tracking: 0.18,
+      fill: dim(t, 0.6),
+      left: LEFT,
+      right: RIGHT,
+      y: 200,
+    }),
     textBox(data.title.toUpperCase(), { face: bold, size: 104, fill: t.ink, left: LEFT, right: RIGHT, y: 300 }),
   ];
   if (data.deviceCredit) {
-    header.push(textBox(data.deviceCredit.toUpperCase(), { face: medium, size: 24, tracking: 0.12, fill: dim(t, 0.65), left: LEFT, right: RIGHT, y: 350 }));
+    header.push(
+      textBox(data.deviceCredit.toUpperCase(), {
+        face: medium,
+        size: 24,
+        tracking: 0.12,
+        fill: dim(t, 0.65),
+        left: LEFT,
+        right: RIGHT,
+        y: 350,
+      }),
+    );
   }
 
   function journey(frame: number): Node[] {
     const { i, frac, dist } = at(frame);
-    const head = [pts[i][0] + ((pts[Math.min(i + 1, pts.length - 1)][0] - pts[i][0]) * frac), pts[i][1] + ((pts[Math.min(i + 1, pts.length - 1)][1] - pts[i][1]) * frac)];
+    const head = [
+      pts[i][0] + (pts[Math.min(i + 1, pts.length - 1)][0] - pts[i][0]) * frac,
+      pts[i][1] + (pts[Math.min(i + 1, pts.length - 1)][1] - pts[i][1]) * frac,
+    ];
     const nodes: Node[] = [
       { type: 'path', d: fullRoute, stroke: dim(t, 0.14), width: 10, cap: 'round', join: 'round' },
       { type: 'path', d: polylinePath(pts, 0, i + 1, frac), stroke: t.accent, width: 12, cap: 'round', join: 'round' },
@@ -64,7 +86,15 @@ export function scene(data: RunData): Scene {
     ];
     const km = (dist / 1000).toFixed(2);
     nodes.push(
-      textBox('DISTANCE', { face: medium, size: 28, tracking: 0.2, fill: dim(t, 0.6), left: LEFT, right: RIGHT, y: 1440 }),
+      textBox('DISTANCE', {
+        face: medium,
+        size: 28,
+        tracking: 0.2,
+        fill: dim(t, 0.6),
+        left: LEFT,
+        right: RIGHT,
+        y: 1440,
+      }),
       ...lineOfRuns(
         [
           { text: km, face: bold, size: 180, fill: t.ink },
@@ -105,7 +135,17 @@ export function scene(data: RunData): Scene {
       });
     });
     // The closing credit: static, full strength, never animated.
-    nodes.push(textBox(data.closingCredit, { face: medium, size: 26, fill: dim(t, 0.7), left: LEFT, right: RIGHT, y: STORY.height - 300, align: 'center' }));
+    nodes.push(
+      textBox(data.closingCredit, {
+        face: medium,
+        size: 26,
+        fill: dim(t, 0.7),
+        left: LEFT,
+        right: RIGHT,
+        y: STORY.height - 300,
+        align: 'center',
+      }),
+    );
     return nodes;
   }
 

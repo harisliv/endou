@@ -79,7 +79,12 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
       player.removeEventListener('frameupdate', onFrame);
       player.pause();
       close(m);
-      return { fps: +(seen.size / elapsed).toFixed(1), shown: seen.size, seconds: +elapsed.toFixed(2), detail: { from, reachedFrame: reached, playsUntapped } };
+      return {
+        fps: +(seen.size / elapsed).toFixed(1),
+        shown: seen.size,
+        seconds: +elapsed.toFixed(2),
+        detail: { from, reachedFrame: reached, playsUntapped },
+      };
     },
   };
 }

@@ -22,19 +22,50 @@ export const checkScene: Scene = {
   sceneAt(frame) {
     const u = frame / FRAMES;
     const nodes: Node[] = [
-      { type: 'rect', x: 0, y: 0, w: 1080, h: 1920, fill: { linear: [0, 0, 0, 1920], stops: [[0, '#f4f1ea'], [1, '#e4572e']] } },
       {
-        type: 'group', blur: 60, opacity: 0.6,
+        type: 'rect',
+        x: 0,
+        y: 0,
+        w: 1080,
+        h: 1920,
+        fill: {
+          linear: [0, 0, 0, 1920],
+          stops: [
+            [0, '#f4f1ea'],
+            [1, '#e4572e'],
+          ],
+        },
+      },
+      {
+        type: 'group',
+        blur: 60,
+        opacity: 0.6,
         children: [{ type: 'path', d: circlePath(540 + 300 * Math.cos(u * 6.28), 960, 260), fill: '#1b1b1b' }],
       },
       {
-        type: 'group', x: 540, y: 960, rotate: u * 90, scale: 1 + 0.2 * u, blend: 'multiply', clip: { rect: [-300, -300, 600, 600, 80] },
+        type: 'group',
+        x: 540,
+        y: 960,
+        rotate: u * 90,
+        scale: 1 + 0.2 * u,
+        blend: 'multiply',
+        clip: { rect: [-300, -300, 600, 600, 80] },
         children: [
           { type: 'rect', x: -300, y: -300, w: 600, h: 600, r: 80, fill: 'rgba(228,87,46,0.8)' },
           { type: 'path', d: 'M-200 0L200 0', stroke: '#1b1b1b', width: 24, cap: 'round' },
         ],
       },
-      { type: 'text', text: `CHECK ${String(frame).padStart(2, '0')}`, x: 540, y: 400, size: 160, face: FACE, fill: '#1b1b1b', align: 'center', tracking: 0.04 },
+      {
+        type: 'text',
+        text: `CHECK ${String(frame).padStart(2, '0')}`,
+        x: 540,
+        y: 400,
+        size: 160,
+        face: FACE,
+        fill: '#1b1b1b',
+        align: 'center',
+        tracking: 0.04,
+      },
     ];
     return nodes;
   },
@@ -73,22 +104,38 @@ export async function startupCheck({ force = false }: { force?: boolean } = {}):
 }
 
 async function runCheck(): Promise<StartupResult> {
-  const fail = (reason: string, detail?: Record<string, unknown>): StartupResult => ({ ok: false, reason, ms: 0, cached: false, detail });
-  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return fail('This browser has no video encoder (WebCodecs).');
+  const fail = (reason: string, detail?: Record<string, unknown>): StartupResult => ({
+    ok: false,
+    reason,
+    ms: 0,
+    cached: false,
+    detail,
+  });
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined')
+    return fail('This browser has no video encoder (WebCodecs).');
   try {
     const out = await exportScene(checkScene);
-    const detail: Record<string, unknown> = { bytes: out.blob.size, encoder: out.encoder, config: out.config, checks: out.checks };
-    if (out.encoder.packets !== FRAMES) return fail(`The encoder returned ${out.encoder.packets} of ${FRAMES} frames.`, detail);
+    const detail: Record<string, unknown> = {
+      bytes: out.blob.size,
+      encoder: out.encoder,
+      config: out.config,
+      checks: out.checks,
+    };
+    if (out.encoder.packets !== FRAMES)
+      return fail(`The encoder returned ${out.encoder.packets} of ${FRAMES} frames.`, detail);
     if (out.encoder.keyFrames < 1 || out.blob.size < 2000) return fail('The encoder returned an empty video.', detail);
     const { faces, blends, roundClip, colors } = out.checks;
     const badFace = Object.entries(faces).find(([, f]) => !f.loaded);
     if (badFace) return fail(`The font ${badFace[0]} did not load.`, detail);
-    if (!blends || !roundClip || !colors) return fail('This browser draws the canvas differently from what the engine needs.', detail);
+    if (!blends || !roundClip || !colors)
+      return fail('This browser draws the canvas differently from what the engine needs.', detail);
     const played = await probeVideo(out.blob);
     detail.playback = played;
     if (!played.ok) return fail(`The test video does not play back (${played.error}).`, detail);
-    if (played.width !== checkScene.width || played.height !== checkScene.height) return fail(`The test video came out ${played.width}×${played.height}.`, detail);
-    if (Math.abs((played.duration ?? 0) - FRAMES / FPS) > 0.2) return fail(`The test video is ${played.duration} s long instead of ${FRAMES / FPS} s.`, detail);
+    if (played.width !== checkScene.width || played.height !== checkScene.height)
+      return fail(`The test video came out ${played.width}×${played.height}.`, detail);
+    if (Math.abs((played.duration ?? 0) - FRAMES / FPS) > 0.2)
+      return fail(`The test video is ${played.duration} s long instead of ${FRAMES / FPS} s.`, detail);
     return { ok: true, ms: 0, cached: false, detail };
   } catch (e) {
     return fail(String((e as Error)?.message ?? e));

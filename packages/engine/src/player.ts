@@ -6,8 +6,18 @@ import type { Scene } from './drawlist';
 
 export type Player = Awaited<ReturnType<typeof createPlayer>>;
 
-export async function createPlayer(canvas: HTMLCanvasElement, scene: Scene, { resolution = 1, loop = true }: { resolution?: number; loop?: boolean } = {}) {
-  const backend = await createBackend({ width: scene.width, height: scene.height, faces: scene.faces, canvas, resolution });
+export async function createPlayer(
+  canvas: HTMLCanvasElement,
+  scene: Scene,
+  { resolution = 1, loop = true }: { resolution?: number; loop?: boolean } = {},
+) {
+  const backend = await createBackend({
+    width: scene.width,
+    height: scene.height,
+    faces: scene.faces,
+    canvas,
+    resolution,
+  });
   let frame = -1;
   let playing = false;
   let raf = 0;

@@ -2,5 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "sh scripts/vercel-build.sh"
+  "buildCommand": "sh scripts/vercel-build.sh",
+  "headers": [
+    {
+      "source": "/.well-known/(apple-app-site-association|assetlinks.json)",
+      "headers": [{ "key": "Content-Type", "value": "application/json" }]
+    }
+  ]
 }

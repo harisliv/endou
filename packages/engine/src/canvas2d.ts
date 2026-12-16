@@ -49,7 +49,10 @@ function roundRectInto(ctx: Ctx, x: number, y: number, w: number, h: number, r: 
 
 /** Bounding box of an absolute M/L/C/Q/Z path: every number pair is a point or a control point. */
 function parseBounds(d: string): [number, number, number, number] {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
   let isX = true;
   let px = 0;
   const n = d.length;
@@ -99,23 +102,38 @@ function boxH(src: Float32Array, dst: Float32Array, w: number, h: number, r: num
   const inv = 1 / (2 * r + 1);
   for (let y = 0; y < h; y++) {
     const row = y * w * 4;
-    let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    let s0 = 0,
+      s1 = 0,
+      s2 = 0,
+      s3 = 0;
     for (let x = 0, e = Math.min(r, w); x < e; x++) {
       const i = row + x * 4;
-      s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3];
+      s0 += src[i];
+      s1 += src[i + 1];
+      s2 += src[i + 2];
+      s3 += src[i + 3];
     }
     for (let x = 0; x < w; x++) {
       const xr = x + r;
       if (xr < w) {
         const i = row + xr * 4;
-        s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3];
+        s0 += src[i];
+        s1 += src[i + 1];
+        s2 += src[i + 2];
+        s3 += src[i + 3];
       }
       const o = row + x * 4;
-      dst[o] = s0 * inv; dst[o + 1] = s1 * inv; dst[o + 2] = s2 * inv; dst[o + 3] = s3 * inv;
+      dst[o] = s0 * inv;
+      dst[o + 1] = s1 * inv;
+      dst[o + 2] = s2 * inv;
+      dst[o + 3] = s3 * inv;
       const xl = x - r;
       if (xl >= 0) {
         const i = row + xl * 4;
-        s0 -= src[i]; s1 -= src[i + 1]; s2 -= src[i + 2]; s3 -= src[i + 3];
+        s0 -= src[i];
+        s1 -= src[i + 1];
+        s2 -= src[i + 2];
+        s3 -= src[i + 3];
       }
     }
   }
@@ -126,23 +144,38 @@ function boxV(src: Float32Array, dst: Float32Array, w: number, h: number, r: num
   const stride = w * 4;
   for (let x = 0; x < w; x++) {
     const col = x * 4;
-    let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    let s0 = 0,
+      s1 = 0,
+      s2 = 0,
+      s3 = 0;
     for (let y = 0, e = Math.min(r, h); y < e; y++) {
       const i = col + y * stride;
-      s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3];
+      s0 += src[i];
+      s1 += src[i + 1];
+      s2 += src[i + 2];
+      s3 += src[i + 3];
     }
     for (let y = 0; y < h; y++) {
       const yr = y + r;
       if (yr < h) {
         const i = col + yr * stride;
-        s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3];
+        s0 += src[i];
+        s1 += src[i + 1];
+        s2 += src[i + 2];
+        s3 += src[i + 3];
       }
       const o = col + y * stride;
-      dst[o] = s0 * inv; dst[o + 1] = s1 * inv; dst[o + 2] = s2 * inv; dst[o + 3] = s3 * inv;
+      dst[o] = s0 * inv;
+      dst[o + 1] = s1 * inv;
+      dst[o + 2] = s2 * inv;
+      dst[o + 3] = s3 * inv;
       const yl = y - r;
       if (yl >= 0) {
         const i = col + yl * stride;
-        s0 -= src[i]; s1 -= src[i + 1]; s2 -= src[i + 2]; s3 -= src[i + 3];
+        s0 -= src[i];
+        s1 -= src[i + 1];
+        s2 -= src[i + 2];
+        s3 -= src[i + 3];
       }
     }
   }
@@ -160,7 +193,10 @@ function gaussianBlurRGBA(data: Uint8ClampedArray, w: number, h: number, sigma: 
   for (let i = 0; i < n; i += 4) {
     const a = data[i + 3];
     const k = a / 255;
-    A[i] = data[i] * k; A[i + 1] = data[i + 1] * k; A[i + 2] = data[i + 2] * k; A[i + 3] = a;
+    A[i] = data[i] * k;
+    A[i + 1] = data[i + 1] * k;
+    A[i + 2] = data[i + 2] * k;
+    A[i + 3] = a;
   }
   for (const r of boxRadii(sigma)) {
     if (r < 1) continue;
@@ -173,7 +209,10 @@ function gaussianBlurRGBA(data: Uint8ClampedArray, w: number, h: number, sigma: 
       data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0;
     } else {
       const k = 255 / a;
-      data[i] = A[i] * k; data[i + 1] = A[i + 1] * k; data[i + 2] = A[i + 2] * k; data[i + 3] = a;
+      data[i] = A[i] * k;
+      data[i + 1] = A[i + 1] * k;
+      data[i + 2] = A[i + 2] * k;
+      data[i + 3] = a;
     }
   }
 }
@@ -256,7 +295,17 @@ type Target = {
   clipStack: number[];
   st: State;
 };
-type State = { m: number; alpha: number; op: string; fill: string | null; stroke: string | null; lw: number; cap: string; join: string; font: string };
+type State = {
+  m: number;
+  alpha: number;
+  op: string;
+  fill: string | null;
+  stroke: string | null;
+  lw: number;
+  cap: string;
+  join: string;
+  font: string;
+};
 
 export type BackendOptions = {
   width: number;
@@ -271,7 +320,14 @@ export type BackendOptions = {
 
 export type Backend = Awaited<ReturnType<typeof createBackend>>;
 
-export async function createBackend({ width, height, faces: faceIds, canvas, resolution = 1, images = {} }: BackendOptions) {
+export async function createBackend({
+  width,
+  height,
+  faces: faceIds,
+  canvas,
+  resolution = 1,
+  images = {},
+}: BackendOptions) {
   await loadFaces(faceIds);
 
   const W = Math.round(width * resolution);
@@ -309,13 +365,22 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
       MID[s] = MID[parent];
       return s;
     }
-    let la = sc, lb = 0, lc = 0, ld = sc;
+    let la = sc,
+      lb = 0,
+      lc = 0,
+      ld = sc;
     if (rot) {
       const cs = Math.cos(rot);
       const sn = Math.sin(rot);
-      la = sc * cs; lb = sc * sn; lc = -sc * sn; ld = sc * cs;
+      la = sc * cs;
+      lb = sc * sn;
+      lc = -sc * sn;
+      ld = sc * cs;
     }
-    const pa = M[po], pb = M[po + 1], pc = M[po + 2], pd = M[po + 3];
+    const pa = M[po],
+      pb = M[po + 1],
+      pc = M[po + 2],
+      pd = M[po + 3];
     M[o] = pa * la + pc * lb;
     M[o + 1] = pb * la + pd * lb;
     M[o + 2] = pa * lc + pc * ld;
@@ -329,7 +394,17 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
   const matScale = (s: number) => Math.sqrt(Math.abs(M[s * 6] * M[s * 6 + 3] - M[s * 6 + 1] * M[s * 6 + 2]));
 
   // ----- targets: a canvas plus the state we last set on it -----
-  const freshState = (): State => ({ m: NaN, alpha: NaN, op: '', fill: null, stroke: null, lw: NaN, cap: '', join: '', font: '' });
+  const freshState = (): State => ({
+    m: NaN,
+    alpha: NaN,
+    op: '',
+    fill: null,
+    stroke: null,
+    lw: NaN,
+    cap: '',
+    join: '',
+    font: '',
+  });
   function makeTarget(c: HTMLCanvasElement, ctx: Ctx, w: number, h: number, depth: number): Target {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
@@ -439,7 +514,8 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
     }
     return run;
   }
-  const textLeft = (n: Text, run: Run) => (n.align === 'center' ? n.x - run.width / 2 : n.align === 'right' ? n.x - run.width : n.x);
+  const textLeft = (n: Text, run: Run) =>
+    n.align === 'center' ? n.x - run.width / 2 : n.align === 'right' ? n.x - run.width : n.x;
 
   // ----- bounds, in the target's device pixels -----
   const boxPool: Float64Array[] = [];
@@ -450,7 +526,12 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
   }
   function boxAddRect(b: Float64Array, s: number, x0: number, y0: number, x1: number, y1: number) {
     const o = s * 6;
-    const a = M[o], bb = M[o + 1], c = M[o + 2], d = M[o + 3], e = M[o + 4], f = M[o + 5];
+    const a = M[o],
+      bb = M[o + 1],
+      c = M[o + 2],
+      d = M[o + 3],
+      e = M[o + 4],
+      f = M[o + 5];
     for (let k = 0; k < 4; k++) {
       const x = k & 1 ? x1 : x0;
       const y = k & 2 ? y1 : y0;
@@ -503,7 +584,10 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
         for (const c of n.children) addNodeBounds(inner, c, cs, depth + 1);
         if (n.blur && n.blur > 0) {
           const pad = 1.5 * n.blur * matScale(cs); // 3 sigma
-          inner[0] -= pad; inner[1] -= pad; inner[2] += pad; inner[3] += pad;
+          inner[0] -= pad;
+          inner[1] -= pad;
+          inner[2] += pad;
+          inner[3] += pad;
         }
         if (n.clip) {
           const cb = box(depth + 2);
@@ -528,7 +612,10 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
     boxReset(b);
     for (const k of kids) addNodeBounds(b, k, s, 0);
     const AA = 2; // antialiasing fringe
-    b[0] -= pad + AA; b[1] -= pad + AA; b[2] += pad + AA; b[3] += pad + AA;
+    b[0] -= pad + AA;
+    b[1] -= pad + AA;
+    b[2] += pad + AA;
+    b[3] += pad + AA;
     boxIntersect(b, t.clip[0] - pad, t.clip[1] - pad, t.clip[2] + pad, t.clip[3] + pad);
     REGION[0] = Math.floor(b[0]);
     REGION[1] = Math.floor(b[1]);
@@ -657,8 +744,10 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
   function layerComposite(t: Target, kids: Node[], s: number, alpha: number, op: GlobalCompositeOperation) {
     if (!regionFor(t, kids, s, 0)) return;
     const [x0, y0, x1, y1] = REGION;
-    const rx = Math.max(0, x0), ry = Math.max(0, y0);
-    const rw = Math.min(t.w, x1) - rx, rh = Math.min(t.h, y1) - ry;
+    const rx = Math.max(0, x0),
+      ry = Math.max(0, y0);
+    const rw = Math.min(t.w, x1) - rx,
+      rh = Math.min(t.h, y1) - ry;
     if (rw <= 0 || rh <= 0) return;
     const L = layerAt(t.depth + 1);
     setDevice(L);
@@ -691,7 +780,10 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
     const ss = s + 1;
     const o = s * 6;
     const q = ss * 6;
-    M[q] = M[o] / f; M[q + 1] = M[o + 1] / f; M[q + 2] = M[o + 2] / f; M[q + 3] = M[o + 3] / f;
+    M[q] = M[o] / f;
+    M[q + 1] = M[o + 1] / f;
+    M[q + 2] = M[o + 2] / f;
+    M[q + 3] = M[o + 3] / f;
     M[q + 4] = (M[o + 4] - x0) / f;
     M[q + 5] = (M[o + 5] - y0) / f;
     MID[ss] = ++nextId;
@@ -729,7 +821,12 @@ export async function createBackend({ width, height, faces: faceIds, canvas, res
   }
 
   // Root matrix: the scene is in `width` × `height` units.
-  M[0] = resolution; M[1] = 0; M[2] = 0; M[3] = resolution; M[4] = 0; M[5] = 0;
+  M[0] = resolution;
+  M[1] = 0;
+  M[2] = 0;
+  M[3] = resolution;
+  M[4] = 0;
+  M[5] = 0;
   MID[0] = ++nextId;
 
   let readback: ReturnType<typeof makeCanvas> | null = null;

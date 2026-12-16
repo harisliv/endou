@@ -34,7 +34,11 @@ export type ExportResult = {
 
 export async function exportScene(
   scene: Scene,
-  { onProgress, signal, frames = scene.frames }: { onProgress?: (p: number) => void; signal?: AbortSignal; frames?: number } = {},
+  {
+    onProgress,
+    signal,
+    frames = scene.frames,
+  }: { onProgress?: (p: number) => void; signal?: AbortSignal; frames?: number } = {},
 ): Promise<ExportResult> {
   const backend = await createBackend({ width: scene.width, height: scene.height, faces: scene.faces });
   const encoder = await createMp4Encoder({ width: scene.width, height: scene.height, fps: scene.fps });
@@ -89,7 +93,10 @@ export async function renderStill(scene: Scene, frame: number): Promise<Blob> {
 }
 
 /** Reads an MP4 back with a <video>: does it decode, and at what size and length. */
-export function probeVideo(blob: Blob, timeoutMs = 15_000): Promise<{ ok: boolean; width?: number; height?: number; duration?: number; error?: string }> {
+export function probeVideo(
+  blob: Blob,
+  timeoutMs = 15_000,
+): Promise<{ ok: boolean; width?: number; height?: number; duration?: number; error?: string }> {
   return new Promise((resolve) => {
     const video = document.createElement('video');
     video.muted = true;
@@ -103,8 +110,15 @@ export function probeVideo(blob: Blob, timeoutMs = 15_000): Promise<{ ok: boolea
       resolve(r);
     };
     const timer = setTimeout(() => done({ ok: false, error: `no metadata after ${timeoutMs / 1000} s` }), timeoutMs);
-    video.addEventListener('loadedmetadata', () => done({ ok: true, width: video.videoWidth, height: video.videoHeight, duration: +video.duration.toFixed(3) }), { once: true });
-    video.addEventListener('error', () => done({ ok: false, error: video.error?.message || 'decode error' }), { once: true });
+    video.addEventListener(
+      'loadedmetadata',
+      () =>
+        done({ ok: true, width: video.videoWidth, height: video.videoHeight, duration: +video.duration.toFixed(3) }),
+      { once: true },
+    );
+    video.addEventListener('error', () => done({ ok: false, error: video.error?.message || 'decode error' }), {
+      once: true,
+    });
     video.src = url;
     video.load();
   });

@@ -120,7 +120,10 @@ export function scene(data: RunData): Scene {
   /** The largest size up to `want` at which a number hung on the axis stays between `left` and `right`. */
   const onAxis = (str: string, want: number, left: number, right: number) => {
     const chars = Array.from(str);
-    const k = Math.max(0, chars.findIndex((c) => !isDigit(c)));
+    const k = Math.max(
+      0,
+      chars.findIndex((c) => !isDigit(c)),
+    );
     const em = (cs: string[]) => cs.reduce((w, c) => w + adv(isDigit(c) ? '0' : c), 0);
     const before = em(chars.slice(0, k)) + adv(chars[k]) / 2;
     const after = em(chars.slice(k + 1)) + adv(chars[k]) / 2;
@@ -136,8 +139,24 @@ export function scene(data: RunData): Scene {
 
   // ----- small text helpers -----
   /** A unit or a mark set at `x`, in a box that runs from there to the margin (so it shrinks before it leaves). */
-  const put = (text: string, faceId: string, size: number, fill: Paint, x: number, y: number, align: 'left' | 'right' = 'left'): Node =>
-    textBox(text, { face: faceId, size, fill, y, align, left: align === 'left' ? x : Math.min(LEFT, x - 1), right: align === 'left' ? Math.max(RIGHT, x + 1) : x });
+  const put = (
+    text: string,
+    faceId: string,
+    size: number,
+    fill: Paint,
+    x: number,
+    y: number,
+    align: 'left' | 'right' = 'left',
+  ): Node =>
+    textBox(text, {
+      face: faceId,
+      size,
+      fill,
+      y,
+      align,
+      left: align === 'left' ? x : Math.min(LEFT, x - 1),
+      right: align === 'left' ? Math.max(RIGHT, x + 1) : x,
+    });
   const width = (text: string, faceId: string, size: number) => measure(face(faceId), text, size);
 
   /**
@@ -146,7 +165,15 @@ export function scene(data: RunData): Scene {
    */
   function number(
     str: string,
-    o: { size: number; y: number; fill: Paint; sep?: number; left?: number; right?: number; motion?: (k: number) => Motion },
+    o: {
+      size: number;
+      y: number;
+      fill: Paint;
+      sep?: number;
+      left?: number;
+      right?: number;
+      motion?: (k: number) => Motion;
+    },
   ): { nodes: Node[]; left: number; right: number } {
     const chars = Array.from(str);
     const dw = adv('0') * o.size;
@@ -181,7 +208,11 @@ export function scene(data: RunData): Scene {
       } else if (m.old !== undefined && (m.p ?? 1) < 1) {
         const e = easeInOut(m.p ?? 1);
         const dir = m.dir ?? 1;
-        nodes.push({ type: 'group', clip, children: [glyph(m.old, -dir * e * travel), glyph(c, dir * (1 - e) * travel)] });
+        nodes.push({
+          type: 'group',
+          clip,
+          children: [glyph(m.old, -dir * e * travel), glyph(c, dir * (1 - e) * travel)],
+        });
       } else nodes.push(glyph(c, 0));
       x += w;
     });
@@ -192,7 +223,13 @@ export function scene(data: RunData): Scene {
   function heart(cx: number, cy: number, size: number, hr: number, ink: Ink): Node[] {
     const zone = alpha(hrZoneColor(hr, DEFAULT_MAX_HR), ink.k);
     const s = (ink.disc ? size * 0.6 : size * 0.92) / 24;
-    const mark: Node = { type: 'group', x: cx - 12 * s, y: cy - 12.6 * s, scale: s, children: [{ type: 'path', d: HEART, fill: zone }] };
+    const mark: Node = {
+      type: 'group',
+      x: cx - 12 * s,
+      y: cy - 12.6 * s,
+      scale: s,
+      children: [{ type: 'path', d: HEART, fill: zone }],
+    };
     return ink.disc ? [{ type: 'path', d: circlePath(cx, cy, size / 2), fill: alpha(ink.main, ink.k) }, mark] : [mark];
   }
 
@@ -253,7 +290,12 @@ export function scene(data: RunData): Scene {
     return {
       pace: (moving / dist) * 1000,
       hr: sp.avgHr === null || n <= 0 ? null : (hrSum[i + 1] - hrSum[sp.firstPoint]) / n,
-      climb: sp.gain === null ? null : whole > 0 ? Math.min(sp.gain, Math.round(((climbSum[i + 1] - climbSum[sp.firstPoint]) / whole) * sp.gain)) : 0,
+      climb:
+        sp.gain === null
+          ? null
+          : whole > 0
+            ? Math.min(sp.gain, Math.round(((climbSum[i + 1] - climbSum[sp.firstPoint]) / whole) * sp.gain))
+            : 0,
     };
   }
   /**
@@ -262,7 +304,8 @@ export function scene(data: RunData): Scene {
    */
   const live: { s: number; v: Values }[] = [];
   let shown = { s: -1, pace: 0, hr: 0 };
-  const settle = (was: number, now: number, fresh: boolean) => (fresh || Math.abs(now - was) > 0.85 ? Math.round(now) : was);
+  const settle = (was: number, now: number, fresh: boolean) =>
+    fresh || Math.abs(now - was) > 0.85 ? Math.round(now) : was;
   for (let f = 0; f < STORY.frames; f++) {
     let s = 0;
     while (s < N - 1 && f >= fStart[s + 1]) s++;
@@ -275,13 +318,18 @@ export function scene(data: RunData): Scene {
     shown = { s, pace: settle(shown.pace, raw.pace, fresh), hr: settle(shown.hr, raw.hr ?? 0, fresh) };
     live.push({
       s,
-      v: { pace: clock(shown.pace), hr: raw.hr === null ? official[s].hr : String(shown.hr), climb: raw.climb === null ? null : String(raw.climb) },
+      v: {
+        pace: clock(shown.pace),
+        hr: raw.hr === null ? official[s].hr : String(shown.hr),
+        climb: raw.climb === null ? null : String(raw.climb),
+      },
     });
   }
   /** The fastest whole kilometre among the first `count` finished ones. */
   const fastestOf = (count: number) => {
     let best = -1;
-    for (let i = 0; i < count; i++) if (splits[i].distance >= 900 && (best < 0 || splits[i].pace < splits[best].pace)) best = i;
+    for (let i = 0; i < count; i++)
+      if (splits[i].distance >= 900 && (best < 0 || splits[i].pace < splits[best].pace)) best = i;
     return best;
   };
   const fastestAll = fastestOf(N);
@@ -303,7 +351,13 @@ export function scene(data: RunData): Scene {
   }
 
   // ----- a row of the sheet, anywhere between compact (p = 0) and the band (p = 1) -----
-  function row(i: number, p: number, ink: Ink, v: Values, o: { fastest?: boolean; words?: number; motion?: (key: keyof Values, k: number) => Motion } = {}): Node[] {
+  function row(
+    i: number,
+    p: number,
+    ink: Ink,
+    v: Values,
+    o: { fastest?: boolean; words?: number; motion?: (key: keyof Values, k: number) => Motion } = {},
+  ): Node[] {
     const top = Y0 + i * ROW;
     const a = (strength: number) => alpha(ink.main, strength * ink.k);
     // Words belong to the band: they are gone before a shrinking row is half-way to the sheet.
@@ -315,13 +369,32 @@ export function scene(data: RunData): Scene {
     const paceSize = lerp(CS, GP, p);
     const paceY = top + lerp(CB, GB, p);
     const paceFill = o.fastest && ink.accent ? alpha(mix(t.accent, ink.main, p), ink.k) : a(1);
-    const pace = number(v.pace, { size: paceSize, y: paceY, sep: AX, fill: paceFill, motion: o.motion && ((k) => o.motion!('pace', k)) });
+    const pace = number(v.pace, {
+      size: paceSize,
+      y: paceY,
+      sep: AX,
+      fill: paceFill,
+      motion: o.motion && ((k) => o.motion!('pace', k)),
+    });
     nodes.push(...pace.nodes);
     if (p > 0.02) nodes.push(put('/km', WORD, lerp(30, 104, p), a(0.85 * words), pace.right + lerp(4, 16, p), paceY));
 
     // Its name: a plain number on the sheet, "km 5" in the band.
-    if (p < 0.98) nodes.push(textBox(names[i], { face: NUM, size: CS, fill: a(0.62 * (1 - p)), left: LEFT, right: AX - 60, y: top + CB }));
-    if (p > 0.02) nodes.push(textBox(`km ${names[i]}`, { face: WORD, size: 112, fill: a(words), left: LEFT, right: XH - 30, y: top + lerp(CB, LB, p) }));
+    if (p < 0.98)
+      nodes.push(
+        textBox(names[i], { face: NUM, size: CS, fill: a(0.62 * (1 - p)), left: LEFT, right: AX - 60, y: top + CB }),
+      );
+    if (p > 0.02)
+      nodes.push(
+        textBox(`km ${names[i]}`, {
+          face: WORD,
+          size: 112,
+          fill: a(words),
+          left: LEFT,
+          right: XH - 30,
+          y: top + lerp(CB, LB, p),
+        }),
+      );
 
     // Heart rate and climb, in their columns.
     const infoY = top + lerp(CB, LB, p);
@@ -330,7 +403,13 @@ export function scene(data: RunData): Scene {
     if (v.hr) {
       const hs = lerp(CI * 0.86, 62, p);
       nodes.push(...heart(XH + hs / 2, infoY - (capNum * ns) / 2, hs, Number(v.hr), { ...ink, k: ink.k * arrive }));
-      const hr = number(v.hr, { size: ns, y: infoY, left: XH + hs + lerp(10, 16, p), fill: a(1), motion: o.motion && ((k) => o.motion!('hr', k)) });
+      const hr = number(v.hr, {
+        size: ns,
+        y: infoY,
+        left: XH + hs + lerp(10, 16, p),
+        fill: a(1),
+        motion: o.motion && ((k) => o.motion!('hr', k)),
+      });
       nodes.push(...hr.nodes);
       if (p > 0.02) nodes.push(put('bpm', WORD, us, a(0.85 * words), hr.right + lerp(5, 9, p), infoY));
     }
@@ -338,8 +417,17 @@ export function scene(data: RunData): Scene {
       // The unit keeps its room in the band and gives it up on the sheet, where the column's arrow says it.
       const unitW = (width('m', WORD, us) + lerp(5, 9, p)) * p;
       if (p > 0.02) nodes.push(put('m', WORD, us, a(0.85 * words), RIGHT, infoY, 'right'));
-      const climb = number(v.climb, { size: ns, y: infoY, right: RIGHT - unitW, fill: a(1), motion: o.motion && ((k) => o.motion!('climb', k)) });
-      nodes.push(...climb.nodes, put('↑', NUM, ns * 0.8, a(arrive), climb.left - lerp(7, 12, p), infoY - 0.06 * ns, 'right'));
+      const climb = number(v.climb, {
+        size: ns,
+        y: infoY,
+        right: RIGHT - unitW,
+        fill: a(1),
+        motion: o.motion && ((k) => o.motion!('climb', k)),
+      });
+      nodes.push(
+        ...climb.nodes,
+        put('↑', NUM, ns * 0.8, a(arrive), climb.left - lerp(7, 12, p), infoY - 0.06 * ns, 'right'),
+      );
     }
     return nodes;
   }
@@ -350,12 +438,25 @@ export function scene(data: RunData): Scene {
   const titleRun = glyphRun(face(WORD), titleFit.text, titleFit.size);
   const TITLE_Y = 338;
   const dateLine = `${titleCase(data.date.weekday)} ${data.date.day} ${titleCase(data.date.month)} ${data.date.year}, ${data.date.time}`;
-  const headerStatic: Node[] = [textBox(dateLine, { face: WORD, size: 40, fill: alpha(t.ink, 0.86), left: LEFT, right: TITLE_R, y: 228 })];
+  const headerStatic: Node[] = [
+    textBox(dateLine, { face: WORD, size: 40, fill: alpha(t.ink, 0.86), left: LEFT, right: TITLE_R, y: 228 }),
+  ];
   // The device credit: static, never animated.
-  if (data.deviceCredit) headerStatic.push(textBox(data.deviceCredit, { face: SMALL, size: 27, fill: alpha(t.ink, 0.86), left: LEFT, right: 560, y: 390 }));
+  if (data.deviceCredit)
+    headerStatic.push(
+      textBox(data.deviceCredit, { face: SMALL, size: 27, fill: alpha(t.ink, 0.86), left: LEFT, right: 560, y: 390 }),
+    );
   if (data.weather) {
     const wind = data.weather.wind.replace(/^WIND/i, 'wind').replace(/KM\/H/i, 'km/h');
-    const line = textBox(`${data.weather.temp}, ${wind}`, { face: WORD, size: 38, fill: alpha(t.ink, 0.86), left: 600, right: RIGHT, y: 390, align: 'right' });
+    const line = textBox(`${data.weather.temp}, ${wind}`, {
+      face: WORD,
+      size: 38,
+      fill: alpha(t.ink, 0.86),
+      left: 600,
+      right: RIGHT,
+      y: 390,
+      align: 'right',
+    });
     headerStatic.push(line, {
       type: 'group',
       x: line.x - 50,
@@ -367,13 +468,33 @@ export function scene(data: RunData): Scene {
   /** The title: its letters land one by one in the first second, then it is one line. */
   function title(frame: number): Node[] {
     if (frame >= 2 * titleRun.glyphs.length + 14) {
-      return [{ type: 'text', text: titleFit.text, x: LEFT, y: TITLE_Y, size: titleFit.size, face: WORD, fill: t.ink, box: [LEFT, TITLE_R] }];
+      return [
+        {
+          type: 'text',
+          text: titleFit.text,
+          x: LEFT,
+          y: TITLE_Y,
+          size: titleFit.size,
+          face: WORD,
+          fill: t.ink,
+          box: [LEFT, TITLE_R],
+        },
+      ];
     }
     const nodes: Node[] = [];
     titleRun.glyphs.forEach((g, k) => {
       const q = easeOut((frame - 2 * k) / 12);
       if (q <= 0 || g === ' ') return;
-      nodes.push({ type: 'text', text: g, x: LEFT + titleRun.xs[k], y: TITLE_Y + (1 - q) * 46, size: titleFit.size, face: WORD, fill: alpha(t.ink, q), box: [LEFT, TITLE_R] });
+      nodes.push({
+        type: 'text',
+        text: g,
+        x: LEFT + titleRun.xs[k],
+        y: TITLE_Y + (1 - q) * 46,
+        size: titleFit.size,
+        face: WORD,
+        fill: alpha(t.ink, q),
+        box: [LEFT, TITLE_R],
+      });
     });
     return nodes;
   }
@@ -381,12 +502,23 @@ export function scene(data: RunData): Scene {
   // ----- the route: a small supporting line beside the title, whole, at one scale -----
   const pts = fitRoute(data.route, { x: 846, y: 186, w: 162, h: 162 }, 6);
   const wholeRoute = polylinePath(pts);
-  const fastestStretch = fastestAll >= 0 ? polylinePath(pts, splits[fastestAll].firstPoint, Math.min(pts.length, splits[fastestAll].lastPoint + 1)) : '';
+  const fastestStretch =
+    fastestAll >= 0
+      ? polylinePath(pts, splits[fastestAll].firstPoint, Math.min(pts.length, splits[fastestAll].lastPoint + 1))
+      : '';
   function routeMark(frame: number): Node[] {
     if (frame >= J1) {
       const nodes: Node[] = [{ type: 'path', d: wholeRoute, stroke: t.ink, width: 5, cap: 'round', join: 'round' }];
       const q = easeOut((frame - J1 - 86) / 20);
-      if (fastestStretch && q > 0) nodes.push({ type: 'path', d: fastestStretch, stroke: alpha(t.accent, q), width: 8, cap: 'round', join: 'round' });
+      if (fastestStretch && q > 0)
+        nodes.push({
+          type: 'path',
+          d: fastestStretch,
+          stroke: alpha(t.accent, q),
+          width: 8,
+          cap: 'round',
+          join: 'round',
+        });
       return nodes;
     }
     const { i, frac } = pointAt(timeAt(frame));
@@ -394,7 +526,11 @@ export function scene(data: RunData): Scene {
     return [
       { type: 'path', d: wholeRoute, stroke: alpha(t.ink, 0.3), width: 4, cap: 'round', join: 'round' },
       { type: 'path', d: polylinePath(pts, 0, i + 1, frac), stroke: t.ink, width: 5, cap: 'round', join: 'round' },
-      { type: 'path', d: circlePath(pts[i][0] + (b[0] - pts[i][0]) * frac, pts[i][1] + (b[1] - pts[i][1]) * frac, 10), fill: t.accent },
+      {
+        type: 'path',
+        d: circlePath(pts[i][0] + (b[0] - pts[i][0]) * frac, pts[i][1] + (b[1] - pts[i][1]) * frac, 10),
+        fill: t.accent,
+      },
     ];
   }
 
@@ -414,7 +550,16 @@ export function scene(data: RunData): Scene {
       nodes.push({ type: 'path', d: linePath(LEFT, y, RIGHT, y), stroke: alpha(t.ink, 0.26 * k), width: 2 });
     }
     for (let j = s + (step < 1 ? 0 : 1); j < N; j++) {
-      nodes.push(textBox(names[j], { face: NUM, size: CS, fill: alpha(t.ink, 0.4 * k), left: LEFT, right: AX - 60, y: Y0 + (j - 1) * ROW + BAND + CB }));
+      nodes.push(
+        textBox(names[j], {
+          face: NUM,
+          size: CS,
+          fill: alpha(t.ink, 0.4 * k),
+          left: LEFT,
+          right: AX - 60,
+          y: Y0 + (j - 1) * ROW + BAND + CB,
+        }),
+      );
     }
     // Finished kilometres.
     const done = step < 1 ? s - 1 : s;
@@ -441,14 +586,18 @@ export function scene(data: RunData): Scene {
       const done = clamp01((timeAt(frame) - splits[s].start) / Math.max(1, splits[s].end - splits[s].start));
       const y = top + height - 32;
       nodes.push({ type: 'path', d: linePath(LEFT, y, RIGHT, y), stroke: alpha(t.bg, 0.16), width: 5 });
-      if (done > 0) nodes.push({ type: 'path', d: linePath(LEFT, y, LEFT + (RIGHT - LEFT) * done, y), stroke: t.bg, width: 5 });
+      if (done > 0)
+        nodes.push({ type: 'path', d: linePath(LEFT, y, LEFT + (RIGHT - LEFT) * done, y), stroke: t.bg, width: 5 });
     }
     const words = easeOut((since - 12) / 12) * (1 - clear);
     if (clear < 1) {
       nodes.push({
         type: 'group',
         clip: { rect: [0, top, W, height] },
-        children: row(s, 1, { ...IN, k: 1 - clear }, v, { words: clear > 0 ? 1 : words / Math.max(0.001, 1 - clear), motion: clear > 0 ? undefined : (key, k) => liveMotion(frame, key, k) }),
+        children: row(s, 1, { ...IN, k: 1 - clear }, v, {
+          words: clear > 0 ? 1 : words / Math.max(0.001, 1 - clear),
+          motion: clear > 0 ? undefined : (key, k) => liveMotion(frame, key, k),
+        }),
       });
     }
     return nodes;
@@ -469,7 +618,9 @@ export function scene(data: RunData): Scene {
   function closing(c: number): Node[] {
     const nodes: Node[] = [];
     /** Glyph `k` of a number that starts to land at `at`. */
-    const land = (at: number, gap = 3) => (k: number): Motion => ({ enter: easeOut((c - at - gap * k) / 13) });
+    const land =
+      (at: number, gap = 3) =>
+      (k: number): Motion => ({ enter: easeOut((c - at - gap * k) / 13) });
     const fade = (at: number, len = 14) => easeOut((c - at) / len);
 
     // Distance, in the band.
@@ -477,39 +628,95 @@ export function scene(data: RunData): Scene {
     nodes.push(...d.nodes, put(dist.unit, WORD, 136, alpha(t.bg, fade(36)), d.right + 12, closeBase));
 
     // Time and pace, on the same axis; heart rate and climb to their right, on the same baselines.
-    const time = number(data.text.moving, { size: onAxis(data.text.moving, S2, LEFT, 624), y: line2, sep: AX, fill: t.ink, motion: land(38) });
-    const pace = number(paceT.value, { size: onAxis(paceT.value, S2, LEFT, 600), y: line3, sep: AX, fill: t.ink, motion: land(48) });
-    nodes.push(...time.nodes, ...pace.nodes, put(paceT.unit, WORD, 72, alpha(t.ink, 0.86 * fade(60)), pace.right + 10, line3));
+    const time = number(data.text.moving, {
+      size: onAxis(data.text.moving, S2, LEFT, 624),
+      y: line2,
+      sep: AX,
+      fill: t.ink,
+      motion: land(38),
+    });
+    const pace = number(paceT.value, {
+      size: onAxis(paceT.value, S2, LEFT, 600),
+      y: line3,
+      sep: AX,
+      fill: t.ink,
+      motion: land(48),
+    });
+    nodes.push(
+      ...time.nodes,
+      ...pace.nodes,
+      put(paceT.unit, WORD, 72, alpha(t.ink, 0.86 * fade(60)), pace.right + 10, line3),
+    );
     const side = 118;
     const sideUnit = 58;
     if (data.totals.avgHr !== null) {
       const unitW = width('bpm', WORD, sideUnit);
-      const hr = number(String(data.totals.avgHr), { size: side, y: line2, right: RIGHT - unitW - 10, fill: t.ink, motion: land(46) });
+      const hr = number(String(data.totals.avgHr), {
+        size: side,
+        y: line2,
+        right: RIGHT - unitW - 10,
+        fill: t.ink,
+        motion: land(46),
+      });
       nodes.push(...hr.nodes, put('bpm', WORD, sideUnit, alpha(t.ink, 0.86 * fade(58)), RIGHT, line2, 'right'));
-      nodes.push(...heart(hr.left - 14 - 36, line2 - (capNum * side) / 2, 72, data.totals.avgHr, { ...OUT, k: fade(52) }));
+      nodes.push(
+        ...heart(hr.left - 14 - 36, line2 - (capNum * side) / 2, 72, data.totals.avgHr, { ...OUT, k: fade(52) }),
+      );
     }
     if (data.totals.gain !== null) {
       const unitW = width('m', WORD, sideUnit);
-      const gain = number(String(data.totals.gain), { size: side, y: line3, right: RIGHT - unitW - 10, fill: t.ink, motion: land(56) });
+      const gain = number(String(data.totals.gain), {
+        size: side,
+        y: line3,
+        right: RIGHT - unitW - 10,
+        fill: t.ink,
+        motion: land(56),
+      });
       nodes.push(...gain.nodes, put('m', WORD, sideUnit, alpha(t.ink, 0.86 * fade(68)), RIGHT, line3, 'right'));
       nodes.push(put('↑', NUM, side * 0.8, alpha(t.ink, fade(62)), gain.left - 16, line3 - 0.06 * side, 'right'));
     }
 
     // Every kilometre in one strip, the fastest in yellow.
-    nodes.push({ type: 'path', d: linePath(LEFT, stripTop, LEFT + (RIGHT - LEFT) * easeOut((c - 66) / 24), stripTop), stroke: rule, width: 2 });
+    nodes.push({
+      type: 'path',
+      d: linePath(LEFT, stripTop, LEFT + (RIGHT - LEFT) * easeOut((c - 66) / 24), stripTop),
+      stroke: rule,
+      width: 2,
+    });
     splits.forEach((_, i) => {
       const q = fade(70 + 2 * i, 12);
       if (q <= 0) return;
       const x = LEFT + i * cellW;
       nodes.push(
-        textBox(names[i], { face: WORD, size: 32, fill: alpha(t.ink, 0.8 * q), left: x, right: x + cellW - 8, y: stripTop + 46 }),
-        textBox(official[i].pace, { face: NUM, size: stripSize, fill: alpha(i === fastestAll ? t.accent : t.ink, q), left: x, right: x + cellW - 8, y: stripTop + 46 + 18 + capNum * stripSize }),
+        textBox(names[i], {
+          face: WORD,
+          size: 32,
+          fill: alpha(t.ink, 0.8 * q),
+          left: x,
+          right: x + cellW - 8,
+          y: stripTop + 46,
+        }),
+        textBox(official[i].pace, {
+          face: NUM,
+          size: stripSize,
+          fill: alpha(i === fastestAll ? t.accent : t.ink, q),
+          left: x,
+          right: x + cellW - 8,
+          y: stripTop + 46 + 18 + capNum * stripSize,
+        }),
       );
     });
     return nodes;
   }
   // The closing credit: static, full strength, never animated.
-  const closingCredit = textBox(data.closingCredit, { face: SMALL, size: 27, fill: alpha(t.ink, 0.86), left: LEFT, right: RIGHT, y: STORY.height - 296 });
+  const closingCredit = textBox(data.closingCredit, {
+    face: SMALL,
+    size: 27,
+    fill: alpha(t.ink, 0.86),
+    left: LEFT,
+    right: RIGHT,
+    y: STORY.height - 296,
+  });
 
   return {
     ...STORY,

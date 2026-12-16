@@ -15,7 +15,10 @@ const OUT = resolve(arg('out', 'out'));
 const BS = join(OUT, 'browserstack');
 const CLIPS = join(OUT, 'clips');
 mkdirSync(CLIPS, { recursive: true });
-const FONT = ['/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf'].find(existsSync);
+const FONT = [
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+  '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
+].find(existsSync);
 // The preview runs 10 s; the clip starts 2.5 s in, so the cut can be 2.5 s off either way and still show it.
 const LEAD = 2.5;
 const LENGTH = 5;
@@ -24,13 +27,21 @@ const W = 360;
 const H = 720;
 
 const { results } = JSON.parse(readFileSync(join(BS, 'sessions.json'), 'utf8'));
-const ff = (args) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
+const ff = (args) =>
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], {
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
 // ffmpeg's analysis filters write to stdout and stderr; both are wanted.
 const run = (args) => {
   const r = spawnSync('ffmpeg', ['-hide_banner', ...args], { encoding: 'utf8', maxBuffer: 256 * 1048576 });
   return `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
 };
-const duration = (file) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim());
+const duration = (file) =>
+  Number(
+    execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], {
+      encoding: 'utf8',
+    }).trim(),
+  );
 // drawtext's own escaping: backslash, colon, quote and percent.
 const text = (s) => s.replace(/\\/g, '\\\\\\\\').replace(/:/g, '\\:').replace(/'/g, '\u2019').replace(/%/g, '\\%');
 
@@ -55,7 +66,15 @@ function cut(r) {
   // The recording's clock is not the session's (it drops and repeats frames), so the preview is found in
   // the picture itself: the story's light page makes the screen much brighter for the 10 s it plays.
   // Which bright stretch is the preview: see below.
-  const stats = run(['-i', video, '-vf', `scale=64:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`, '-f', 'null', '-']);
+  const stats = run([
+    '-i',
+    video,
+    '-vf',
+    `scale=64:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`,
+    '-f',
+    'null',
+    '-',
+  ]);
   const samples = [];
   let at = null;
   for (const line of stats.split('\n')) {
@@ -100,13 +119,30 @@ function cut(r) {
     notes.push(`${r.label}: preview on screen ${best.from.toFixed(1)}–${best.to.toFixed(1)} s of the recording`);
   } else {
     // No bright stretch: count back from the end of the recording, which is when the session ended.
-    start = r.previewStartedAt && r.endedAt ? length - (r.endedAt - r.previewStartedAt) / 1000 + LEAD : length - LENGTH - 3;
-    notes.push(`${r.label}: preview NOT found in the picture (median ${median.toFixed(0)}), clip timed from the session instead`);
+    start =
+      r.previewStartedAt && r.endedAt ? length - (r.endedAt - r.previewStartedAt) / 1000 + LEAD : length - LENGTH - 3;
+    notes.push(
+      `${r.label}: preview NOT found in the picture (median ${median.toFixed(0)}), clip timed from the session instead`,
+    );
   }
   start = Math.max(0, Math.min(start, length - LENGTH));
   // An Android recording shows the phone in the middle of a wider black frame: keep the phone, as it
   // stands while the clip plays (limit 24: video black is 16, the bench's dark page is brighter).
-  const crops = [...run(['-ss', start.toFixed(2), '-t', String(LENGTH), '-i', video, '-vf', 'cropdetect=limit=24:round=2:reset=0', '-f', 'null', '-']).matchAll(/crop=(\d+:\d+:\d+:\d+)/g)];
+  const crops = [
+    ...run([
+      '-ss',
+      start.toFixed(2),
+      '-t',
+      String(LENGTH),
+      '-i',
+      video,
+      '-vf',
+      'cropdetect=limit=24:round=2:reset=0',
+      '-f',
+      'null',
+      '-',
+    ]).matchAll(/crop=(\d+:\d+:\d+:\d+)/g),
+  ];
   const crop = crops.length ? `crop=${crops[crops.length - 1][1]},` : '';
   const ios = /^iphone|^ipad/i.test(r.device ?? '');
   const caption = `${r.device} · ${ios ? 'iOS' : 'Android'} ${String(r.osVersion ?? r.os).replace(/\.0$/, '')} · ${ios ? 'Safari' : 'Chrome'}${r.engines !== 'ours' ? ` · ${r.engines}` : ''}`;
@@ -115,12 +151,37 @@ function cut(r) {
   ff([
     // Seeking after the input decodes up to the cut: slower, but a recording with gaps in its
     // timestamps (Pixel 9) came out empty when seeking before it.
-    '-i', video, '-ss', start.toFixed(2), '-t', String(LENGTH),
-    '-vf', `${crop}scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,${draw}`,
-    '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', clip,
+    '-i',
+    video,
+    '-ss',
+    start.toFixed(2),
+    '-t',
+    String(LENGTH),
+    '-vf',
+    `${crop}scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,${draw}`,
+    '-an',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'medium',
+    '-crf',
+    '23',
+    '-pix_fmt',
+    'yuv420p',
+    '-movflags',
+    '+faststart',
+    clip,
   ]);
   // One frame a second with its time, to see where the preview really is in the recording.
-  ff(['-i', video, '-vf', `${crop}drawtext=${FONT ? `fontfile='${FONT}':` : ''}text='%{pts\\:flt}':fontsize=40:fontcolor=yellow:box=1:boxcolor=black:x=10:y=10,fps=1,scale=160:-2,tile=10x${Math.ceil(length / 10)}`, '-frames:v', '1', join(CLIPS, `${r.label}-sheet.png`)]);
+  ff([
+    '-i',
+    video,
+    '-vf',
+    `${crop}drawtext=${FONT ? `fontfile='${FONT}':` : ''}text='%{pts\\:flt}':fontsize=40:fontcolor=yellow:box=1:boxcolor=black:x=10:y=10,fps=1,scale=160:-2,tile=10x${Math.ceil(length / 10)}`,
+    '-frames:v',
+    '1',
+    join(CLIPS, `${r.label}-sheet.png`),
+  ]);
   // The clip itself, one frame a second, to check it by eye.
   ff(['-i', clip, '-vf', `fps=1,scale=180:-2,tile=5x1`, '-frames:v', '1', join(CLIPS, `${r.label}-clip.png`)]);
   made.push(clip);
@@ -128,7 +189,22 @@ function cut(r) {
 }
 
 if (made.length) {
-  ff([...made.flatMap((c) => ['-i', c]), '-filter_complex', `${made.map((_, i) => `[${i}:v]`).join('')}concat=n=${made.length}:v=1:a=0[v]`, '-map', '[v]', '-c:v', 'libx264', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(CLIPS, 'all-devices.mp4')]);
+  ff([
+    ...made.flatMap((c) => ['-i', c]),
+    '-filter_complex',
+    `${made.map((_, i) => `[${i}:v]`).join('')}concat=n=${made.length}:v=1:a=0[v]`,
+    '-map',
+    '[v]',
+    '-c:v',
+    'libx264',
+    '-crf',
+    '23',
+    '-pix_fmt',
+    'yuv420p',
+    '-movflags',
+    '+faststart',
+    join(CLIPS, 'all-devices.mp4'),
+  ]);
 }
 writeFileSync(join(CLIPS, 'clips.txt'), notes.join('\n') + '\n');
 console.log(notes.join('\n'));

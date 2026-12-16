@@ -1,5 +1,6 @@
 import { createStart } from '@tanstack/react-start';
 import { authkitMiddleware } from '@workos/authkit-tanstack-react-start';
+import { SITE_ORIGIN } from './lib/site';
 
 /**
  * AuthKit's middleware fails every request with a bare 500 ("HTTPError") unless its required settings are all
@@ -13,6 +14,11 @@ const workosConfigured =
 
 export const startInstance = createStart(() => {
   return {
-    requestMiddleware: workosConfigured ? [authkitMiddleware()] : [],
+    requestMiddleware: workosConfigured
+      ? [
+          // Production signs in on the public domain (site.json), whatever WORKOS_REDIRECT_URI still says.
+          authkitMiddleware(env.VERCEL_ENV === 'production' ? { redirectUri: `${SITE_ORIGIN}/auth/callback` } : {}),
+        ]
+      : [],
   };
 });

@@ -104,7 +104,10 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCa
  * A number set with every digit in a cell of the widest digit's width, so it never shifts as it counts.
  * It ends at `right` or starts at `left`, and shrinks as a whole if it is wider than `room`.
  */
-function figures(text: string, o: { face: string; size: number; fill: string; y: number; left?: number; right?: number; room: number }): { nodes: Text[]; left: number; right: number } {
+function figures(
+  text: string,
+  o: { face: string; size: number; fill: string; y: number; left?: number; right?: number; room: number },
+): { nodes: Text[]; left: number; right: number } {
   const f = face(o.face);
   const glyphs = Array.from(text);
   const isDigit = (c: string) => c >= '0' && c <= '9';
@@ -124,7 +127,16 @@ function figures(text: string, o: { face: string; size: number; fill: string; y:
   let x = start;
   const nodes: Text[] = glyphs.map((c, i) => {
     const w = measure(f, c, size);
-    const node: Text = { type: 'text', text: c, x: x + (cellW[i] - w) / 2, y: o.y, size, face: o.face, fill: o.fill, box: [x - 2, x + cellW[i] + 2] };
+    const node: Text = {
+      type: 'text',
+      text: c,
+      x: x + (cellW[i] - w) / 2,
+      y: o.y,
+      size,
+      face: o.face,
+      fill: o.fill,
+      box: [x - 2, x + cellW[i] + 2],
+    };
     x += cellW[i];
     return node;
   });
@@ -142,7 +154,8 @@ export function scene(data: RunData): Scene {
   const stride = Math.max(1, Math.round(n / 700));
   const steps = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n2(x)} ${n2(y)}`);
   const fullRoute = steps.filter((_, i) => i % stride === 0 || i === n - 1).join('');
-  const routeTo = (i: number, x: number, y: number) => steps.filter((_, k) => k <= i && k % stride === 0).join('') + `L${n2(x)} ${n2(y)}`;
+  const routeTo = (i: number, x: number, y: number) =>
+    steps.filter((_, k) => k <= i && k % stride === 0).join('') + `L${n2(x)} ${n2(y)}`;
   const maxHr = Math.max(DEFAULT_MAX_HR, data.totals.maxHr ?? 0);
 
   // ----- where the run is at each frame -----
@@ -225,7 +238,11 @@ export function scene(data: RunData): Scene {
         // Beside the disc: close to it, and not where another label already is.
         let crowd = 0;
         for (const q of placed) crowd = Math.max(crowd, 1 - Math.hypot((q.x - x) / 1.6, q.y - y) / 90);
-        const score = Math.min(1, (line - STROKE / 2 - 4) / 12, (edge - 3) / 10) * 100 - share * (inside ? 3 : 30) - (inside ? 0 : 30) - crowd * 80;
+        const score =
+          Math.min(1, (line - STROKE / 2 - 4) / 12, (edge - 3) / 10) * 100 -
+          share * (inside ? 3 : 30) -
+          (inside ? 0 : 30) -
+          crowd * 80;
         if (score > best.score) best = { x, y, score, inside };
       }
     }
@@ -237,7 +254,8 @@ export function scene(data: RunData): Scene {
       const vx = (best.x - c.x) / far;
       const vy = (best.y - c.y) / far;
       const reach = Math.min((half + 4) / Math.abs(vx || 1e-6), (LABEL * 0.42 + 8) / Math.abs(vy || 1e-6));
-      if (far - reach - c.r > 8) leader = linePath(best.x - vx * reach, best.y - vy * reach, c.x + vx * c.r, c.y + vy * c.r);
+      if (far - reach - c.r > 8)
+        leader = linePath(best.x - vx * reach, best.y - vy * reach, c.x + vx * c.r, c.y + vy * c.r);
     }
     return {
       ...c,
@@ -274,7 +292,7 @@ export function scene(data: RunData): Scene {
     for (let x = 0; x <= W; x += 4) ridgeLine += `${x ? 'L' : 'M'}${x} ${n2(ridge[x])}`;
     // The plate sits a few px off, so its screen and its edge run past both sides of the sheet.
     ridgePath = `M-20 ${n2(ridge[0])}L${ridgeLine.slice(1)}L${W + 20} ${n2(ridge[W])}L${W + 20} ${BASE}L-20 ${BASE}Z`;
-    for (let row = 0; BASE - 7 - row * SCREEN / 2 > BASE - FOOT - CLIMB; row++) {
+    for (let row = 0; BASE - 7 - (row * SCREEN) / 2 > BASE - FOOT - CLIMB; row++) {
       const y = BASE - 7 - (row * SCREEN) / 2;
       for (let x = (row % 2 ? SCREEN / 2 : 0) - SCREEN; x <= W + SCREEN; x += SCREEN) {
         const depth = y - ridge[Math.round(Math.min(W, Math.max(0, x)))];
@@ -287,7 +305,8 @@ export function scene(data: RunData): Scene {
   // Metres climbed so far, scaled so the last frame reads the app's own total.
   const climbed = new Float64Array(n);
   if (data.elevation) {
-    for (let i = 1; i < n; i++) climbed[i] = climbed[i - 1] + Math.max(0, data.elevation[i].alt - data.elevation[i - 1].alt);
+    for (let i = 1; i < n; i++)
+      climbed[i] = climbed[i - 1] + Math.max(0, data.elevation[i].alt - data.elevation[i - 1].alt);
     const scale = climbed[n - 1] > 0 ? (data.totals.gain ?? 0) / climbed[n - 1] : 0;
     for (let i = 0; i < n; i++) climbed[i] *= scale;
   }
@@ -336,31 +355,66 @@ export function scene(data: RunData): Scene {
   // ----- press marks: crop marks at the corners of the sheet, a colour mark and a register target -----
   const cropAt = (x: number, y: number, sx: number, sy: number) =>
     linePath(x, y + sy * 12, x, y + sy * 44) + linePath(x + sx * 12, y, x + sx * 44, y);
-  const crops = cropAt(36, 214, 1, 1) + cropAt(W - 36, 214, -1, 1) + cropAt(36, 1668, 1, -1) + cropAt(W - 36, 1668, -1, -1);
+  const crops =
+    cropAt(36, 214, 1, 1) + cropAt(W - 36, 214, -1, 1) + cropAt(36, 1668, 1, -1) + cropAt(W - 36, 1668, -1, -1);
   // The colour mark: the three inks as overlapping discs, so the sheet shows its own mixing.
   const MARK = { x: 118, y: 1652, r: 15 };
   const mark = (k: number, fill: string): Node => ({
     type: 'path',
-    d: circlePath(MARK.x + Math.cos((k * 2 * Math.PI) / 3 - Math.PI / 2) * 9, MARK.y + Math.sin((k * 2 * Math.PI) / 3 - Math.PI / 2) * 9, MARK.r),
+    d: circlePath(
+      MARK.x + Math.cos((k * 2 * Math.PI) / 3 - Math.PI / 2) * 9,
+      MARK.y + Math.sin((k * 2 * Math.PI) / 3 - Math.PI / 2) * 9,
+      MARK.r,
+    ),
     fill,
   });
   const TARGET = { x: W - 96 - 19, y: MARK.y };
   const target = (ink: string): Node => ({
     type: 'path',
-    d: circlePath(TARGET.x, TARGET.y, 10) + linePath(TARGET.x - 19, TARGET.y, TARGET.x + 19, TARGET.y) + linePath(TARGET.x, TARGET.y - 19, TARGET.x, TARGET.y + 19),
+    d:
+      circlePath(TARGET.x, TARGET.y, 10) +
+      linePath(TARGET.x - 19, TARGET.y, TARGET.x + 19, TARGET.y) +
+      linePath(TARGET.x, TARGET.y - 19, TARGET.x, TARGET.y + 19),
     stroke: ink,
     width: 2.5,
   });
 
   // ----- static type: the title, the device credit under it, the date and the weather -----
   const header: Node[] = [
-    textBox(data.title.toUpperCase(), { face: BLACK, size: 126, tracking: -0.025, fill: KEY, left: LEFT - 6, right: RIGHT, y: 340 }),
-    textBox(`${sentence(data.date.weekday)} ${data.date.day} ${sentence(data.date.month)} ${data.date.year}, ${data.date.time}`, {
-      face: MEDIUM, size: 28, fill: KEY, left: 560, right: RIGHT, y: 396, align: 'right',
+    textBox(data.title.toUpperCase(), {
+      face: BLACK,
+      size: 126,
+      tracking: -0.025,
+      fill: KEY,
+      left: LEFT - 6,
+      right: RIGHT,
+      y: 340,
     }),
+    textBox(
+      `${sentence(data.date.weekday)} ${data.date.day} ${sentence(data.date.month)} ${data.date.year}, ${data.date.time}`,
+      {
+        face: MEDIUM,
+        size: 28,
+        fill: KEY,
+        left: 560,
+        right: RIGHT,
+        y: 396,
+        align: 'right',
+      },
+    ),
   ];
-  if (data.deviceCredit) header.push(textBox(data.deviceCredit, { face: BOLD, size: 28, fill: KEY, left: LEFT, right: 540, y: 396 }));
-  header.push(textBox('One disc per km. Bigger is faster.', { face: MEDIUM, size: 28, fill: KEY, left: LEFT, right: 600, y: 436 }));
+  if (data.deviceCredit)
+    header.push(textBox(data.deviceCredit, { face: BOLD, size: 28, fill: KEY, left: LEFT, right: 540, y: 396 }));
+  header.push(
+    textBox('One disc per km. Bigger is faster.', {
+      face: MEDIUM,
+      size: 28,
+      fill: KEY,
+      left: LEFT,
+      right: 600,
+      y: 436,
+    }),
+  );
   if (data.weather) {
     const line = lineOfRuns(
       [
@@ -370,11 +424,22 @@ export function scene(data: RunData): Scene {
       { left: 560, right: RIGHT, y: 436, align: 'right' },
     );
     header.push(...line.nodes, {
-      type: 'group', x: line.left - 44, y: 436 - 27, scale: 34 / 256,
+      type: 'group',
+      x: line.left - 44,
+      y: 436 - 27,
+      scale: 34 / 256,
       children: [{ type: 'path', d: data.weather.icon, fill: KEY }],
     });
   }
-  const credit = textBox(data.closingCredit, { face: MEDIUM, size: 26, fill: KEY, left: LEFT, right: RIGHT, y: 1612, align: 'center' });
+  const credit = textBox(data.closingCredit, {
+    face: MEDIUM,
+    size: 26,
+    fill: KEY,
+    left: LEFT,
+    right: RIGHT,
+    y: 1612,
+    align: 'center',
+  });
 
   /** One km disc on its plate: growing while the km is run, landing off register, then settling. */
   function disc(frame: number, d: (typeof discs)[number], rest: [number, number]): Node | null {
@@ -413,14 +478,33 @@ export function scene(data: RunData): Scene {
       // The blue plate: the climb's screen under the ridge, the whole loop as a tint, solid as far as the run has got.
       const blue: Node[] = [mark(2, BLUE), target(BLUE)];
       if (climbPath && xNow > 0) {
-        const screen: Node = { type: 'group', clip: { d: ridgePath }, children: [{ type: 'path', d: climbPath, fill: BLUE }] };
-        blue.push(done ? screen : { type: 'group', clip: { rect: [-40, 0, xNow - OFF_B[0] + 40, H] }, children: [screen] });
+        const screen: Node = {
+          type: 'group',
+          clip: { d: ridgePath },
+          children: [{ type: 'path', d: climbPath, fill: BLUE }],
+        };
+        blue.push(
+          done ? screen : { type: 'group', clip: { rect: [-40, 0, xNow - OFF_B[0] + 40, H] }, children: [screen] },
+        );
       }
       if (!done) {
-        blue.push({ type: 'group', opacity: arrive, children: [{ type: 'path', d: fullRoute, stroke: alpha(BLUE, 0.24), width: STROKE, cap: 'round', join: 'round' }] });
+        blue.push({
+          type: 'group',
+          opacity: arrive,
+          children: [
+            { type: 'path', d: fullRoute, stroke: alpha(BLUE, 0.24), width: STROKE, cap: 'round', join: 'round' },
+          ],
+        });
       }
       if (frame > RUN_FROM) {
-        blue.push({ type: 'path', d: done ? fullRoute : routeTo(now.i, now.x, now.y), stroke: BLUE, width: STROKE, cap: 'round', join: 'round' });
+        blue.push({
+          type: 'path',
+          d: done ? fullRoute : routeTo(now.i, now.x, now.y),
+          stroke: BLUE,
+          width: STROKE,
+          cap: 'round',
+          join: 'round',
+        });
       }
 
       // The heart-rate band: its own pass, in the zone colours, as far as the run has got.
@@ -430,19 +514,38 @@ export function scene(data: RunData): Scene {
           type: 'group',
           blend: 'multiply',
           clip: { rect: [0, BASE, xNow, BAND] },
-          children: band.map((b): Node => ({ type: 'rect', x: b.x0, y: BASE, w: b.x1 - b.x0 + 0.5, h: BAND, fill: b.fill })),
+          children: band.map((b): Node => ({
+            type: 'rect',
+            x: b.x0,
+            y: BASE,
+            w: b.x1 - b.x0 + 0.5,
+            h: BAND,
+            fill: b.fill,
+          })),
         });
       }
 
       // The key plate: keylines and paces of the finished km, the marks and all the type.
       const key: Node[] = [target(KEY), { type: 'path', d: crops, stroke: KEY, width: 2.5 }];
-      if (ridgeLine) key.push({ type: 'path', d: ridgeLine, stroke: KEY, width: 3, join: 'round' }, { type: 'path', d: ground, stroke: KEY, width: 3 });
+      if (ridgeLine)
+        key.push(
+          { type: 'path', d: ridgeLine, stroke: KEY, width: 3, join: 'round' },
+          { type: 'path', d: ground, stroke: KEY, width: 3 },
+        );
       for (const d of discs) {
         if (frame < d.to) continue;
         const a = easeOut((frame - d.to) / 10);
         const printed: Node[] = [
           { type: 'path', d: d.ring + d.leader, stroke: KEY, width: 3 },
-          textBox(d.label.text, { face: BLACK, size: LABEL, fill: KEY, left: d.label.x - d.label.half - 6, right: d.label.x + d.label.half + 6, y: d.label.y, align: 'center' }),
+          textBox(d.label.text, {
+            face: BLACK,
+            size: LABEL,
+            fill: KEY,
+            left: d.label.x - d.label.half - 6,
+            right: d.label.x + d.label.half + 6,
+            y: d.label.y,
+            align: 'center',
+          }),
         ];
         if (a >= 1) key.push(...printed);
         else key.push({ type: 'group', opacity: a, children: printed });
@@ -455,7 +558,17 @@ export function scene(data: RunData): Scene {
         key.push({
           type: 'group',
           opacity: named,
-          children: [textBox('fastest', { face: BOLD, size: 26, fill: KEY, left: d.label.x - 60, right: d.label.x + 60, y: d.label.y + 30, align: 'center' })],
+          children: [
+            textBox('fastest', {
+              face: BOLD,
+              size: 26,
+              fill: KEY,
+              left: d.label.x - 60,
+              right: d.label.x + 60,
+              y: d.label.y + 30,
+              align: 'center',
+            }),
+          ],
         });
       }
 
@@ -491,7 +604,14 @@ export function scene(data: RunData): Scene {
       const distance = figures(km, { face: BLACK, size: 136, fill: KEY, y: 1536, left: LEFT - 5, room: 400 });
       key.push(
         ...distance.nodes,
-        textBox(data.text.distance.unit, { face: BOLD, size: 46, fill: KEY, left: distance.right + 10, right: 600, y: 1536 }),
+        textBox(data.text.distance.unit, {
+          face: BOLD,
+          size: 46,
+          fill: KEY,
+          left: distance.right + 10,
+          right: 600,
+          y: 1536,
+        }),
         textBox('moving time', { face: MEDIUM, size: 28, fill: KEY, left: 620, right: 800, y: 1460 }),
         ...figures(time, { face: BLACK, size: 62, fill: KEY, y: 1462, right: RIGHT, room: 200 }).nodes,
         { type: 'rect', x: 620, y: 1478, w: RIGHT - 620, h: 3, fill: KEY },
@@ -510,7 +630,8 @@ export function scene(data: RunData): Scene {
       ];
       // Where the run is: a hole in the ink, the paper showing through.
       nodes.push({ type: 'path', d: circlePath(pts[0][0], pts[0][1], 7), fill: t.bg });
-      if (frame >= RUN_FROM && (!done || !loop)) nodes.push({ type: 'path', d: circlePath(now.x, now.y, done ? 7 : 11), fill: t.bg });
+      if (frame >= RUN_FROM && (!done || !loop))
+        nodes.push({ type: 'path', d: circlePath(now.x, now.y, done ? 7 : 11), fill: t.bg });
       return nodes;
     },
   };

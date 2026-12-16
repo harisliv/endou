@@ -16,15 +16,15 @@
     "preview": {
       "configure": {
         "redirectUris": ["https://${buildEnv.VERCEL_BRANCH_URL}/auth/callback"],
-        "appHomepageUrl": "https://${buildEnv.VERCEL_PROJECT_PRODUCTION_URL}",
+        "appHomepageUrl": "https://${buildEnv.SITE_DOMAIN}",
         "corsOrigins": ["https://${buildEnv.VERCEL_BRANCH_URL}"]
       }
     },
     "prod": {
       "configure": {
-        "redirectUris": ["https://${buildEnv.VERCEL_PROJECT_PRODUCTION_URL}/auth/callback"],
-        "appHomepageUrl": "https://${buildEnv.VERCEL_PROJECT_PRODUCTION_URL}",
-        "corsOrigins": ["https://${buildEnv.VERCEL_PROJECT_PRODUCTION_URL}"]
+        "redirectUris": ["https://${buildEnv.SITE_DOMAIN}/auth/callback"],
+        "appHomepageUrl": "https://${buildEnv.SITE_DOMAIN}",
+        "corsOrigins": ["https://${buildEnv.SITE_DOMAIN}"]
       }
     }
   }
