@@ -21,10 +21,22 @@ mkdirSync(join(OUT, 'frames'), { recursive: true });
 mkdirSync(join(OUT, 'videos'), { recursive: true });
 
 const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.png': 'image/png', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.svg': 'image/svg+xml',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.png': 'image/png',
+  '.mp4': 'video/mp4',
+  '.wasm': 'application/wasm',
+  '.svg': 'image/svg+xml',
 };
-const safe = (s) => String(s).replace(/[^\w.-]+/g, '_').slice(0, 120);
+const safe = (s) =>
+  String(s)
+    .replace(/[^\w.-]+/g, '_')
+    .slice(0, 120);
 
 function body(req) {
   return new Promise((ok, fail) => {
@@ -40,11 +52,17 @@ export function record(raw) {
   if (msg.id === 'frame' && typeof msg.png === 'string') {
     const dir = join(OUT, 'frames', safe(msg.label ?? 'unknown'));
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${safe(msg.engine)}-${safe(msg.kind)}-${String(msg.frame).padStart(3, '0')}.png`), Buffer.from(msg.png.split(',')[1] ?? '', 'base64'));
+    writeFileSync(
+      join(dir, `${safe(msg.engine)}-${safe(msg.kind)}-${String(msg.frame).padStart(3, '0')}.png`),
+      Buffer.from(msg.png.split(',')[1] ?? '', 'base64'),
+    );
     delete msg.png;
   }
   appendFileSync(join(OUT, 'results.jsonl'), JSON.stringify({ t: Date.now(), ...msg }) + '\n');
-  if (msg.id !== 'frame' && msg.id !== 'phase') console.log(`[${msg.label}] ${msg.id} ${msg.engine ?? ''} ${msg.test ?? ''} ${msg.ok === undefined ? '' : msg.ok ? 'ok' : `FAILED ${msg.error ?? msg.reason ?? ''}`}`);
+  if (msg.id !== 'frame' && msg.id !== 'phase')
+    console.log(
+      `[${msg.label}] ${msg.id} ${msg.engine ?? ''} ${msg.test ?? ''} ${msg.ok === undefined ? '' : msg.ok ? 'ok' : `FAILED ${msg.error ?? msg.reason ?? ''}`}`,
+    );
 }
 
 createServer(async (req, res) => {
@@ -65,7 +83,10 @@ createServer(async (req, res) => {
     if (!file.startsWith(ROOT)) return res.writeHead(403).end();
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
     if (!existsSync(file)) return res.writeHead(404).end('not found');
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Content-Length': statSync(file).size });
+    res.writeHead(200, {
+      'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+      'Content-Length': statSync(file).size,
+    });
     createReadStream(file).pipe(res);
   } catch (e) {
     res.writeHead(500).end(String(e));

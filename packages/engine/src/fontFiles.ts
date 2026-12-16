@@ -103,18 +103,18 @@ export const FACE_FAMILY: Record<string, string> = {
 
 /** Loads one family's metrics. */
 export const FAMILY_METRICS: Record<string, () => Promise<{ default: unknown }>> = {
-  'anton': () => import('../fonts/metrics/anton.json', { with: { type: 'json' } }),
-  'archivo': () => import('../fonts/metrics/archivo.json', { with: { type: 'json' } }),
+  anton: () => import('../fonts/metrics/anton.json', { with: { type: 'json' } }),
+  archivo: () => import('../fonts/metrics/archivo.json', { with: { type: 'json' } }),
   'barlow-condensed': () => import('../fonts/metrics/barlow-condensed.json', { with: { type: 'json' } }),
   'bebas-neue': () => import('../fonts/metrics/bebas-neue.json', { with: { type: 'json' } }),
   'dm-serif-display': () => import('../fonts/metrics/dm-serif-display.json', { with: { type: 'json' } }),
-  'fraunces': () => import('../fonts/metrics/fraunces.json', { with: { type: 'json' } }),
+  fraunces: () => import('../fonts/metrics/fraunces.json', { with: { type: 'json' } }),
   'instrument-serif': () => import('../fonts/metrics/instrument-serif.json', { with: { type: 'json' } }),
   'jetbrains-mono': () => import('../fonts/metrics/jetbrains-mono.json', { with: { type: 'json' } }),
-  'oswald': () => import('../fonts/metrics/oswald.json', { with: { type: 'json' } }),
+  oswald: () => import('../fonts/metrics/oswald.json', { with: { type: 'json' } }),
   'playfair-display': () => import('../fonts/metrics/playfair-display.json', { with: { type: 'json' } }),
   'space-grotesk': () => import('../fonts/metrics/space-grotesk.json', { with: { type: 'json' } }),
   'space-mono': () => import('../fonts/metrics/space-mono.json', { with: { type: 'json' } }),
-  'syne': () => import('../fonts/metrics/syne.json', { with: { type: 'json' } }),
-  'unbounded': () => import('../fonts/metrics/unbounded.json', { with: { type: 'json' } }),
+  syne: () => import('../fonts/metrics/syne.json', { with: { type: 'json' } }),
+  unbounded: () => import('../fonts/metrics/unbounded.json', { with: { type: 'json' } }),
 };

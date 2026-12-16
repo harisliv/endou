@@ -167,7 +167,8 @@ const n2 = (v: number) => (Math.round(v * 100) / 100).toString();
  */
 export function polylinePath(pts: [number, number][], from = 0, to = pts.length, tail = 0): string {
   let d = '';
-  for (let i = Math.max(0, from); i < Math.min(pts.length, to); i++) d += `${d ? 'L' : 'M'}${n2(pts[i][0])} ${n2(pts[i][1])}`;
+  for (let i = Math.max(0, from); i < Math.min(pts.length, to); i++)
+    d += `${d ? 'L' : 'M'}${n2(pts[i][0])} ${n2(pts[i][1])}`;
   if (tail > 0 && to > 0 && to < pts.length) {
     const [ax, ay] = pts[to - 1];
     const [bx, by] = pts[to];

@@ -20,7 +20,9 @@ const ENGINE_IDS: readonly string[] = ['ours', 'remotion'];
 const params = new URLSearchParams(location.search);
 const auto = params.has('auto') || location.hash === '#auto';
 const label = params.get('label') ?? 'manual';
-const engines = (params.get('engines') ?? 'ours,remotion').split(',').filter((e): e is EngineId => ENGINE_IDS.includes(e));
+const engines = (params.get('engines') ?? 'ours,remotion')
+  .split(',')
+  .filter((e): e is EngineId => ENGINE_IDS.includes(e));
 const previewSeconds = Number(params.get('preview') ?? 8);
 const exportLimit = Number(params.get('limit') ?? 300);
 const only = params.get('tests')?.split(',') ?? null;
@@ -47,7 +49,11 @@ let queue: Promise<unknown> = Promise.resolve();
  * Every message this page load sent, without the PNGs, for a driver that can read the page but cannot
  * receive its POSTs (a cloud device behind a tunnel, via WebDriver's executeScript).
  */
-const kept = { page: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, log: [] as Record<string, unknown>[], done: false };
+const kept = {
+  page: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  log: [] as Record<string, unknown>[],
+  done: false,
+};
 (window as unknown as { __bench: typeof kept }).__bench = kept;
 
 function report(id: string, data: Record<string, unknown> = {}) {
@@ -87,11 +93,17 @@ const heapMB = () => {
 function downloads() {
   return (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
     .filter((e) => /^(https?|capacitor):/.test(e.name) && !/\/(report|upload)(\?|$)/.test(e.name))
-    .map((e) => ({ name: e.name.replace(location.href.replace(/[^/]*$/, ''), ''), bytes: e.decodedBodySize || e.encodedBodySize || 0 }));
+    .map((e) => ({
+      name: e.name.replace(location.href.replace(/[^/]*$/, ''), ''),
+      bytes: e.decodedBodySize || e.encodedBodySize || 0,
+    }));
 }
 
 async function deviceInfo() {
-  const nav = navigator as Navigator & { userAgentData?: { platform?: string; mobile?: boolean }; deviceMemory?: number };
+  const nav = navigator as Navigator & {
+    userAgentData?: { platform?: string; mobile?: boolean };
+    deviceMemory?: number;
+  };
   let webgl2 = false;
   try {
     webgl2 = !!document.createElement('canvas').getContext('webgl2');
@@ -131,8 +143,19 @@ async function encoderProbe() {
   canvas.height = 1920;
   const ctx = canvas.getContext('2d')!;
   const out: Record<string, unknown>[] = [];
-  for (const [name, codec, bitrate] of [['baseline', 'avc1.424028', 10_000_000], ['main', 'avc1.4d0028', 6_111_000], ['high', 'avc1.640028', 6_111_000]] as const) {
-    const config: VideoEncoderConfig = { codec, width: 1080, height: 1920, framerate: 30, bitrate, avc: { format: 'avc' } };
+  for (const [name, codec, bitrate] of [
+    ['baseline', 'avc1.424028', 10_000_000],
+    ['main', 'avc1.4d0028', 6_111_000],
+    ['high', 'avc1.640028', 6_111_000],
+  ] as const) {
+    const config: VideoEncoderConfig = {
+      codec,
+      width: 1080,
+      height: 1920,
+      framerate: 30,
+      bitrate,
+      avc: { format: 'avc' },
+    };
     const trial: Record<string, unknown> = { name, codec };
     const t0 = performance.now();
     try {
@@ -146,8 +169,16 @@ async function encoderProbe() {
             const d = meta?.decoderConfig;
             if (d && !trial.description) {
               const raw = d.description;
-              const bytes = raw ? new Uint8Array(raw instanceof ArrayBuffer ? raw : (raw as ArrayBufferView).buffer, raw instanceof ArrayBuffer ? 0 : (raw as ArrayBufferView).byteOffset, raw.byteLength) : null;
-              trial.description = bytes ? Array.from(bytes.slice(0, 96), (b) => b.toString(16).padStart(2, '0')).join('') : 'none';
+              const bytes = raw
+                ? new Uint8Array(
+                    raw instanceof ArrayBuffer ? raw : (raw as ArrayBufferView).buffer,
+                    raw instanceof ArrayBuffer ? 0 : (raw as ArrayBufferView).byteOffset,
+                    raw.byteLength,
+                  )
+                : null;
+              trial.description = bytes
+                ? Array.from(bytes.slice(0, 96), (b) => b.toString(16).padStart(2, '0')).join('')
+                : 'none';
               trial.described = { codec: d.codec, codedWidth: d.codedWidth, codedHeight: d.codedHeight };
             }
             if (!packets) trial.firstPacket = { type: chunk.type, bytes: chunk.byteLength };
@@ -166,7 +197,13 @@ async function encoderProbe() {
           frame.close();
           await new Promise((r) => setTimeout(r, 10));
         }
-        const flushed = await Promise.race([enc.flush().then(() => true, () => false), new Promise<false>((r) => setTimeout(() => r(false), 6000))]);
+        const flushed = await Promise.race([
+          enc.flush().then(
+            () => true,
+            () => false,
+          ),
+          new Promise<false>((r) => setTimeout(() => r(false), 6000)),
+        ]);
         trial.packets = packets;
         trial.flushed = flushed;
         trial.error = error;
@@ -209,7 +246,14 @@ async function inspect(blob: Blob) {
 function once(target: EventTarget, event: string, ms: number) {
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`no "${event}" after ${ms / 1000} s`)), ms);
-    target.addEventListener(event, () => { clearTimeout(timer); resolve(); }, { once: true });
+    target.addEventListener(
+      event,
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
   });
 }
 
@@ -220,10 +264,19 @@ async function playBack(blob: Blob, times: number[]) {
   video.playsInline = true;
   video.preload = 'auto';
   const url = URL.createObjectURL(blob);
-  const out: { ok: boolean; width?: number; height?: number; duration?: number; error?: string; frames: { time: number; png: Blob }[] } = { ok: false, frames: [] };
+  const out: {
+    ok: boolean;
+    width?: number;
+    height?: number;
+    duration?: number;
+    error?: string;
+    frames: { time: number; png: Blob }[];
+  } = { ok: false, frames: [] };
   try {
     video.src = url;
-    const failed = new Promise<never>((_, reject) => video.addEventListener('error', () => reject(new Error(video.error?.message || 'decode error')), { once: true }));
+    const failed = new Promise<never>((_, reject) =>
+      video.addEventListener('error', () => reject(new Error(video.error?.message || 'decode error')), { once: true }),
+    );
     video.load();
     await Promise.race([once(video, 'loadedmetadata', 15_000), failed]);
     out.ok = true;
@@ -305,7 +358,10 @@ async function runEngine(engine: EngineId) {
   let runner: EngineRunner | null = null;
   try {
     const input = await storyInput();
-    runner = engine === 'remotion' ? await (await import('./remotion')).createRunner(input) : await (await import('./ours')).createRunner(input);
+    runner =
+      engine === 'remotion'
+        ? await (await import('./remotion')).createRunner(input)
+        : await (await import('./ours')).createRunner(input);
   } catch (e) {
     log(`${engine}: could not load: ${errorText(e)}`);
     await report('result', { engine, test: 'load', ok: false, error: errorText(e) });
@@ -335,13 +391,35 @@ async function runEngine(engine: EngineId) {
           void report('progress', { engine, percent: Math.round(p * 100), heapMB: heapMB() });
         }
       }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`The export did not finish in ${exportLimit} s; it reached ${Math.round(reached * 100)}%.`)), exportLimit * 1000)),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () =>
+            reject(
+              new Error(`The export did not finish in ${exportLimit} s; it reached ${Math.round(reached * 100)}%.`),
+            ),
+          exportLimit * 1000,
+        ),
+      ),
     ]);
     const file = await inspect(out.blob).catch((e) => ({ error: errorText(e) }));
-    const right = 'frames' in file && file.frames === FRAMES && Math.abs(file.duration - LENGTH) < 0.1 && file.width === 1080 && file.height === 1920;
-    log(`${engine}: exported ${(out.blob.size / 1e6).toFixed(1)} MB in ${(out.ms / 1000).toFixed(1)} s (${(LENGTH / (out.ms / 1000)).toFixed(2)}× real time)`);
+    const right =
+      'frames' in file &&
+      file.frames === FRAMES &&
+      Math.abs(file.duration - LENGTH) < 0.1 &&
+      file.width === 1080 &&
+      file.height === 1920;
+    log(
+      `${engine}: exported ${(out.blob.size / 1e6).toFixed(1)} MB in ${(out.ms / 1000).toFixed(1)} s (${(LENGTH / (out.ms / 1000)).toFixed(2)}× real time)`,
+    );
     await report('result', {
-      engine, test: 'export', ok: right, ms: Math.round(out.ms), realtime: +(LENGTH / (out.ms / 1000)).toFixed(2), bytes: out.blob.size, file, detail: out.detail,
+      engine,
+      test: 'export',
+      ok: right,
+      ms: Math.round(out.ms),
+      realtime: +(LENGTH / (out.ms / 1000)).toFixed(2),
+      bytes: out.blob.size,
+      file,
+      detail: out.detail,
     });
     return out.blob;
   });
@@ -350,10 +428,23 @@ async function runEngine(engine: EngineId) {
     await step('playback', async () => {
       const p = await playBack(exported, [15, 29.5]);
       log(`${engine}: plays back: ${p.ok ? `yes, ${p.duration} s` : `no (${p.error})`}`);
-      await report('result', { engine, test: 'playback', ok: p.ok && !p.error, width: p.width, height: p.height, duration: p.duration, error: p.error });
-      for (const f of p.frames) await report('frame', { engine, kind: 'mp4', frame: Math.round(f.time * 30), png: await dataUrl(f.png) });
+      await report('result', {
+        engine,
+        test: 'playback',
+        ok: p.ok && !p.error,
+        width: p.width,
+        height: p.height,
+        duration: p.duration,
+        error: p.error,
+      });
+      for (const f of p.frames)
+        await report('frame', { engine, kind: 'mp4', frame: Math.round(f.time * 30), png: await dataUrl(f.png) });
     });
-    if (http && wants('upload')) await fetch(`upload?name=${encodeURIComponent(`${label}-${engine}.mp4`)}`, { method: 'POST', body: exported }).catch(() => {});
+    if (http && wants('upload'))
+      await fetch(`upload?name=${encodeURIComponent(`${label}-${engine}.mp4`)}`, {
+        method: 'POST',
+        body: exported,
+      }).catch(() => {});
   }
 
   await step('stills', async () => {
@@ -362,7 +453,13 @@ async function runEngine(engine: EngineId) {
       const png = await r.still(frame);
       await report('frame', { engine, kind: 'still', frame, png: await dataUrl(png) });
     }
-    await report('result', { engine, test: 'stills', ok: true, ms: Math.round(performance.now() - t), frames: CHECK_FRAMES.length });
+    await report('result', {
+      engine,
+      test: 'stills',
+      ok: true,
+      ms: Math.round(performance.now() - t),
+      frames: CHECK_FRAMES.length,
+    });
   });
 
   await step('preview', async () => {
@@ -371,7 +468,9 @@ async function runEngine(engine: EngineId) {
     const smooth = watchFrames();
     const p = await r.preview(stage, previewSeconds);
     const screen = smooth.stop();
-    log(`${engine}: preview ${p.fps} fps, screen ${screen.hz} Hz, ${screen.late} late frames, worst gap ${screen.worstMs} ms`);
+    log(
+      `${engine}: preview ${p.fps} fps, screen ${screen.hz} Hz, ${screen.late} late frames, worst gap ${screen.worstMs} ms`,
+    );
     await report('result', { engine, test: 'preview', ok: true, ...p, screen });
   });
 
@@ -405,14 +504,18 @@ async function main() {
 }
 
 // Errors nobody caught are part of the result too.
-window.addEventListener('error', (e) => void report('page-error', { message: e.message, source: `${e.filename}:${e.lineno}` }));
+window.addEventListener(
+  'error',
+  (e) => void report('page-error', { message: e.message, source: `${e.filename}:${e.lineno}` }),
+);
 window.addEventListener('unhandledrejection', (e) => void report('page-error', { message: errorText(e.reason) }));
 
 if (auto) void main();
 else {
   const button = document.createElement('button');
   button.textContent = 'Run the bench';
-  button.style.cssText = 'margin:16px;padding:12px 20px;font:inherit;border-radius:8px;background:#38bdf8;color:#04121c';
+  button.style.cssText =
+    'margin:16px;padding:12px 20px;font:inherit;border-radius:8px;background:#38bdf8;color:#04121c';
   button.onclick = () => {
     button.remove();
     void main();

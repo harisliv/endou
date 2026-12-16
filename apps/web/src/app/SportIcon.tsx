@@ -40,7 +40,15 @@ export function SportIcon({ icon, label }: { icon: SportIconName; label: string 
           {glyph.marks.map((m, i) => {
             const paint = m.sport ? `var(--${m.sport}, currentColor)` : 'currentColor';
             if (m.kind === 'outline')
-              return <path key={i} d={m.d} fill={paint} stroke={w > ICON_STROKE ? paint : undefined} strokeWidth={w - ICON_STROKE} />;
+              return (
+                <path
+                  key={i}
+                  d={m.d}
+                  fill={paint}
+                  stroke={w > ICON_STROKE ? paint : undefined}
+                  strokeWidth={w - ICON_STROKE}
+                />
+              );
             return (
               <path
                 key={i}

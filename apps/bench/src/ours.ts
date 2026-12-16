@@ -29,7 +29,15 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
       return {
         blob: r.blob,
         ms: r.ms,
-        detail: { drawMs: +r.drawMs.toFixed(2), encodeMs: +r.encodeMs.toFixed(2), encoder: r.encoder, config: r.config, layers: r.layers, checks: r.checks, textOverflows: overflow },
+        detail: {
+          drawMs: +r.drawMs.toFixed(2),
+          encodeMs: +r.encodeMs.toFixed(2),
+          encoder: r.encoder,
+          config: r.config,
+          layers: r.layers,
+          checks: r.checks,
+          textOverflows: overflow,
+        },
       };
     },
     still: (frame) => renderStill(scene, frame),
@@ -45,7 +53,12 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
       const s = player.stats();
       player.dispose();
       host.replaceChildren();
-      return { fps: +(s.drawn / elapsed).toFixed(1), shown: s.drawn, seconds: +elapsed.toFixed(2), detail: { skipped: s.skipped, drawMs: +(s.drawMs / Math.max(1, s.drawn)).toFixed(2) } };
+      return {
+        fps: +(s.drawn / elapsed).toFixed(1),
+        shown: s.drawn,
+        seconds: +elapsed.toFixed(2),
+        detail: { skipped: s.skipped, drawMs: +(s.drawMs / Math.max(1, s.drawn)).toFixed(2) },
+      };
     },
   };
 }

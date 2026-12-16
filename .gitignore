@@ -13,3 +13,4 @@ dist-ssr
 *.local
 .DS_Store
 .claude/worktrees/
+lab/vendor/

@@ -52,7 +52,10 @@ async function call(method, url, body, timeoutMs = 120_000) {
   } catch {
     /* not JSON */
   }
-  if (!res.ok) throw new Error(`${method} ${url.replace(/\/session\/[^/]+/, '/session/…')} → ${res.status} ${(json?.value?.message ?? text).slice(0, 400)}`);
+  if (!res.ok)
+    throw new Error(
+      `${method} ${url.replace(/\/session\/[^/]+/, '/session/…')} → ${res.status} ${(json?.value?.message ?? text).slice(0, 400)}`,
+    );
   return json;
 }
 
@@ -67,7 +70,15 @@ const devices = readFileSync(LIST, 'utf8')
     // A line's own query settings win over the common ones (a slower engine's export limit, say).
     const q = new URLSearchParams(QUERY);
     for (const [k, v] of new URLSearchParams(query ?? '')) q.set(k, v);
-    return { label, device, os, browser, engines: engines || 'ours', limit: Number(limit || 240), query: q.toString().replaceAll('%2C', ',') };
+    return {
+      label,
+      device,
+      os,
+      browser,
+      engines: engines || 'ours',
+      limit: Number(limit || 240),
+      query: q.toString().replaceAll('%2C', ','),
+    };
   });
 
 // ---------- what the server already received ----------
@@ -96,7 +107,17 @@ async function runOne(d) {
   const ios = /^iphone|^ipad/i.test(d.device);
   const base = LOCAL_ID ? (ios ? 'http://bs-local.com:8799' : 'http://localhost:8799') : BASE;
   const url = `${base}/index.html?auto=1&label=${encodeURIComponent(d.label)}&engines=${d.engines}&${d.query}`;
-  const result = { ...d, url, sessionId: null, outcome: 'not started', reason: null, polled: 0, posted: 0, seconds: null, error: null };
+  const result = {
+    ...d,
+    url,
+    sessionId: null,
+    outcome: 'not started',
+    reason: null,
+    polled: 0,
+    posted: 0,
+    seconds: null,
+    error: null,
+  };
   const polled = [];
   let session = null;
   const t0 = Date.now();
@@ -122,7 +143,12 @@ async function runOne(d) {
     let created;
     for (let attempt = 1; ; attempt++) {
       try {
-        created = await call('POST', `${HUB}/session`, { capabilities: { alwaysMatch: caps, firstMatch: [{}] } }, 600_000);
+        created = await call(
+          'POST',
+          `${HUB}/session`,
+          { capabilities: { alwaysMatch: caps, firstMatch: [{}] } },
+          600_000,
+        );
         break;
       } catch (e) {
         if (attempt >= 2) throw e;
@@ -155,10 +181,16 @@ async function runOne(d) {
       }
       try {
         const v = (
-          await wd('POST', '/execute/sync', {
-            script: 'const b = window.__bench; if (!b) return null; const from = (arguments[0] || {})[b.page] || 0; return { page: b.page, msgs: b.log.slice(from), done: b.done, now: Date.now() };',
-            args: [Object.fromEntries(offsets)],
-          }, 60_000)
+          await wd(
+            'POST',
+            '/execute/sync',
+            {
+              script:
+                'const b = window.__bench; if (!b) return null; const from = (arguments[0] || {})[b.page] || 0; return { page: b.page, msgs: b.log.slice(from), done: b.done, now: Date.now() };',
+              args: [Object.fromEntries(offsets)],
+            },
+            60_000,
+          )
         ).value;
         errors = 0;
         // The phone's clock against this runner's, to place the page's own times on the session's video.
@@ -203,7 +235,9 @@ async function runOne(d) {
   } finally {
     if (session) {
       result.endedAt = Date.now();
-      await call('DELETE', `${HUB}/session/${session}`, undefined, 60_000).catch((e) => say(d.label, `end: ${e.message}`));
+      await call('DELETE', `${HUB}/session/${session}`, undefined, 60_000).catch((e) =>
+        say(d.label, `end: ${e.message}`),
+      );
       live.delete(session);
     }
   }
@@ -213,8 +247,15 @@ async function runOne(d) {
   const posted = serverMessages(d.label);
   const have = new Set(posted.map(key));
   const missing = polled.filter((m) => !have.has(key(m)));
-  if (missing.length) appendFileSync(join(OUT, 'results.jsonl'), missing.map((m) => JSON.stringify({ t: m.at, via: 'webdriver', ...m })).join('\n') + '\n');
-  writeFileSync(join(OUT, 'browserstack', `${d.label}-polled.jsonl`), polled.map((m) => JSON.stringify(m)).join('\n') + '\n');
+  if (missing.length)
+    appendFileSync(
+      join(OUT, 'results.jsonl'),
+      missing.map((m) => JSON.stringify({ t: m.at, via: 'webdriver', ...m })).join('\n') + '\n',
+    );
+  writeFileSync(
+    join(OUT, 'browserstack', `${d.label}-polled.jsonl`),
+    polled.map((m) => JSON.stringify(m)).join('\n') + '\n',
+  );
   result.polled = polled.length;
   // When the live preview started, on this runner's clock: the clip of the session's video is cut there.
   const previewStart = (msgs) => msgs.find((m) => m.id === 'phase' && m.phase === 'preview' && m.state === 'start');
@@ -241,9 +282,15 @@ async function runOne(d) {
   result.problems = problems;
 
   if (result.sessionId) {
-    await call('PUT', `${API}/sessions/${result.sessionId}.json`, { status: result.outcome, reason: (problems.join('; ') || 'bench done').slice(0, 250) }).catch((e) => say(d.label, `status: ${e.message}`));
+    await call('PUT', `${API}/sessions/${result.sessionId}.json`, {
+      status: result.outcome,
+      reason: (problems.join('; ') || 'bench done').slice(0, 250),
+    }).catch((e) => say(d.label, `status: ${e.message}`));
   }
-  say(d.label, `${result.outcome.toUpperCase()} in ${result.seconds} s (${result.posted} posted, ${result.polled} read over WebDriver)${problems.length ? `: ${problems.join('; ')}` : ''}`);
+  say(
+    d.label,
+    `${result.outcome.toUpperCase()} in ${result.seconds} s (${result.posted} posted, ${result.polled} read over WebDriver)${problems.length ? `: ${problems.join('; ')}` : ''}`,
+  );
   return result;
 }
 
@@ -275,11 +322,19 @@ async function details(r) {
       }
       await new Promise((ok) => setTimeout(ok, 10_000));
     }
-    for (const [name, url] of [['console', s.browser_console_logs_url], ['appium', s.appium_logs_url], ['selenium', s.logs]]) {
+    for (const [name, url] of [
+      ['console', s.browser_console_logs_url],
+      ['appium', s.appium_logs_url],
+      ['selenium', s.logs],
+    ]) {
       if (!url) continue;
       try {
-        const res = await fetch(url, { headers: /browserstack\.com\//.test(url) ? { Authorization: AUTH } : {}, signal: AbortSignal.timeout(30_000) });
-        if (res.ok) writeFileSync(join(OUT, 'browserstack', `${r.label}-${name}.log`), Buffer.from(await res.arrayBuffer()));
+        const res = await fetch(url, {
+          headers: /browserstack\.com\//.test(url) ? { Authorization: AUTH } : {},
+          signal: AbortSignal.timeout(30_000),
+        });
+        if (res.ok)
+          writeFileSync(join(OUT, 'browserstack', `${r.label}-${name}.log`), Buffer.from(await res.arrayBuffer()));
       } catch {
         /* a log that is not ready yet */
       }
@@ -307,7 +362,8 @@ await Promise.all(
     while (next < devices.length) {
       const d = devices[next++];
       // Sessions still running count at their hard limit, so the budget holds whatever they do.
-      const spent = results.reduce((a, r) => a + (r.seconds ?? 0), 0) + [...running.values()].reduce((a, x) => a + x, 0);
+      const spent =
+        results.reduce((a, r) => a + (r.seconds ?? 0), 0) + [...running.values()].reduce((a, x) => a + x, 0);
       if (spent + d.limit > BUDGET) {
         say(d.label, `skipped: ${spent} s spent or held of a ${BUDGET} s budget`);
         results.push({ ...d, outcome: 'skipped', problems: ['over the device-time budget'] });
@@ -324,7 +380,10 @@ await new Promise((r) => setTimeout(r, 10_000));
 await Promise.all(results.map(details));
 
 const total = results.reduce((a, r) => a + (r.bsSeconds ?? 0), 0);
-writeFileSync(join(OUT, 'browserstack', 'sessions.json'), JSON.stringify({ build: BUILD, totalSeconds: total, results }, null, 1));
+writeFileSync(
+  join(OUT, 'browserstack', 'sessions.json'),
+  JSON.stringify({ build: BUILD, totalSeconds: total, results }, null, 1),
+);
 let md = `### BrowserStack real devices (${BUILD})\n\n| target | device | outcome | BrowserStack time | why |\n|---|---|---|---|---|\n`;
 for (const r of results.sort((a, b) => a.label.localeCompare(b.label))) {
   md += `| ${r.label} | ${r.device} ${r.os} ${r.browser} | ${r.outcome} | ${r.bsSeconds ?? '–'} s | ${(r.problems ?? []).join('; ') || r.error || ''} |\n`;

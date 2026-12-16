@@ -7,7 +7,9 @@ const SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 export function decodePng(buf) {
   if (!buf.subarray(0, 8).equals(SIG)) throw new Error('not a PNG');
   let pos = 8;
-  let width = 0, height = 0, type = 0;
+  let width = 0,
+    height = 0,
+    type = 0;
   const idat = [];
   while (pos < buf.length) {
     const len = buf.readUInt32BE(pos);
@@ -17,7 +19,8 @@ export function decodePng(buf) {
       width = data.readUInt32BE(0);
       height = data.readUInt32BE(4);
       type = data[9];
-      if (data[8] !== 8 || (type !== 2 && type !== 6) || data[12] !== 0) throw new Error(`unsupported PNG (depth ${data[8]}, type ${type}, interlace ${data[12]})`);
+      if (data[8] !== 8 || (type !== 2 && type !== 6) || data[12] !== 0)
+        throw new Error(`unsupported PNG (depth ${data[8]}, type ${type}, interlace ${data[12]})`);
     } else if (tag === 'IDAT') idat.push(data);
     else if (tag === 'IEND') break;
     pos += 12 + len;
@@ -41,7 +44,9 @@ export function decodePng(buf) {
       else if (f === 3) v += (a + b) >> 1;
       else if (f === 4) {
         const p = a + b - c;
-        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        const pa = Math.abs(p - a),
+          pb = Math.abs(p - b),
+          pc = Math.abs(p - c);
         v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
       }
       cur[i] = v;
@@ -99,7 +104,12 @@ export function encodePng({ width, height, data }) {
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
   ihdr[9] = 2;
-  return Buffer.concat([SIG, chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 6 })), chunk('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([
+    SIG,
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw, { level: 6 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
 }
 
 /** Box-downscales RGBA by an integer factor. */
@@ -109,16 +119,23 @@ export function downscale(img, f) {
   const out = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      let r = 0, g = 0, b = 0;
+      let r = 0,
+        g = 0,
+        b = 0;
       for (let dy = 0; dy < f; dy++) {
         for (let dx = 0; dx < f; dx++) {
           const i = ((y * f + dy) * img.width + x * f + dx) * 4;
-          r += img.data[i]; g += img.data[i + 1]; b += img.data[i + 2];
+          r += img.data[i];
+          g += img.data[i + 1];
+          b += img.data[i + 2];
         }
       }
       const o = (y * w + x) * 4;
       const n = f * f;
-      out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255;
+      out[o] = r / n;
+      out[o + 1] = g / n;
+      out[o + 2] = b / n;
+      out[o + 3] = 255;
     }
   }
   return { width: w, height: h, data: out };
@@ -131,11 +148,15 @@ export function downscale(img, f) {
  *   mean     mean absolute difference per channel, 0–255
  */
 export function difference(a, b, tolerance = 16) {
-  if (a.width !== b.width || a.height !== b.height) return { pixels: 1, areas: 1, mean: 255, size: `${a.width}×${a.height} vs ${b.width}×${b.height}` };
+  if (a.width !== b.width || a.height !== b.height)
+    return { pixels: 1, areas: 1, mean: 255, size: `${a.width}×${a.height} vs ${b.width}×${b.height}` };
   const count = (p, q, tol) => {
-    let n = 0, sum = 0;
+    let n = 0,
+      sum = 0;
     for (let i = 0; i < p.data.length; i += 4) {
-      const d0 = Math.abs(p.data[i] - q.data[i]), d1 = Math.abs(p.data[i + 1] - q.data[i + 1]), d2 = Math.abs(p.data[i + 2] - q.data[i + 2]);
+      const d0 = Math.abs(p.data[i] - q.data[i]),
+        d1 = Math.abs(p.data[i + 1] - q.data[i + 1]),
+        d2 = Math.abs(p.data[i + 2] - q.data[i + 2]);
       sum += d0 + d1 + d2;
       if (d0 > tol || d1 > tol || d2 > tol) n++;
     }
@@ -150,18 +171,26 @@ export function difference(a, b, tolerance = 16) {
 export function sideBySide(a, b, f = 2, tolerance = 16) {
   const A = downscale(a, f);
   const B = a.width === b.width && a.height === b.height ? downscale(b, f) : A;
-  const w = A.width, h = A.height;
+  const w = A.width,
+    h = A.height;
   const out = new Uint8Array(w * 3 * h * 4);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       const put = (col, r, g, bl) => {
         const o = (y * w * 3 + col * w + x) * 4;
-        out[o] = r; out[o + 1] = g; out[o + 2] = bl; out[o + 3] = 255;
+        out[o] = r;
+        out[o + 1] = g;
+        out[o + 2] = bl;
+        out[o + 3] = 255;
       };
       put(0, A.data[i], A.data[i + 1], A.data[i + 2]);
       put(1, B.data[i], B.data[i + 1], B.data[i + 2]);
-      const d = Math.max(Math.abs(A.data[i] - B.data[i]), Math.abs(A.data[i + 1] - B.data[i + 1]), Math.abs(A.data[i + 2] - B.data[i + 2]));
+      const d = Math.max(
+        Math.abs(A.data[i] - B.data[i]),
+        Math.abs(A.data[i + 1] - B.data[i + 1]),
+        Math.abs(A.data[i + 2] - B.data[i + 2]),
+      );
       const grey = 255 - ((255 - (A.data[i] + A.data[i + 1] + A.data[i + 2]) / 3) >> 2);
       if (d > tolerance) put(2, 255, 0, 0);
       else put(2, grey, grey, grey);

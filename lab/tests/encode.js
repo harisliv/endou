@@ -5,7 +5,13 @@
 import { offerDownload, thumbnail, yieldNow } from '../shared/lab.js';
 import { WIDTH, HEIGHT, FPS, FRAMES } from '../shared/scene.js';
 import {
-  probeEncoders, pickH264Config, findH264Config, createMp4Encoder, describeCodec, isWebKit, EncoderStallError,
+  probeEncoders,
+  pickH264Config,
+  findH264Config,
+  createMp4Encoder,
+  describeCodec,
+  isWebKit,
+  EncoderStallError,
 } from '../shared/encode.js';
 
 export const meta = {
@@ -85,12 +91,14 @@ function mediaRecorderInfo() {
   const supported = {};
   for (const type of types) {
     try {
-      supported[type] = exists && typeof MediaRecorder.isTypeSupported === 'function' ? MediaRecorder.isTypeSupported(type) : false;
+      supported[type] =
+        exists && typeof MediaRecorder.isTypeSupported === 'function' ? MediaRecorder.isTypeSupported(type) : false;
     } catch {
       supported[type] = false;
     }
   }
-  const captureStream = typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
+  const captureStream =
+    typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function';
   return { exists, captureStream, supported };
 }
 
@@ -117,8 +125,14 @@ async function workerInfo(config) {
     worker = new Worker(url);
     return await new Promise((resolve) => {
       const timer = setTimeout(() => resolve({ error: 'The worker did not answer in 5 s' }), 5000);
-      worker.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
-      worker.onerror = (e) => { clearTimeout(timer); resolve({ error: e.message || 'The worker failed to start (blocked?)' }); };
+      worker.onmessage = (e) => {
+        clearTimeout(timer);
+        resolve(e.data);
+      };
+      worker.onerror = (e) => {
+        clearTimeout(timer);
+        resolve({ error: e.message || 'The worker failed to start (blocked?)' });
+      };
       worker.postMessage(config ? JSON.parse(JSON.stringify(config)) : null);
     });
   } catch (e) {
@@ -135,13 +149,16 @@ function heap() {
 }
 
 async function uaMemory() {
-  if (typeof performance.measureUserAgentSpecificMemory !== 'function') return { available: false, note: 'measureUserAgentSpecificMemory is missing' };
+  if (typeof performance.measureUserAgentSpecificMemory !== 'function')
+    return { available: false, note: 'measureUserAgentSpecificMemory is missing' };
   if (!self.crossOriginIsolated) return { available: false, note: 'needs a cross-origin isolated page' };
   try {
     let timer;
     const m = await Promise.race([
       performance.measureUserAgentSpecificMemory(),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('no answer in 5 s')), 5000); }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('no answer in 5 s')), 5000);
+      }),
     ]).finally(() => clearTimeout(timer));
     return { available: true, bytesMB: mb(m.bytes) };
   } catch (e) {
@@ -153,12 +170,20 @@ async function uaMemory() {
 
 function waitFor(target, event, ms) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { cleanup(); reject(new Error(`no ${event} in ${ms / 1000} s`)); }, ms);
-    const ok = () => { cleanup(); resolve(); };
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error(`no ${event} in ${ms / 1000} s`));
+    }, ms);
+    const ok = () => {
+      cleanup();
+      resolve();
+    };
     const bad = () => {
       cleanup();
       const err = target.error;
-      reject(new Error(err ? `media error ${err.code}${err.message ? `: ${err.message}` : ''}` : `error before ${event}`));
+      reject(
+        new Error(err ? `media error ${err.code}${err.message ? `: ${err.message}` : ''}` : `error before ${event}`),
+      );
     };
     const cleanup = () => {
       clearTimeout(timer);
@@ -190,7 +215,9 @@ async function checkPlayback(video, url, mimeType) {
     // A muted inline play() is allowed everywhere and wakes up decoders that wait for one (iOS).
     try {
       await Promise.race([video.play(), new Promise((resolve) => setTimeout(resolve, 3000))]);
-    } catch { /* seeking alone is enough on most browsers */ }
+    } catch {
+      /* seeking alone is enough on most browsers */
+    }
     video.pause();
     video.currentTime = SEEK_TO;
     await waitFor(video, 'seeked', 10_000);
@@ -236,7 +263,11 @@ function probeGrid(probe) {
   const levels = ['4.0', '4.2', '5.1'];
   for (const l of levels) head.append(el('th', 'font-weight:500;color:var(--muted);padding:0 4px 2px', l));
   table.append(head);
-  for (const [id, name] of [['high', 'High'], ['main', 'Main'], ['baseline', 'Base']]) {
+  for (const [id, name] of [
+    ['high', 'High'],
+    ['main', 'Main'],
+    ['baseline', 'Base'],
+  ]) {
     const tr = el('tr');
     tr.append(el('td', 'color:var(--muted);padding:1px 6px 1px 0', name));
     for (const l of levels) {
@@ -253,7 +284,11 @@ function probeGrid(probe) {
   }
   box.append(table);
   const others = el('div', 'display:flex;flex-wrap:wrap;gap:2px 10px');
-  for (const [family, name] of [['hevc', 'HEVC'], ['vp9', 'VP9'], ['av1', 'AV1']]) {
+  for (const [family, name] of [
+    ['hevc', 'HEVC'],
+    ['vp9', 'VP9'],
+    ['av1', 'AV1'],
+  ]) {
     const span = el('span', 'white-space:nowrap', `${name} `);
     for (const hw of ['prefer-hardware', 'no-preference']) {
       const row = probe.find((p) => p.family === family && p.hardwareAcceleration === hw);
@@ -290,28 +325,44 @@ export async function run({ panel }) {
   const config = await pickH264Config({ width: WIDTH, height: HEIGHT, fps: FPS, bitrate: BITRATE });
   results.mediaRecorder = mediaRecorderInfo();
   // With nothing picked, the worker is asked about plain Baseline 4.0, the most widely supported.
-  results.worker = await workerInfo(config ?? { codec: 'avc1.424028', width: WIDTH, height: HEIGHT, bitrate: BITRATE, framerate: FPS });
+  results.worker = await workerInfo(
+    config ?? { codec: 'avc1.424028', width: WIDTH, height: HEIGHT, bitrate: BITRATE, framerate: FPS },
+  );
   results.memory = { before: heap() };
 
   const sideMetrics = () => {
     const w = results.worker;
     const inWorker = !w.error && w.videoEncoder && w.h264 && w.frameFromOffscreenCanvas;
-    panel.metric('In a Worker', w.error ? 'can’t start'
-      : inWorker ? '✓ encode + canvas'
-        : !w.videoEncoder ? '✗ no VideoEncoder' : !w.h264 ? '✗ no H.264' : '✗ no OffscreenCanvas', inWorker ? 'good' : 'warn');
+    panel.metric(
+      'In a Worker',
+      w.error
+        ? 'can’t start'
+        : inWorker
+          ? '✓ encode + canvas'
+          : !w.videoEncoder
+            ? '✗ no VideoEncoder'
+            : !w.h264
+              ? '✗ no H.264'
+              : '✗ no OffscreenCanvas',
+      inWorker ? 'good' : 'warn',
+    );
     if (w.error) panel.log(`worker: ${w.error}`);
     const r = results.mediaRecorder;
     const s = r.supported;
-    panel.metric('MediaRecorder', r.exists
-      ? `mp4 ${mark(s['video/mp4;codecs=avc1'] || s['video/mp4'])} · webm ${mark(s['video/webm;codecs=vp9'])}`
-      : 'missing');
+    panel.metric(
+      'MediaRecorder',
+      r.exists
+        ? `mp4 ${mark(s['video/mp4;codecs=avc1'] || s['video/mp4'])} · webm ${mark(s['video/webm;codecs=vp9'])}`
+        : 'missing',
+    );
     panel.metric('H.264 configs', `${h264Ok} / ${h264.length}`, h264Ok ? 'good' : 'bad');
   };
 
   if (typeof VideoEncoder === 'undefined' || !config) {
-    results.reason = typeof VideoEncoder === 'undefined'
-      ? 'This browser has no WebCodecs VideoEncoder.'
-      : `No H.264 config is supported for ${WIDTH}×${HEIGHT} at ${FPS} fps.`;
+    results.reason =
+      typeof VideoEncoder === 'undefined'
+        ? 'This browser has no WebCodecs VideoEncoder.'
+        : `No H.264 config is supported for ${WIDTH}×${HEIGHT} at ${FPS} fps.`;
     panel.metric('H.264 encoder', 'none', 'bad');
     panel.metric('Verdict', 'needs native encoder', 'bad');
     sideMetrics();
@@ -365,7 +416,7 @@ export async function run({ panel }) {
     results.drawCallMs = Math.round(drawMs); // GPU canvases defer the real work to the snapshot, so this is often near 0
     results.firstFrameMs = Math.round(firstFrameMs);
     results.encodeFps = +(FRAMES / (encodeMs / 1000)).toFixed(1);
-    results.realtimeFactor = +((FRAMES / FPS) / (encodeMs / 1000)).toFixed(2);
+    results.realtimeFactor = +(FRAMES / FPS / (encodeMs / 1000)).toFixed(2);
     results.bytes = blob.size;
     results.sizeMB = mb(blob.size);
     results.bitrateMbps = +((blob.size * 8) / (FRAMES / FPS) / 1e6).toFixed(2);
@@ -376,14 +427,19 @@ export async function run({ panel }) {
 
     panel.metric('Progress', `${FRAMES} / ${FRAMES}`, 'good');
     panel.metric('Encode time', secs(encodeMs));
-    panel.metric('Speed', `${Math.round(results.encodeFps)} fps · ${results.realtimeFactor.toFixed(1)}×`,
-      results.realtimeFactor >= 2 ? 'good' : results.realtimeFactor >= 1 ? 'warn' : 'bad');
+    panel.metric(
+      'Speed',
+      `${Math.round(results.encodeFps)} fps · ${results.realtimeFactor.toFixed(1)}×`,
+      results.realtimeFactor >= 2 ? 'good' : results.realtimeFactor >= 1 ? 'warn' : 'bad',
+    );
     panel.metric('File', `${results.sizeMB} MB · ${results.bitrateMbps} Mbps`);
     const q = st.maxEncodeQueueSize ?? st.maxInFlight;
     panel.metric('Queue · in flight', `${st.maxEncodeQueueSize ?? '?'} · ${st.maxInFlight}`, q <= 8 ? 'good' : 'warn');
     const c = results.config;
     panel.log(`${c.codec} ${c.hardwareAcceleration}, ${c.bitrate / 1e6} Mbps ${c.bitrateMode}, ${c.latencyMode}`);
-    panel.log(`${results.mimeType}, ${st.packets} packets, ${st.keyFrames} keyframes, first frame ${results.firstFrameMs} ms`);
+    panel.log(
+      `${results.mimeType}, ${st.packets} packets, ${st.keyFrames} keyframes, first frame ${results.firstFrameMs} ms`,
+    );
   } catch (e) {
     results.error = String(e?.message ?? e);
     results.stalled = e instanceof EncoderStallError;
@@ -399,10 +455,14 @@ export async function run({ panel }) {
   if (results.memory.before) {
     // Chrome rounds performance.memory and refreshes it rarely, and the MP4's ArrayBuffer sits
     // mostly outside the JS heap, so this is a rough signal at best.
-    results.memory.note = 'performance.memory is coarse (bucketed, rarely refreshed) and leaves out most ArrayBuffer memory';
+    results.memory.note =
+      'performance.memory is coarse (bucketed, rarely refreshed) and leaves out most ArrayBuffer memory';
     panel.metric('JS heap', `${peakHeap} MB, coarse`);
   } else {
-    panel.metric('JS heap', results.memory.uaSpecific.available ? `${results.memory.uaSpecific.bytesMB} MB` : 'not exposed');
+    panel.metric(
+      'JS heap',
+      results.memory.uaSpecific.available ? `${results.memory.uaSpecific.bytesMB} MB` : 'not exposed',
+    );
   }
 
   // 3. Play it back.
@@ -420,10 +480,20 @@ export async function run({ panel }) {
     canvas.replaceWith(video);
     results.playback = await checkPlayback(video, url, enc.mimeType);
     const p = results.playback;
-    const wrong = [!p.sizeOk && 'size', !p.durationOk && 'length', !p.seeked && 'seek', !p.frameOk && 'frame'].filter(Boolean);
-    panel.metric('Playback', p.ok ? `✓ ${p.videoWidth}×${p.videoHeight}, ${p.duration} s` : `✗ ${p.error ? 'won’t play' : wrong.join(', ')}`, p.ok ? 'good' : 'bad');
+    const wrong = [!p.sizeOk && 'size', !p.durationOk && 'length', !p.seeked && 'seek', !p.frameOk && 'frame'].filter(
+      Boolean,
+    );
+    panel.metric(
+      'Playback',
+      p.ok ? `✓ ${p.videoWidth}×${p.videoHeight}, ${p.duration} s` : `✗ ${p.error ? 'won’t play' : wrong.join(', ')}`,
+      p.ok ? 'good' : 'bad',
+    );
     if (p.seeked) {
-      panel.metric('Frame at 29 s', p.frameAtSeek == null ? 'unreadable' : `${p.frameAtSeek} ${p.frameOk ? '✓' : `≠ ${EXPECTED_FRAME}`}`, p.frameOk ? 'good' : 'bad');
+      panel.metric(
+        'Frame at 29 s',
+        p.frameAtSeek == null ? 'unreadable' : `${p.frameAtSeek} ${p.frameOk ? '✓' : `≠ ${EXPECTED_FRAME}`}`,
+        p.frameOk ? 'good' : 'bad',
+      );
     }
     if (!p.ok) panel.log(`playback ${JSON.stringify({ ...p, thumbnail: undefined })}`);
 
@@ -476,7 +546,13 @@ async function highProfileCheck(ctx, canvas) {
       await enc.addCanvas(canvas, i);
     }
     const blob = await enc.finish();
-    return { ok: true, codec: config.codec, hardwareAcceleration: config.hardwareAcceleration, ms: Math.round(performance.now() - t0), bytes: blob.size };
+    return {
+      ok: true,
+      codec: config.codec,
+      hardwareAcceleration: config.hardwareAcceleration,
+      ms: Math.round(performance.now() - t0),
+      bytes: blob.size,
+    };
   } catch (e) {
     await enc?.cancel();
     return { ok: false, codec: config.codec, stalled: e instanceof EncoderStallError, error: String(e?.message ?? e) };

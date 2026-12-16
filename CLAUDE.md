@@ -15,7 +15,7 @@ Direction that shapes every change:
 
 ## Deployment
 
-Vercel project `endou` (production: https://endou.vercel.app; the old `en-ou-liv.vercel.app` 308-redirects there). GitHub: `harisliv/endou`. Strava's Authorization Callback Domain must match the domain users sign in on, and the webhook subscription points at `https://endou.vercel.app/api/strava/webhook`.
+Vercel project `endou` (production: https://endou.vercel.app; the old `en-ou-liv.vercel.app` 308-redirects there). GitHub: `harisliv/endou`. Strava's Authorization Callback Domain must match the domain users sign in on, and the webhook subscription points at `https://endou.vercel.app/api/strava/webhook`. The public domain is one value, `apps/web/site.json`; the move to endou.app is in `docs/launch/domain.md`, and what is left before the paid launch in `docs/launch/checklist.md`.
 
 ## Commands
 

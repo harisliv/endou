@@ -1,6 +1,7 @@
 // Who is here and where their activities come from: signed out (start screen), signed in without Strava
 // (Connect Strava step) or connected (activities through Convex). Dev's ?demo (and a preview link's) swaps in the made-up activities.
 
+import { webOrigin } from '../lib/site';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
@@ -53,7 +54,7 @@ const plain = <T,>(p: Promise<T>): Promise<T> =>
 export function useSession(): Session {
   const { user, client } = useAuth();
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const signOut = () => client?.signOut({ returnTo: location.origin + '/' });
+  const signOut = () => client?.signOut({ returnTo: webOrigin() + '/' });
   const begin = useMutation(api.strava.beginConnect);
   const ensure = useMutation(api.users.ensure);
   const strava = useQuery(api.strava.me, isAuthenticated ? {} : 'skip');
@@ -71,7 +72,7 @@ export function useSession(): Session {
   const connect = async (replace = false) => {
     try {
       await ensure();
-      const url = await begin({ redirectUri: `${location.origin}/auth/strava/callback`, replace });
+      const url = await begin({ redirectUri: `${webOrigin()}/auth/strava/callback`, replace });
       location.assign(url);
     } catch {
       toast.error(STRAVA_NOTICES.error);

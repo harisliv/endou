@@ -11,9 +11,24 @@ import { garminCredit, movingAt, type Activity, type Lap } from '@endou/core/mod
 import { ICON_STROKE, runnerPose } from '@endou/core/sportIcons';
 import { DEFAULT_EFFECTS, easeInOutQuad, easeOutCubic, totalsEffect, type Pose } from '@endou/core/story/effects';
 import { formatClock, formatDistance, formatPace } from '@endou/core/story/format';
-import { buildLapTimeline, lapFrameState, sessionFrame, type LapFrame, type LapTimeline } from '@endou/core/story/lapTimeline';
+import {
+  buildLapTimeline,
+  lapFrameState,
+  sessionFrame,
+  type LapFrame,
+  type LapTimeline,
+} from '@endou/core/story/lapTimeline';
 import { alpha, BODY_FONTS, dim, FONTS, onColor, type Theme } from '@endou/core/story/themes';
-import { FPS, HEIGHT, MAX_FRAMES, pacing, pointAt, WIDTH, type Beat, type StoryLength } from '@endou/core/story/timeline';
+import {
+  FPS,
+  HEIGHT,
+  MAX_FRAMES,
+  pacing,
+  pointAt,
+  WIDTH,
+  type Beat,
+  type StoryLength,
+} from '@endou/core/story/timeline';
 import { circlePath, linePath, roundRectPath, type Node, type Scene, type Text } from '../drawlist';
 import { pathAbs } from '../pathAbs';
 import { BOX_MARGIN, face, lineOfRuns, measure, textBox, type Run } from '../text';
@@ -84,8 +99,10 @@ function entrance(p: Pose, children: Node[], strength = 1): Node {
 }
 
 export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: LapTrackProps): Scene {
-  if (t.font !== 'grotesk' || t.body !== 'grotesk') throw new Error(`Theme ${t.id}: only Space Grotesk is bundled so far.`);
-  if (t.pattern !== 'plain' || t.glow || t.bg2 !== t.bg) throw new Error(`Theme ${t.id}: backdrops are not ported yet.`);
+  if (t.font !== 'grotesk' || t.body !== 'grotesk')
+    throw new Error(`Theme ${t.id}: only Space Grotesk is bundled so far.`);
+  if (t.pattern !== 'plain' || t.glow || t.bg2 !== t.bg)
+    throw new Error(`Theme ${t.id}: backdrops are not ported yet.`);
 
   const pc = pacing(length);
   const tl = buildLapTimeline(activity, pc);
@@ -118,18 +135,42 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
   const valueLine = (valueFace: string, valueSize: number, unitFace: string, unitSize: number, lineHeight: number) => {
     const above = base(valueFace, valueSize, lineHeight);
     const unitAbove = base(unitFace, unitSize, lineHeight);
-    return { baseline: Math.max(above, unitAbove), height: Math.max(above, unitAbove) + Math.max(lineHeight - above, lineHeight - unitAbove) };
+    return {
+      baseline: Math.max(above, unitAbove),
+      height: Math.max(above, unitAbove) + Math.max(lineHeight - above, lineHeight - unitAbove),
+    };
   };
 
   const ink = t.ink;
   const soft = dim(t, 0.6);
   const hrColor = (hr: number | null | undefined) => (hr ? hrZoneColor(hr, maxHr) : t.hr);
-  const effortColor = (lap: Lap) => (lap.role === 'main' ? t.accent : lap.role === 'rest' ? dim(t, 0.42) : dim(t, 0.75));
+  const effortColor = (lap: Lap) =>
+    lap.role === 'main' ? t.accent : lap.role === 'rest' ? dim(t, 0.42) : dim(t, 0.75);
   const lapName = (i: number) => (tl.numbers[i] === null ? 'REST' : `LAP ${tl.numbers[i]}`);
 
   /** Small caps in the body face: labels over numbers. */
-  const smallCaps = (text: string, o: { left: number; right: number; y: number; size?: number; tracking?: number; fill?: string; align?: 'left' | 'right' }): Text =>
-    textBox(text, { face: body('strong'), size: o.size ?? 24, tracking: o.tracking ?? 0.2, fill: o.fill ?? soft, left: o.left, right: o.right, y: o.y, align: o.align });
+  const smallCaps = (
+    text: string,
+    o: {
+      left: number;
+      right: number;
+      y: number;
+      size?: number;
+      tracking?: number;
+      fill?: string;
+      align?: 'left' | 'right';
+    },
+  ): Text =>
+    textBox(text, {
+      face: body('strong'),
+      size: o.size ?? 24,
+      tracking: o.tracking ?? 0.2,
+      fill: o.fill ?? soft,
+      left: o.left,
+      right: o.right,
+      y: o.y,
+      align: o.align,
+    });
 
   // ----- static text -----
   const work = tl.laps.filter((l) => l.role === 'main');
@@ -201,7 +242,14 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
       const width = lap.role === 'rest' ? lapLineW * 0.45 : lapLineW;
       children.push({ type: 'path', d: linePath(a, LINE_Y, b, LINE_Y), stroke: alpha(ink, 0.2), width, ...round });
       const done = Math.min(b, Math.max(a, now));
-      if (done > a) children.push({ type: 'path', d: linePath(a, LINE_Y, done, LINE_Y), stroke: lap.role === 'main' ? t.accent : ink, width, ...round });
+      if (done > a)
+        children.push({
+          type: 'path',
+          d: linePath(a, LINE_Y, done, LINE_Y),
+          stroke: lap.role === 'main' ? t.accent : ink,
+          width,
+          ...round,
+        });
     });
 
     const sceneIn = easeOutCubic(frame / SCENE_FADE);
@@ -213,29 +261,79 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
   const labelSize = fs(112);
   const clockSize = fs(132);
   // CSS: two spans of line height 120 px aligned on their baselines; the deeper baseline wins.
-  const headerBase = HEADER_ROW + Math.max(base(display('heavy'), labelSize, 120), base(display('bold'), clockSize, 120));
+  const headerBase =
+    HEADER_ROW + Math.max(base(display('heavy'), labelSize, 120), base(display('bold'), clockSize, 120));
 
   function header(frame: number, state: LapFrame): Node[] {
     const intro = state.phase === 'intro' || pc.beat === 'reveal';
     const labelIn = easeOutCubic(ramp(frame - (intro ? 0 : tl.frames[state.lap]), 0, 8));
     const nodes: Node[] = [
       // CSS: linear-gradient(180deg, bg, bg at 92% by 55%, clear by 100%) over the top 560 px.
-      { type: 'rect', x: 0, y: 0, w: WIDTH, h: 560, fill: { linear: [0, 0, 0, 560], stops: [[0, t.bg], [0.55, alpha(t.bg, 0.92)], [1, alpha(t.bg, 0)]] } },
-      smallCaps([TITLE, summary].filter(Boolean).join(' · '), { left: LEFT, right: 760, y: 210 + base(body('strong'), 28), size: 28, tracking: 0.18 }),
-      smallCaps(date, { left: 780, right: RIGHT, y: 210 + base(body('strong'), 28), size: 28, tracking: 0.18, align: 'right' }),
+      {
+        type: 'rect',
+        x: 0,
+        y: 0,
+        w: WIDTH,
+        h: 560,
+        fill: {
+          linear: [0, 0, 0, 560],
+          stops: [
+            [0, t.bg],
+            [0.55, alpha(t.bg, 0.92)],
+            [1, alpha(t.bg, 0)],
+          ],
+        },
+      },
+      smallCaps([TITLE, summary].filter(Boolean).join(' · '), {
+        left: LEFT,
+        right: 760,
+        y: 210 + base(body('strong'), 28),
+        size: 28,
+        tracking: 0.18,
+      }),
+      smallCaps(date, {
+        left: 780,
+        right: RIGHT,
+        y: 210 + base(body('strong'), 28),
+        size: 28,
+        tracking: 0.18,
+        align: 'right',
+      }),
       {
         type: 'group',
         y: (1 - labelIn) * 18,
         opacity: labelIn,
         children: [
           textBox(intro ? TITLE.split(' ')[0] : lapName(state.lap), {
-            face: display('heavy'), size: labelSize, fill: intro ? ink : effortColor(tl.laps[state.lap]), left: LEFT, right: 560, y: headerBase,
+            face: display('heavy'),
+            size: labelSize,
+            fill: intro ? ink : effortColor(tl.laps[state.lap]),
+            left: LEFT,
+            right: 560,
+            y: headerBase,
           }),
         ],
       },
-      textBox(formatClock(movingAt(activity, state.t), hours), { face: display('bold'), size: clockSize, fill: ink, left: 580, right: RIGHT, y: headerBase, align: 'right' }),
+      textBox(formatClock(movingAt(activity, state.t), hours), {
+        face: display('bold'),
+        size: clockSize,
+        fill: ink,
+        left: 580,
+        right: RIGHT,
+        y: headerBase,
+        align: 'right',
+      }),
     ];
-    if (credit) nodes.push(smallCaps(credit, { left: LEFT, right: RIGHT, y: 392 + base(body('strong'), 24), tracking: 0.12, fill: dim(t, 0.65) }));
+    if (credit)
+      nodes.push(
+        smallCaps(credit, {
+          left: LEFT,
+          right: RIGHT,
+          y: 392 + base(body('strong'), 24),
+          tracking: 0.12,
+          fill: dim(t, 0.65),
+        }),
+      );
     return nodes;
   }
 
@@ -247,7 +345,9 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
   const chipH = Math.max(chipBase - base(display('bold'), chipNo) + chipNo * LINE, chipClock * LINE) + 24;
 
   function chips(frame: number): Node[] {
-    const done = tl.laps.map((lap, i) => ({ lap, i })).filter(({ lap, i }) => frame >= tl.frames[i + 1] && lap.role === 'main');
+    const done = tl.laps
+      .map((lap, i) => ({ lap, i }))
+      .filter(({ lap, i }) => frame >= tl.frames[i + 1] && lap.role === 'main');
     const shown = done.slice(-3);
     const out: Node[] = [];
     let right = RIGHT;
@@ -268,8 +368,14 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
         opacity: v,
         children: [
           { type: 'rect', x, y: top, w, h: chipH, r: chipH / 2, fill: alpha(t.bg, 0.72) },
-          { type: 'path', d: roundRectPath(x + 1, top + 1, w - 2, chipH - 2, chipH / 2 - 1), stroke: dim(t, 0.12), width: 2 },
-          ...lineOfRuns(runs, { left: x + 22, right: x + 22 + inner / (1 - BOX_MARGIN) + 1, y: top + 12 + chipBase }).nodes,
+          {
+            type: 'path',
+            d: roundRectPath(x + 1, top + 1, w - 2, chipH - 2, chipH / 2 - 1),
+            stroke: dim(t, 0.12),
+            width: 2,
+          },
+          ...lineOfRuns(runs, { left: x + 22, right: x + 22 + inner / (1 - BOX_MARGIN) + 1, y: top + 12 + chipBase })
+            .nodes,
         ],
       });
       right = x - 14;
@@ -292,7 +398,21 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
     const rest = lap.role === 'rest';
     const nodes: Node[] = [
       // CSS: linear-gradient(0deg, bg, bg at 92% by 60%, clear by 100%) from the bottom edge up to 1230.
-      { type: 'rect', x: 0, y: PANEL, w: WIDTH, h: HEIGHT - PANEL, fill: { linear: [0, HEIGHT, 0, PANEL], stops: [[0, t.bg], [0.6, alpha(t.bg, 0.92)], [1, alpha(t.bg, 0)]] } },
+      {
+        type: 'rect',
+        x: 0,
+        y: PANEL,
+        w: WIDTH,
+        h: HEIGHT - PANEL,
+        fill: {
+          linear: [0, HEIGHT, 0, PANEL],
+          stops: [
+            [0, t.bg],
+            [0.6, alpha(t.bg, 0.92)],
+            [1, alpha(t.bg, 0)],
+          ],
+        },
+      },
     ];
 
     // Row A. CSS: two blocks with their bottoms aligned. The right one's value line holds a unit, which
@@ -306,7 +426,14 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
     const pace = formatPace('run', lap.avgSpeed);
     nodes.push(
       smallCaps(rest ? 'RESTING' : 'LAP TIME', { left: LEFT, right: 520, y: leftTop + capsBase }),
-      textBox(formatClock(state.t - lap.start), { face: display('bold'), size: bigSize, fill: ink, left: LEFT, right: 520, y: leftTop + capsH + base(display('bold'), bigSize, 112) }),
+      textBox(formatClock(state.t - lap.start), {
+        face: display('bold'),
+        size: bigSize,
+        fill: ink,
+        left: LEFT,
+        right: 520,
+        y: leftTop + capsH + base(display('bold'), bigSize, 112),
+      }),
       smallCaps('LAP PACE', { left: 540, right: RIGHT, y: rightTop + capsBase, align: 'right' }),
       ...lineOfRuns(
         [
@@ -327,7 +454,13 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
       ...lineOfRuns(
         [
           { text: rest ? '—' : String(Math.round(lapDist)), face: display('bold'), size: midSize, fill: ink },
-          { text: rest ? '' : `/ ${Math.round(lap.distance)} m`, face: display('medium'), size: midUnit, fill: soft, gap: 8 },
+          {
+            text: rest ? '' : `/ ${Math.round(lap.distance)} m`,
+            face: display('medium'),
+            size: midUnit,
+            fill: soft,
+            gap: 8,
+          },
         ],
         { left: LEFT, right: 640, y: midBase },
       ).nodes,
@@ -351,7 +484,10 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
       const cx = line.left - 12 - 20;
       const cy = rowB + capsH + mid.height / 2;
       nodes.push({
-        type: 'group', x: cx, y: cy, scale: (40 / 24) * beat,
+        type: 'group',
+        x: cx,
+        y: cy,
+        scale: (40 / 24) * beat,
         children: [{ type: 'group', x: -12, y: -12, children: [{ type: 'path', d: HEART, fill: hrColor(hr) }] }],
       });
     }
@@ -377,7 +513,11 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
         nodes.push({ type: 'rect', x, y: bottom - h, w, h, r: 4, fill: dim(t, 0.14) });
         if (done) nodes.push({ type: 'rect', x, y: bottom - h, w, h, r: 4, fill: effortColor(l) });
         else if (current && state.u > 0) {
-          nodes.push({ type: 'group', clip: { rect: [x, bottom - h, w, h, 4] }, children: [{ type: 'rect', x, y: bottom - h, w: w * state.u, h, fill: effortColor(l) }] });
+          nodes.push({
+            type: 'group',
+            clip: { rect: [x, bottom - h, w, h, 4] },
+            children: [{ type: 'rect', x, y: bottom - h, w: w * state.u, h, fill: effortColor(l) }],
+          });
         }
         x += w + gap;
       });
@@ -398,11 +538,16 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
     };
   }
 
-  const numbered = tl.laps.map((lap, i) => ({ lap, n: tl.numbers[i] })).filter((r): r is { lap: Lap; n: number } => r.n !== null);
+  const numbered = tl.laps
+    .map((lap, i) => ({ lap, n: tl.numbers[i] }))
+    .filter((r): r is { lap: Lap; n: number } => r.n !== null);
   let rows = numbered.length > 14 ? numbered.filter((r) => r.lap.role === 'main') : numbered;
   const hidden = rows.length > 14 ? rows.length - 13 : 0;
   if (hidden) rows = rows.slice(0, 13);
-  const best = work.length > 1 ? numbered.filter((r) => r.lap.role === 'main').reduce((a, b) => (b.lap.avgSpeed > a.lap.avgSpeed ? b : a)).n : null;
+  const best =
+    work.length > 1
+      ? numbered.filter((r) => r.lap.role === 'main').reduce((a, b) => (b.lap.avgSpeed > a.lap.avgSpeed ? b : a)).n
+      : null;
   const rowH = Math.min(64, Math.floor(800 / (rows.length + (hidden ? 1 : 0))));
   const rowFont = Math.round(rowH * 0.72);
   const statSize = fs(96);
@@ -415,12 +560,21 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
     // CSS: a column from 250 px down, each item under the last.
     let y = 250;
     nodes.push(
-      entrance(appear(6), [smallCaps(`${TITLE} · MOVING TIME`, { left: LEFT, right: RIGHT, y: y + base(body('strong'), 28), size: 28 })]),
+      entrance(appear(6), [
+        smallCaps(`${TITLE} · MOVING TIME`, { left: LEFT, right: RIGHT, y: y + base(body('strong'), 28), size: 28 }),
+      ]),
     );
     y += 28 * LINE;
     nodes.push(
       entrance(appear(6), [
-        textBox(formatClock(activity.moving * countUp(6), hours), { face: display('heavy'), size: totalSize, fill: ink, left: LEFT, right: RIGHT, y: y + base(display('heavy'), totalSize, 210) }),
+        textBox(formatClock(activity.moving * countUp(6), hours), {
+          face: display('heavy'),
+          size: totalSize,
+          fill: ink,
+          left: LEFT,
+          right: RIGHT,
+          y: y + base(display('heavy'), totalSize, 210),
+        }),
       ]),
     );
     y += 210;
@@ -435,9 +589,16 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
     const stat = valueLine(display('bold'), statSize, display('medium'), statUnit, 100);
     const dist = formatDistance(activity.distance * countUp(12));
     const stats: { label: string; value: string; unit: string; color: string; delay: number }[] = [];
-    if (activity.distance > 0) stats.push({ label: 'DISTANCE', value: dist.value, unit: dist.unit, color: ink, delay: 12 });
+    if (activity.distance > 0)
+      stats.push({ label: 'DISTANCE', value: dist.value, unit: dist.unit, color: ink, delay: 12 });
     if (showHr && activity.avgHr !== null) {
-      stats.push({ label: 'AVG HR', value: String(Math.round(activity.avgHr * countUp(16))), unit: 'bpm', color: hrColor(activity.avgHr), delay: 16 });
+      stats.push({
+        label: 'AVG HR',
+        value: String(Math.round(activity.avgHr * countUp(16))),
+        unit: 'bpm',
+        color: hrColor(activity.avgHr),
+        delay: 16,
+      });
     }
     const widths = stats.map((s) =>
       Math.max(
@@ -479,9 +640,21 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
       const showLapHr = showHr && lap.avgHr !== null;
       let right = RIGHT - (showLapHr ? hrW + 20 : 0);
       const cells: Node[] = [
-        textBox(`L${n}`, { face: noFace, size: noSize, fill: effortColor(lap), left: LEFT, right: LEFT + rowFont * 2.4 + 4, y: y + cellBase(noFace, noSize) }),
+        textBox(`L${n}`, {
+          face: noFace,
+          size: noSize,
+          fill: effortColor(lap),
+          left: LEFT,
+          right: LEFT + rowFont * 2.4 + 4,
+          y: y + cellBase(noFace, noSize),
+        }),
         textBox(formatClock(lap.end - lap.start), {
-          face: noFace, size: noSize, fill: ink, left: LEFT + rowFont * 2.4 + 20, right: LEFT + rowFont * 5.6 + 24, y: y + cellBase(noFace, noSize),
+          face: noFace,
+          size: noSize,
+          fill: ink,
+          left: LEFT + rowFont * 2.4 + 20,
+          right: LEFT + rowFont * 5.6 + 24,
+          y: y + cellBase(noFace, noSize),
         }),
       ];
       if (n === best) {
@@ -493,19 +666,42 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
           type: 'group',
           children: [
             { type: 'rect', x: bx, y: by, w: bw, h: bh, r: bh / 2, fill: t.accent },
-            { type: 'text', text: 'BEST', x: bx + 12, y: by + 2 + base(body('strong'), bestSize), size: bestSize, face: body('strong'), fill: onColor(t.accent), tracking: 0.15, box: [bx, bx + bw] },
+            {
+              type: 'text',
+              text: 'BEST',
+              x: bx + 12,
+              y: by + 2 + base(body('strong'), bestSize),
+              size: bestSize,
+              face: body('strong'),
+              fill: onColor(t.accent),
+              tracking: 0.15,
+              box: [bx, bx + bw],
+            },
           ],
         });
         right = bx - 20;
       }
       cells.push(
         textBox(`${Math.round(lap.distance)} m · ${pace.value}${pace.unit}`, {
-          face: body('regular'), size: detailSize, fill: dim(t, 0.72), left: LEFT + rowFont * 5.6 + 40, right, y: y + cellBase(body('regular'), detailSize),
+          face: body('regular'),
+          size: detailSize,
+          fill: dim(t, 0.72),
+          left: LEFT + rowFont * 5.6 + 40,
+          right,
+          y: y + cellBase(body('regular'), detailSize),
         }),
       );
       if (showLapHr) {
         cells.push(
-          textBox(String(lap.avgHr), { face: BODY_BOLD, size: detailSize, fill: hrColor(lap.avgHr), left: RIGHT - hrW - 4, right: RIGHT, y: y + cellBase(BODY_BOLD, detailSize), align: 'right' }),
+          textBox(String(lap.avgHr), {
+            face: BODY_BOLD,
+            size: detailSize,
+            fill: hrColor(lap.avgHr),
+            left: RIGHT - hrW - 4,
+            right: RIGHT,
+            y: y + cellBase(BODY_BOLD, detailSize),
+            align: 'right',
+          }),
         );
       }
       cells.push({ type: 'rect', x: LEFT, y: y + rowH - 2, w: RIGHT - LEFT, h: 2, fill: dim(t, 0.1) });
@@ -515,7 +711,14 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
     if (hidden > 0) {
       nodes.push(
         entrance(appear(50), [
-          textBox(`+${hidden} more laps`, { face: body('regular'), size: 26, fill: dim(t, 0.5), left: LEFT, right: RIGHT, y: y + (rowH - 26 * LINE) / 2 + base(body('regular'), 26) }),
+          textBox(`+${hidden} more laps`, {
+            face: body('regular'),
+            size: 26,
+            fill: dim(t, 0.5),
+            left: LEFT,
+            right: RIGHT,
+            y: y + (rowH - 26 * LINE) / 2 + base(body('regular'), 26),
+          }),
         ]),
       );
     }
@@ -524,7 +727,15 @@ export function lapTrackScene({ activity, theme: t, maxHr, showHr, length }: Lap
     const parts = ['Made with endou', activity.source.from === 'strava' ? 'Powered by Strava' : null].filter(Boolean);
     const creditTop = HEIGHT - 300 - 36;
     nodes.push(
-      textBox(parts.join(' · '), { face: body('regular'), size: 24, fill: soft, left: LEFT, right: RIGHT, y: creditTop + base(body('regular'), 24, 36), align: 'center' }),
+      textBox(parts.join(' · '), {
+        face: body('regular'),
+        size: 24,
+        fill: soft,
+        left: LEFT,
+        right: RIGHT,
+        y: creditTop + base(body('regular'), 24, 36),
+        align: 'center',
+      }),
     );
     return nodes;
   }

@@ -11,7 +11,8 @@ import { createBackend, loadCanvasKit, WASM_RAW_BYTES } from '../shared/canvaski
 export const meta = {
   id: 'canvaskit',
   title: 'Drawing with CanvasKit (Skia)',
-  blurb: 'Draws all 900 frames of the test story with Skia, the engine behind Chrome and Android, downloaded as a 3 MB WebAssembly file, to see if it is fast and looks the same on every phone.',
+  blurb:
+    'Draws all 900 frames of the test story with Skia, the engine behind Chrome and Android, downloaded as a 3 MB WebAssembly file, to see if it is fast and looks the same on every phone.',
 };
 
 const STORY_MS = (FRAMES / FPS) * 1000;
@@ -43,7 +44,9 @@ export async function run({ panel, base, all }) {
       'Why',
       cspBlocked
         ? "The page's Content-Security-Policy blocks WebAssembly (script-src needs 'wasm-unsafe-eval')"
-        : reason.length > 140 ? reason.slice(0, 140) + '…' : reason,
+        : reason.length > 140
+          ? reason.slice(0, 140) + '…'
+          : reason,
       'bad',
     );
     panel.log('CanvasKit failed to load:', reason);
@@ -80,10 +83,7 @@ export async function run({ panel, base, all }) {
       backend = await createBackend({ base });
     }
     if (msaaTrial.on && msaaTrial.off) {
-      panel.metric(
-        'MSAA on / off (p50)',
-        `${msaaTrial.on.p50} / ${msaaTrial.off.p50} ms → ${msaaTrial.picked}`,
-      );
+      panel.metric('MSAA on / off (p50)', `${msaaTrial.on.p50} / ${msaaTrial.off.p50} ms → ${msaaTrial.picked}`);
     }
   }
   const features = backend.features;
@@ -188,14 +188,19 @@ export async function run({ panel, base, all }) {
       if (f === 450) features.videoFrameFromCanvas = videoFrameCheck(backend);
       const px = backend.readPixels();
       if (CHECK_FRAMES.includes(f)) checksums[f] = checksum(px);
-      if (THUMB_FRAMES.includes(f)) thumbs[f] = thumbnail({ data: px, width: backend.canvas.width, height: backend.canvas.height });
+      if (THUMB_FRAMES.includes(f))
+        thumbs[f] = thumbnail({ data: px, width: backend.canvas.width, height: backend.canvas.height });
       await yieldNow();
     }
     results.checksums = checksums;
     results.thumbs = thumbs;
     showThumbs(panel.stage, thumbs);
     const vf = features.videoFrameFromCanvas;
-    panel.metric('VideoFrame from canvas', vf === true ? 'Has the frame' : String(vf), vf === true ? 'good' : vf === 'VideoFrame not supported' ? 'warn' : 'bad');
+    panel.metric(
+      'VideoFrame from canvas',
+      vf === true ? 'Has the frame' : String(vf),
+      vf === true ? 'good' : vf === 'VideoFrame not supported' ? 'warn' : 'bad',
+    );
 
     // ---- 7. Live preview: requestAnimationFrame, drawing the frame for the elapsed time ----
     panel.status('Live preview for 5 s…');
@@ -209,7 +214,11 @@ export async function run({ panel, base, all }) {
     );
     const vfp = results.preview.videoFrameAfterPresent;
     if (vfp !== undefined) {
-      panel.metric('VideoFrame after shown', vfp === true ? 'Has the frame' : String(vfp), vfp === true ? 'good' : 'bad');
+      panel.metric(
+        'VideoFrame after shown',
+        vfp === true ? 'Has the frame' : String(vfp),
+        vfp === true ? 'good' : 'bad',
+      );
     }
 
     results.gpu = backend.stats();
@@ -265,10 +274,15 @@ export async function run({ panel, base, all }) {
   results.compare = compare;
 
   results.heap = heap;
-  panel.metric('Wasm memory, 900 frames', `${mb(heap.before)} → ${mb(heap.after)}`, heap.after > heap.before * 1.5 ? 'warn' : undefined);
+  panel.metric(
+    'Wasm memory, 900 frames',
+    `${mb(heap.before)} → ${mb(heap.after)}`,
+    heap.after > heap.before * 1.5 ? 'warn' : undefined,
+  );
   panel.log('Heap (bytes):', heap);
   panel.log('Checksums GPU:', results.checksums, results.cpu?.checksums ? 'CPU:' : '', results.cpu?.checksums ?? '');
-  if (results.gpu) panel.log('Objects created/deleted:', results.gpu.created, results.gpu.deleted, 'cached:', results.gpu.cached);
+  if (results.gpu)
+    panel.log('Objects created/deleted:', results.gpu.created, results.gpu.deleted, 'cached:', results.gpu.cached);
   results.objects = results.gpu ?? null;
   delete results.gpu;
   return results;
@@ -406,16 +420,23 @@ function preview(backend, stage) {
       const elapsed = now - start;
       if (elapsed >= PREVIEW_MS) {
         const secs = elapsed / 1000;
-        const result = { fps: +(drawn / secs).toFixed(1), dropped, rafFps: +(rafs / secs).toFixed(1), drawMs: stats(drawTimes) };
+        const result = {
+          fps: +(drawn / secs).toFixed(1),
+          dropped,
+          rafFps: +(rafs / secs).toFixed(1),
+          drawMs: stats(drawTimes),
+        };
         // Draw frame 450 and let the page present it, then check a VideoFrame still gets it
         // (a WebGL canvas without preserveDrawingBuffer is cleared after it is shown).
         backend.draw(sceneAt(450));
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          result.videoFrameAfterPresent = videoFrameCheck(backend);
-          wrap.remove();
-          canvas.style.cssText = '';
-          resolve(result);
-        }));
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            result.videoFrameAfterPresent = videoFrameCheck(backend);
+            wrap.remove();
+            canvas.style.cssText = '';
+            resolve(result);
+          }),
+        );
         return;
       }
       const f = Math.floor((elapsed / 1000) * FPS) % FRAMES;

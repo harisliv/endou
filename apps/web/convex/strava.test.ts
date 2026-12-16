@@ -229,6 +229,7 @@ describe('Strava reads', () => {
         sportType: 'Run',
         start: '2026-10-14T07:00:00Z',
         elapsed: 60,
+        moving: 60,
         distance: 200,
         startLatLng: [1, 2],
         endLatLng: null,
@@ -294,6 +295,7 @@ describe('disconnect, deauthorize, delete', () => {
       storyLength: 20,
       maxHr: 190,
       favorites: [],
+      mapNames: null,
       effects: null,
       weather: null,
     });

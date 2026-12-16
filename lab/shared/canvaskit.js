@@ -76,7 +76,12 @@ function watchWasm() {
       }
     };
   }
-  return { seen, restore: () => { if (typeof original === 'function') W.instantiateStreaming = original; } };
+  return {
+    seen,
+    restore: () => {
+      if (typeof original === 'function') W.instantiateStreaming = original;
+    },
+  };
 }
 
 /**
@@ -88,7 +93,9 @@ async function withWasmBytes(wasmUrl, bytes, fn) {
   globalThis.fetch = (input, init) => {
     const url = typeof input === 'string' ? input : input?.url;
     if (url && new URL(url, location.href).href === wasmUrl) {
-      return Promise.resolve(new Response(bytes.slice(0), { status: 200, headers: { 'Content-Type': 'application/wasm' } }));
+      return Promise.resolve(
+        new Response(bytes.slice(0), { status: 200, headers: { 'Content-Type': 'application/wasm' } }),
+      );
     }
     return realFetch(input, init);
   };
@@ -117,9 +124,12 @@ async function load(dir) {
     const watch = watchWasm();
     try {
       CK = await init({ locateFile });
-      info.path = watch.seen.streaming === true ? 'instantiateStreaming'
-        : watch.seen.streaming === false ? `ArrayBuffer fallback (streaming failed: ${watch.seen.streamingError})`
-        : 'ArrayBuffer (no instantiateStreaming)';
+      info.path =
+        watch.seen.streaming === true
+          ? 'instantiateStreaming'
+          : watch.seen.streaming === false
+            ? `ArrayBuffer fallback (streaming failed: ${watch.seen.streamingError})`
+            : 'ArrayBuffer (no instantiateStreaming)';
     } catch (e) {
       info.attempts.push({ path: 'streaming', error: errText(e), streamingError: watch.seen.streamingError });
     } finally {
@@ -165,7 +175,11 @@ async function load(dir) {
 
 /** Loads CanvasKit once per page. Rejects with the real error (and `err.loadInfo`). */
 export function loadCanvasKit(base) {
-  if (!libPromise) libPromise = load(vendorDir(base)).catch((e) => { libPromise = null; throw e; });
+  if (!libPromise)
+    libPromise = load(vendorDir(base)).catch((e) => {
+      libPromise = null;
+      throw e;
+    });
   return libPromise;
 }
 
@@ -173,11 +187,16 @@ let fontPromise = null;
 function loadFontBytes(base) {
   if (!fontPromise) {
     const root = base ? new URL(base, location.href) : new URL('../', import.meta.url);
-    fontPromise = Promise.all([400, 700].map(async (w) => {
-      const res = await fetch(new URL(FONT.files[w], root).href);
-      if (!res.ok) throw new Error(`HTTP ${res.status} for ${FONT.files[w]}`);
-      return res.arrayBuffer();
-    })).catch((e) => { fontPromise = null; throw e; });
+    fontPromise = Promise.all(
+      [400, 700].map(async (w) => {
+        const res = await fetch(new URL(FONT.files[w], root).href);
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${FONT.files[w]}`);
+        return res.arrayBuffer();
+      }),
+    ).catch((e) => {
+      fontPromise = null;
+      throw e;
+    });
   }
   return fontPromise;
 }
@@ -236,8 +255,13 @@ function parseHex(hex) {
  */
 export async function createBackend(opts = {}) {
   const {
-    width = WIDTH, height = HEIGHT, base, surface: wantSurface = 'gpu',
-    preserveDrawingBuffer = true, msaa = true, gpuCacheBytes = GPU_CACHE_BYTES,
+    width = WIDTH,
+    height = HEIGHT,
+    base,
+    surface: wantSurface = 'gpu',
+    preserveDrawingBuffer = true,
+    msaa = true,
+    gpuCacheBytes = GPU_CACHE_BYTES,
   } = opts;
   const { CK, info: loadInfo } = await loadCanvasKit(base);
   const t0 = performance.now();
@@ -272,7 +296,10 @@ export async function createBackend(opts = {}) {
   let gl = null;
   if (wantSurface === 'gpu') {
     try {
-      glHandle = CK.GetWebGLContext(canvas, { preserveDrawingBuffer: preserveDrawingBuffer ? 1 : 0, antialias: msaa ? 1 : 0 });
+      glHandle = CK.GetWebGLContext(canvas, {
+        preserveDrawingBuffer: preserveDrawingBuffer ? 1 : 0,
+        antialias: msaa ? 1 : 0,
+      });
       if (!glHandle || glHandle < 0) throw new Error('WebGL context could not be created');
       grContext = CK.MakeWebGLContext(glHandle);
       if (!grContext) throw new Error('Skia could not create a GrDirectContext on WebGL');
@@ -282,7 +309,8 @@ export async function createBackend(opts = {}) {
       if (!surface) throw new Error('Skia could not create a WebGL surface');
       gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
       features.surface = 'gpu';
-      features.webgl = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext ? 'WebGL 2' : 'WebGL 1';
+      features.webgl =
+        typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext ? 'WebGL 2' : 'WebGL 1';
       try {
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
         features.renderer = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
@@ -311,7 +339,8 @@ export async function createBackend(opts = {}) {
   }
   if (!surface) {
     surface = CK.MakeSWCanvasSurface(canvas);
-    if (!surface) throw new Error(`CanvasKit could not make a surface (${features.gpuError ?? 'software surface failed'})`);
+    if (!surface)
+      throw new Error(`CanvasKit could not make a surface (${features.gpuError ?? 'software surface failed'})`);
     features.surface = 'cpu';
     features.webgl = 'none';
   }
@@ -320,7 +349,13 @@ export async function createBackend(opts = {}) {
 
   // The test photo, uploaded once.
   const photo = CK.MakeImage(
-    { width: IMAGE.width, height: IMAGE.height, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB },
+    {
+      width: IMAGE.width,
+      height: IMAGE.height,
+      colorType: CK.ColorType.RGBA_8888,
+      alphaType: CK.AlphaType.Unpremul,
+      colorSpace: CK.ColorSpace.SRGB,
+    },
     makeTestImage(IMAGE.width, IMAGE.height),
     IMAGE.width * 4,
   );
@@ -351,7 +386,10 @@ export async function createBackend(opts = {}) {
     return c;
   };
 
-  const shaders = lru(SHADER_CACHE, (s) => { s.delete(); deleted.shader++; });
+  const shaders = lru(SHADER_CACHE, (s) => {
+    s.delete();
+    deleted.shader++;
+  });
   function shaderFor(spec) {
     const key = JSON.stringify(spec);
     let s = shaders.get(key);
@@ -359,8 +397,20 @@ export async function createBackend(opts = {}) {
       const stopColors = spec.stops.map(([, c]) => color(c));
       const positions = spec.stops.map(([o]) => o);
       s = spec.linear
-        ? CK.Shader.MakeLinearGradient([spec.linear[0], spec.linear[1]], [spec.linear[2], spec.linear[3]], stopColors, positions, CK.TileMode.Clamp)
-        : CK.Shader.MakeRadialGradient([spec.radial[0], spec.radial[1]], spec.radial[2], stopColors, positions, CK.TileMode.Clamp);
+        ? CK.Shader.MakeLinearGradient(
+            [spec.linear[0], spec.linear[1]],
+            [spec.linear[2], spec.linear[3]],
+            stopColors,
+            positions,
+            CK.TileMode.Clamp,
+          )
+        : CK.Shader.MakeRadialGradient(
+            [spec.radial[0], spec.radial[1]],
+            spec.radial[2],
+            stopColors,
+            positions,
+            CK.TileMode.Clamp,
+          );
       created.shader++;
       shaders.set(key, s);
     }
@@ -377,7 +427,10 @@ export async function createBackend(opts = {}) {
     }
   }
 
-  const paths = lru(PATH_CACHE, (p) => { p.delete(); deleted.path++; });
+  const paths = lru(PATH_CACHE, (p) => {
+    p.delete();
+    deleted.path++;
+  });
   function pathFor(d) {
     let p = paths.get(d);
     if (!p) {
@@ -400,7 +453,10 @@ export async function createBackend(opts = {}) {
     return f;
   }
 
-  const paragraphs = lru(PARAGRAPH_CACHE, (e) => { e.p.delete(); deleted.paragraph++; });
+  const paragraphs = lru(PARAGRAPH_CACHE, (e) => {
+    e.p.delete();
+    deleted.paragraph++;
+  });
   let paragraphsBuilt = 0;
   function paragraphFor(node) {
     const { text, size, weight = 400, fill: paint, tracking = 0 } = node;
@@ -441,11 +497,16 @@ export async function createBackend(opts = {}) {
 
   function drawNode(n) {
     switch (n.type) {
-      case 'group': return drawGroup(n);
-      case 'rect': return drawRect(n);
-      case 'path': return drawPath(n);
-      case 'text': return drawText(n);
-      case 'image': return drawImage(n);
+      case 'group':
+        return drawGroup(n);
+      case 'rect':
+        return drawRect(n);
+      case 'path':
+        return drawPath(n);
+      case 'text':
+        return drawText(n);
+      case 'image':
+        return drawImage(n);
     }
   }
 
@@ -515,10 +576,23 @@ export async function createBackend(opts = {}) {
 
   function drawImage(n) {
     if (n.id !== IMAGE.id) return;
-    sk.drawImageRectOptions(photo, photoSrc, CK.XYWHRect(n.x, n.y, n.w, n.h), CK.FilterMode.Linear, CK.MipmapMode.None, plain);
+    sk.drawImageRectOptions(
+      photo,
+      photoSrc,
+      CK.XYWHRect(n.x, n.y, n.w, n.h),
+      CK.FilterMode.Linear,
+      CK.MipmapMode.None,
+      plain,
+    );
   }
 
-  const rgba = (w, h) => ({ width: w, height: h, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB });
+  const rgba = (w, h) => ({
+    width: w,
+    height: h,
+    colorType: CK.ColorType.RGBA_8888,
+    alphaType: CK.AlphaType.Unpremul,
+    colorSpace: CK.ColorSpace.SRGB,
+  });
   const onePixel = rgba(1, 1);
   const fullFrame = rgba(width, height);
   let disposed = false;

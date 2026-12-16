@@ -57,7 +57,9 @@ export async function runData(): Promise<RunData> {
   // ----- elevation -----
   const elev = elevationProfile(pts);
   const elevation = elev.has ? Array.from(elev.alt, (alt, i) => ({ dist: pts[i].dist, alt })) : null;
-  const elevationRange = elevation ? { min: Math.min(...elevation.map((e) => e.alt)), max: Math.max(...elevation.map((e) => e.alt)) } : null;
+  const elevationRange = elevation
+    ? { min: Math.min(...elevation.map((e) => e.alt)), max: Math.max(...elevation.map((e) => e.alt)) }
+    : null;
   const gain = elev.has ? Math.round(elev.gain[pts.length - 1]) : null;
   const loss = elev.has ? Math.round(elev.loss[pts.length - 1]) : null;
 
@@ -105,7 +107,9 @@ export async function runData(): Promise<RunData> {
       time: `${String(start.getUTCHours()).padStart(2, '0')}:${String(start.getUTCMinutes()).padStart(2, '0')}`,
     },
     deviceCredit: garminCredit(activity.source),
-    closingCredit: ['Made with endou', activity.source.from === 'strava' ? 'Powered by Strava' : null].filter(Boolean).join(' · '),
+    closingCredit: ['Made with endou', activity.source.from === 'strava' ? 'Powered by Strava' : null]
+      .filter(Boolean)
+      .join(' · '),
     totals: {
       distance: activity.distance,
       moving: activity.moving,

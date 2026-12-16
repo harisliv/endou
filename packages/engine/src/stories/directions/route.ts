@@ -91,7 +91,10 @@ const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** A number whose digits each sit in a cell of the widest digit, so it does not shiver as it counts. */
-function figures(text: string, o: { face: string; size: number; fill: Paint; x: number; y: number; left: number; right: number }): { nodes: Text[]; width: number } {
+function figures(
+  text: string,
+  o: { face: string; size: number; fill: Paint; x: number; y: number; left: number; right: number },
+): { nodes: Text[]; width: number } {
   const f = face(o.face);
   const cell = Math.max(...Array.from('0123456789', (c) => f.advance.get(c) ?? 0)) * o.size;
   const nodes: Text[] = [];
@@ -99,7 +102,16 @@ function figures(text: string, o: { face: string; size: number; fill: Paint; x: 
   for (const ch of text) {
     const w = (f.advance.get(ch) ?? 0) * o.size;
     const digit = ch >= '0' && ch <= '9';
-    nodes.push({ type: 'text', text: ch, x: digit ? x + (cell - w) / 2 : x, y: o.y, size: o.size, face: o.face, fill: o.fill, box: [o.left, o.right] });
+    nodes.push({
+      type: 'text',
+      text: ch,
+      x: digit ? x + (cell - w) / 2 : x,
+      y: o.y,
+      size: o.size,
+      face: o.face,
+      fill: o.fill,
+      box: [o.left, o.right],
+    });
     x += digit ? cell : w;
   }
   return { nodes, width: x - o.x };
@@ -125,7 +137,13 @@ export function scene(data: RunData): Scene {
       }
       return sum / n;
     });
-  const speed = smooth(smooth(route.map((p) => p.speed), 5), 5);
+  const speed = smooth(
+    smooth(
+      route.map((p) => p.speed),
+      5,
+    ),
+    5,
+  );
   const sorted = [...speed].sort((a, b) => a - b);
   const slow = sorted[Math.floor((N - 1) * 0.01)];
   const fast = Math.max(slow + 0.01, sorted[Math.floor((N - 1) * 0.99)]);
@@ -155,7 +173,13 @@ export function scene(data: RunData): Scene {
   const coarse = runsOf(COARSE);
 
   /** The lit part of the line up to the head, one stroke per run. */
-  function lit(runs: Run[], levels: number, i: number, frac: number, style: (u: number) => { stroke: string; width: number }): Node[] {
+  function lit(
+    runs: Run[],
+    levels: number,
+    i: number,
+    frac: number,
+    style: (u: number) => { stroke: string; width: number },
+  ): Node[] {
     const nodes: Node[] = [];
     for (const r of runs) {
       if (r.a > i) break;
@@ -229,13 +253,22 @@ export function scene(data: RunData): Scene {
         const r = (turn * Math.PI) / 180;
         const dx = (nx * Math.cos(r) - ny * Math.sin(r)) * side;
         const dy = (nx * Math.sin(r) + ny * Math.cos(r)) * side;
-        const out = Math.min(Math.abs(dx) > 1e-6 ? HW / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-6 ? HH / Math.abs(dy) : Infinity);
+        const out = Math.min(
+          Math.abs(dx) > 1e-6 ? HW / Math.abs(dx) : Infinity,
+          Math.abs(dy) > 1e-6 ? HH / Math.abs(dy) : Infinity,
+        );
         const x = p.x + dx * (reach + out);
         const y = p.y + dy * (reach + out);
         let gap = Infinity;
         for (const q of pts) gap = Math.min(gap, Math.max(Math.abs(q[0] - x) - HW, Math.abs(q[1] - y) - HH));
-        for (const o of placed) gap = Math.min(gap, Math.max(Math.abs(o[0] - x) - 2 * HW, Math.abs(o[1] - y) - 2 * HH) + 6);
-        const edge = Math.min(x - HW - 28, W - 28 - x - HW, y - HH - (ROUTE_BOX.y - 20), ROUTE_BOX.y + ROUTE_BOX.h + 6 - y - HH);
+        for (const o of placed)
+          gap = Math.min(gap, Math.max(Math.abs(o[0] - x) - 2 * HW, Math.abs(o[1] - y) - 2 * HH) + 6);
+        const edge = Math.min(
+          x - HW - 28,
+          W - 28 - x - HW,
+          y - HH - (ROUTE_BOX.y - 20),
+          ROUTE_BOX.y + ROUTE_BOX.h + 6 - y - HH,
+        );
         const score = Math.min(gap, edge, 22) - si * 5 - Math.ceil(ti / 2) * 3;
         if (score > best.score) best = { score, x, y, dx, dy, side };
       });
@@ -263,10 +296,15 @@ export function scene(data: RunData): Scene {
   const elev = data.elevation;
   const range = data.elevationRange;
   const sx = (d: number) => STRIP.x0 + (d / total) * (STRIP.x1 - STRIP.x0);
-  const sy = (alt: number) => (range ? STRIP.bottom - ((alt - range.min) / Math.max(1, range.max - range.min)) * (STRIP.bottom - STRIP.top) : STRIP.bottom);
+  const sy = (alt: number) =>
+    range
+      ? STRIP.bottom - ((alt - range.min) / Math.max(1, range.max - range.min)) * (STRIP.bottom - STRIP.top)
+      : STRIP.bottom;
   const profile: [number, number][] = elev ? elev.map((e) => [sx(e.dist), sy(e.alt)]) : [];
   const profileLine = polylinePath(profile);
-  const profileArea = profile.length ? `${profileLine}L${STRIP.x1} ${STRIP.bottom + 14}L${STRIP.x0} ${STRIP.bottom + 14}Z` : '';
+  const profileArea = profile.length
+    ? `${profileLine}L${STRIP.x1} ${STRIP.bottom + 14}L${STRIP.x0} ${STRIP.bottom + 14}Z`
+    : '';
   const STOPS = 48;
   const stopsOf = (color: (u: number) => string, a: number): [number, string][] =>
     Array.from({ length: STOPS + 1 }, (_, k) => {
@@ -275,7 +313,10 @@ export function scene(data: RunData): Scene {
       while (i < N - 1 && route[i].dist < d) i++;
       return [k / STOPS, alpha(color(heat[i]), a)];
     });
-  const alongStrip = (color: (u: number) => string, a: number): Paint => ({ linear: [STRIP.x0, 0, STRIP.x1, 0], stops: stopsOf(color, a) });
+  const alongStrip = (color: (u: number) => string, a: number): Paint => ({
+    linear: [STRIP.x0, 0, STRIP.x1, 0],
+    stops: stopsOf(color, a),
+  });
   const stripCore = alongStrip(core, 1);
   const stripHalo = alongStrip(halo, 1);
   /** The ground's own colour at a height, to fade things into it. */
@@ -290,7 +331,18 @@ export function scene(data: RunData): Scene {
   ];
   const UNDER = 354;
   // The device credit: static, under the title on every frame.
-  if (data.deviceCredit) header.push(textBox(data.deviceCredit, { face: SANS, size: 28, tracking: 0.03, fill: dim(T, 0.72), left: LEFT, right: 560, y: UNDER }));
+  if (data.deviceCredit)
+    header.push(
+      textBox(data.deviceCredit, {
+        face: SANS,
+        size: 28,
+        tracking: 0.03,
+        fill: dim(T, 0.72),
+        left: LEFT,
+        right: 560,
+        y: UNDER,
+      }),
+    );
   if (data.weather) {
     const wind = data.weather.wind.replace(/^WIND/, 'wind').replace('KM/H', 'km/h');
     const line = lineOfRuns(
@@ -330,9 +382,21 @@ export function scene(data: RunData): Scene {
       w: KEY_W,
       h: 8,
       r: 4,
-      fill: { linear: [keyX0, 0, keyX1, 0], stops: Array.from({ length: 9 }, (_, k) => [k / 8, core(k / 8)] as [number, string]) },
+      fill: {
+        linear: [keyX0, 0, keyX1, 0],
+        stops: Array.from({ length: 9 }, (_, k) => [k / 8, core(k / 8)] as [number, string]),
+      },
     },
-    textBox(paceOf(slow), { face: SANS, size: 28, tracking: 0.02, fill: soft, left: keyX0 - 110, right: keyX0 - 14, y: CAPTION_Y, align: 'right' }),
+    textBox(paceOf(slow), {
+      face: SANS,
+      size: 28,
+      tracking: 0.02,
+      fill: soft,
+      left: keyX0 - 110,
+      right: keyX0 - 14,
+      y: CAPTION_Y,
+      align: 'right',
+    }),
   ];
 
   // Km numbers under the unrolled line.
@@ -342,7 +406,15 @@ export function scene(data: RunData): Scene {
     const x = sx(m.km * 1000);
     stripAxis.push(
       { type: 'path', d: linePath(x, STRIP.bottom + 14, x, STRIP.bottom + 22), stroke: dim(T, 0.35), width: 2 },
-      textBox(String(Math.round(m.km)), { face: SANS, size: 26, fill: dim(T, 0.5), left: x - 30, right: x + 30, y: KM_Y + 4, align: 'center' }),
+      textBox(String(Math.round(m.km)), {
+        face: SANS,
+        size: 26,
+        fill: dim(T, 0.5),
+        left: x - 30,
+        right: x + 30,
+        y: KM_Y + 4,
+        align: 'center',
+      }),
     );
   }
 
@@ -356,14 +428,25 @@ export function scene(data: RunData): Scene {
     const nodes: Node[] = [];
     let labelLeft = left;
     if (icon) {
-      nodes.push({ type: 'group', x: left, y: LABEL_Y - 21, scale: 25 / 24, children: [{ type: 'path', d: HEART, fill: icon }] });
+      nodes.push({
+        type: 'group',
+        x: left,
+        y: LABEL_Y - 21,
+        scale: 25 / 24,
+        children: [{ type: 'path', d: HEART, fill: icon }],
+      });
       labelLeft += 33;
     }
-    nodes.push(textBox(label, { face: SANS, size: 28, tracking: 0.03, fill: soft, left: labelLeft, right, y: LABEL_Y }));
+    nodes.push(
+      textBox(label, { face: SANS, size: 28, tracking: 0.03, fill: soft, left: labelLeft, right, y: LABEL_Y }),
+    );
     // The numbers count, so every digit has its own cell, and they keep those cells when they settle.
     const v = figures(value, { face: SERIF, size: 92, fill, x: left, y: VALUE_Y, left, right });
     nodes.push(...v.nodes);
-    if (unit) nodes.push(textBox(unit, { face: SANS, size: 30, fill: soft, left: left + v.width + 9, right: right + 12, y: VALUE_Y }));
+    if (unit)
+      nodes.push(
+        textBox(unit, { face: SANS, size: 30, fill: soft, left: left + v.width + 9, right: right + 12, y: VALUE_Y }),
+      );
     return nodes;
   }
 
@@ -374,14 +457,23 @@ export function scene(data: RunData): Scene {
     const done = frame >= DRAW_TO;
     const nodes: Node[] = [];
     nodes.push(
-      ...column(0, 'distance', done ? data.text.distance.value : (h.dist / 1000).toFixed(2), data.text.distance.unit, T.ink),
+      ...column(
+        0,
+        'distance',
+        done ? data.text.distance.value : (h.dist / 1000).toFixed(2),
+        data.text.distance.unit,
+        T.ink,
+      ),
       ...column(1, 'time', done ? data.text.moving : clock(h.moving * movingScale), '', T.ink),
     );
     // While it runs, the pace takes the colour the line has at the head.
     if (card) nodes.push(...column(2, 'avg pace', data.text.pace.value, data.text.pace.unit, T.ink));
     else nodes.push(...column(2, 'pace', paceOf(h.speed), '/km', mix(core(h.heat), T.ink, 0.3)));
     const hr = card ? data.totals.avgHr : h.hr;
-    if (hr) nodes.push(...column(3, card ? 'avg heart rate' : 'heart rate', String(hr), 'bpm', T.ink, hrZoneColor(hr, MAX_HR)));
+    if (hr)
+      nodes.push(
+        ...column(3, card ? 'avg heart rate' : 'heart rate', String(hr), 'bpm', T.ink, hrZoneColor(hr, MAX_HR)),
+      );
     return nodes;
   }
 
@@ -390,7 +482,20 @@ export function scene(data: RunData): Scene {
     const day = clamp01(frame / CARD);
     const a = 0.16 + 0.26 * day;
     return [
-      { type: 'rect', x: 0, y: 0, w: W, h: H, fill: { linear: [0, 0, 0, H], stops: [[0, T.bg], [1, T.bg2]] } },
+      {
+        type: 'rect',
+        x: 0,
+        y: 0,
+        w: W,
+        h: H,
+        fill: {
+          linear: [0, 0, 0, H],
+          stops: [
+            [0, T.bg],
+            [1, T.bg2],
+          ],
+        },
+      },
       // First light under the horizon, a little stronger as the run goes on.
       {
         type: 'rect',
@@ -398,14 +503,28 @@ export function scene(data: RunData): Scene {
         y: 1240,
         w: W,
         h: H - 1240,
-        fill: { radial: [W / 2, H + 240, 860], stops: [[0, alpha(T.palette[3], a)], [0.5, alpha(T.palette[2], a * 0.45)], [1, alpha(T.palette[1], 0)]] },
+        fill: {
+          radial: [W / 2, H + 240, 860],
+          stops: [
+            [0, alpha(T.palette[3], a)],
+            [0.5, alpha(T.palette[2], a * 0.45)],
+            [1, alpha(T.palette[1], 0)],
+          ],
+        },
       },
     ];
   }
 
   const ghostFull = polylinePath(pts);
   /** An unseen rectangle that fixes the size of a blurred layer, whatever is lit inside it. */
-  const still = (x: number, y: number, w: number, h: number): Node => ({ type: 'rect', x, y, w, h, fill: alpha(T.bg, 0) });
+  const still = (x: number, y: number, w: number, h: number): Node => ({
+    type: 'rect',
+    x,
+    y,
+    w,
+    h,
+    fill: alpha(T.bg, 0),
+  });
 
   function line(frame: number, h: ReturnType<typeof headAt>): Node[] {
     const nodes: Node[] = [];
@@ -414,7 +533,14 @@ export function scene(data: RunData): Scene {
     if (g > 0) {
       const at = g * (N - 1);
       const gi = Math.min(N - 1, Math.floor(at));
-      nodes.push({ type: 'path', d: g >= 1 ? ghostFull : polylinePath(pts, 0, gi + 1, at - gi), stroke: dim(T, 0.17), width: 2.5, cap: 'round', join: 'round' });
+      nodes.push({
+        type: 'path',
+        d: g >= 1 ? ghostFull : polylinePath(pts, 0, gi + 1, at - gi),
+        stroke: dim(T, 0.17),
+        width: 2.5,
+        cap: 'round',
+        join: 'round',
+      });
     }
     if (frame < DRAW_FROM) return nodes;
 
@@ -445,7 +571,10 @@ export function scene(data: RunData): Scene {
         blend: 'plus',
         blur: 120,
         opacity: 0.5 + 0.35 * flash + 0.1 * settle,
-        children: [still(0, 0, W, H), ...lit(coarse, COARSE, i, frac, (u) => ({ stroke: halo(u), width: 44 + 22 * u }))],
+        children: [
+          still(0, 0, W, H),
+          ...lit(coarse, COARSE, i, frac, (u) => ({ stroke: halo(u), width: 44 + 22 * u })),
+        ],
       },
       // Tight halo: the coloured fringe of the trail.
       {
@@ -458,13 +587,27 @@ export function scene(data: RunData): Scene {
           ...lit(coarse, COARSE, i, frac, (u) => ({ stroke: halo(u), width: weight(u) + 12 })),
           ...tail,
           // The second trace glows in the same layer.
-          ...(profile.length ? [{ type: 'path', d: polylinePath(profile, 0, i + 1, frac), stroke: stripHalo, width: 9, cap: 'round', join: 'round' } as Node] : []),
+          ...(profile.length
+            ? [
+                {
+                  type: 'path',
+                  d: polylinePath(profile, 0, i + 1, frac),
+                  stroke: stripHalo,
+                  width: 9,
+                  cap: 'round',
+                  join: 'round',
+                } as Node,
+              ]
+            : []),
         ],
       },
       // The trail itself.
       ...lit(fine, FINE, i, frac, (u) => ({ stroke: core(u), width: weight(u) })),
       // Its middle burns out where it is brightest: nothing on the slow stretches, almost white on the fast.
-      ...lit(fine, FINE, i, frac, (u) => ({ stroke: mix(core(u), T.ink, Math.min(1, 0.04 + 0.72 * u * u + 0.2 * flash)), width: 1.5 + 5 * u })),
+      ...lit(fine, FINE, i, frac, (u) => ({
+        stroke: mix(core(u), T.ink, Math.min(1, 0.04 + 0.72 * u * u + 0.2 * flash)),
+        width: 1.5 + 5 * u,
+      })),
     );
     return nodes;
   }
@@ -481,7 +624,21 @@ export function scene(data: RunData): Scene {
       {
         type: 'group',
         blend: 'plus',
-        children: [{ type: 'path', d: circlePath(h.x, h.y, R), fill: { radial: [h.x, h.y, R], stops: [[0, alpha(T.ink, 0.8 * k)], [0.17, alpha(mix(c, T.ink, 0.4), 0.42 * k)], [0.5, alpha(c, 0.12 * k)], [1, alpha(c, 0)]] } }],
+        children: [
+          {
+            type: 'path',
+            d: circlePath(h.x, h.y, R),
+            fill: {
+              radial: [h.x, h.y, R],
+              stops: [
+                [0, alpha(T.ink, 0.8 * k)],
+                [0.17, alpha(mix(c, T.ink, 0.4), 0.42 * k)],
+                [0.5, alpha(c, 0.12 * k)],
+                [1, alpha(c, 0)],
+              ],
+            },
+          },
+        ],
       },
       { type: 'path', d: circlePath(h.x, h.y, (weight(h.heat) / 2 + 5) * k), fill: T.ink },
     ];
@@ -495,19 +652,37 @@ export function scene(data: RunData): Scene {
       if (age < 0) {
         // Still ahead: a faint notch on the faint route.
         if (frame >= GHOST_TO && !m.last) {
-          nodes.push({ type: 'path', d: linePath(m.x - m.nx * 9, m.y - m.ny * 9, m.x + m.nx * 9, m.y + m.ny * 9), stroke: dim(T, 0.28), width: 2 });
+          nodes.push({
+            type: 'path',
+            d: linePath(m.x - m.nx * 9, m.y - m.ny * 9, m.x + m.nx * 9, m.y + m.ny * 9),
+            stroke: dim(T, 0.28),
+            width: 2,
+          });
         }
         continue;
       }
       const land = easeOut(age / 10);
       const hot = 1 - easeOut(age / 40);
       const reach = w / 2 + 6 + 10 * land;
-      if (!m.last) nodes.push({ type: 'path', d: linePath(m.x - m.nx * (w / 2 + 5), m.y - m.ny * (w / 2 + 5), m.x + m.nx * reach, m.y + m.ny * reach), stroke: alpha(T.ink, 0.92), width: 2.5, cap: 'round' });
+      if (!m.last)
+        nodes.push({
+          type: 'path',
+          d: linePath(m.x - m.nx * (w / 2 + 5), m.y - m.ny * (w / 2 + 5), m.x + m.nx * reach, m.y + m.ny * reach),
+          stroke: alpha(T.ink, 0.92),
+          width: 2.5,
+          cap: 'round',
+        });
       if (age < 34 && !m.last) {
         // The moment the head passes: a ring of light opens around the mark.
         const r = 14 + 32 * easeOut(age / 24);
         const a = clamp01(1 - age / 34) ** 1.5;
-        nodes.push({ type: 'group', blend: 'plus', children: [{ type: 'path', d: circlePath(m.x, m.y, r), stroke: alpha(core(m.heat), 0.8 * a), width: 2 + 3 * a }] });
+        nodes.push({
+          type: 'group',
+          blend: 'plus',
+          children: [
+            { type: 'path', d: circlePath(m.x, m.y, r), stroke: alpha(core(m.heat), 0.8 * a), width: 2 + 3 * a },
+          ],
+        });
       }
       const slide = (1 - land) * 16;
       nodes.push({
@@ -516,8 +691,25 @@ export function scene(data: RunData): Scene {
         y: m.ly - m.dy * slide,
         scale: 1 + 0.14 * hot,
         children: [
-          textBox(m.name, { face: SANS, size: 26, tracking: 0.03, fill: alpha(T.ink, 0.62 * land), left: -HW - 18, right: HW + 18, y: -8, align: 'center' }),
-          textBox(m.pace, { face: BOLD, size: 37, fill: alpha(mix(core(m.heat), T.ink, 0.4 + 0.6 * hot), land), left: -HW - 18, right: HW + 18, y: 26, align: 'center' }),
+          textBox(m.name, {
+            face: SANS,
+            size: 26,
+            tracking: 0.03,
+            fill: alpha(T.ink, 0.62 * land),
+            left: -HW - 18,
+            right: HW + 18,
+            y: -8,
+            align: 'center',
+          }),
+          textBox(m.pace, {
+            face: BOLD,
+            size: 37,
+            fill: alpha(mix(core(m.heat), T.ink, 0.4 + 0.6 * hot), land),
+            left: -HW - 18,
+            right: HW + 18,
+            y: 26,
+            align: 'center',
+          }),
         ],
       });
     }
@@ -531,7 +723,9 @@ export function scene(data: RunData): Scene {
     if (frame < GHOST_FROM) return [];
     const a = easeOut((frame - GHOST_FROM) / 12);
     const home = easeOut((frame - DRAW_TO) / 20);
-    const nodes: Node[] = [{ type: 'path', d: circlePath(endX, endY, 13), fill: groundAt(endY), stroke: alpha(T.ink, 0.92 * a), width: 3 }];
+    const nodes: Node[] = [
+      { type: 'path', d: circlePath(endX, endY, 13), fill: groundAt(endY), stroke: alpha(T.ink, 0.92 * a), width: 3 },
+    ];
     if (home > 0) nodes.push({ type: 'path', d: circlePath(endX, endY, 6.5 * home), fill: T.ink });
     return nodes;
   }
@@ -545,12 +739,38 @@ export function scene(data: RunData): Scene {
     const j = Math.min(h.i + 1, N - 1);
     const alt = elev[h.i].alt + (elev[j].alt - elev[h.i].alt) * h.frac;
     const hy = sy(alt);
-    const litClip = { rect: [STRIP.x0 - 8, STRIP.top - 40, hx - STRIP.x0 + 8, STRIP.bottom - STRIP.top + 80] as [number, number, number, number] };
-    const wash = (a: number): Paint => ({ linear: [0, STRIP.top, 0, STRIP.bottom + 14], stops: [[0, alpha(T.ink, a)], [1, alpha(T.ink, 0)]] });
+    const litClip = {
+      rect: [STRIP.x0 - 8, STRIP.top - 40, hx - STRIP.x0 + 8, STRIP.bottom - STRIP.top + 80] as [
+        number,
+        number,
+        number,
+        number,
+      ],
+    };
+    const wash = (a: number): Paint => ({
+      linear: [0, STRIP.top, 0, STRIP.bottom + 14],
+      stops: [
+        [0, alpha(T.ink, a)],
+        [1, alpha(T.ink, 0)],
+      ],
+    });
 
     // What is still to come: a faint profile.
     nodes.push(
-      { type: 'group', clip: { d: profileArea }, children: [{ type: 'rect', x: STRIP.x0, y: STRIP.top - 10, w: STRIP.x1 - STRIP.x0, h: STRIP.bottom - STRIP.top + 30, fill: wash(0.06) }] },
+      {
+        type: 'group',
+        clip: { d: profileArea },
+        children: [
+          {
+            type: 'rect',
+            x: STRIP.x0,
+            y: STRIP.top - 10,
+            w: STRIP.x1 - STRIP.x0,
+            h: STRIP.bottom - STRIP.top + 30,
+            fill: wash(0.06),
+          },
+        ],
+      },
       { type: 'path', d: profileLine, stroke: dim(T, 0.2), width: 2.5, join: 'round', cap: 'round' },
     );
     if (started) {
@@ -559,14 +779,44 @@ export function scene(data: RunData): Scene {
         clip: litClip,
         children: [
           // Under the lit part the wash is stronger.
-          { type: 'group', clip: { d: profileArea }, children: [{ type: 'rect', x: STRIP.x0, y: STRIP.top - 10, w: STRIP.x1 - STRIP.x0, h: STRIP.bottom - STRIP.top + 30, fill: wash(0.1) }] },
+          {
+            type: 'group',
+            clip: { d: profileArea },
+            children: [
+              {
+                type: 'rect',
+                x: STRIP.x0,
+                y: STRIP.top - 10,
+                w: STRIP.x1 - STRIP.x0,
+                h: STRIP.bottom - STRIP.top + 30,
+                fill: wash(0.1),
+              },
+            ],
+          },
           { type: 'path', d: profileLine, stroke: stripCore, width: 5, join: 'round', cap: 'round' },
         ],
       });
       if (frame < DRAW_TO + 24) {
         const k = frame >= DRAW_TO ? 1 - easeOut((frame - DRAW_TO) / 24) : 1;
         nodes.push(
-          { type: 'group', blend: 'plus', children: [{ type: 'path', d: circlePath(hx, hy, 44), fill: { radial: [hx, hy, 44], stops: [[0, alpha(T.ink, 0.6 * k)], [0.3, alpha(halo(h.heat), 0.3 * k)], [1, alpha(halo(h.heat), 0)]] } }] },
+          {
+            type: 'group',
+            blend: 'plus',
+            children: [
+              {
+                type: 'path',
+                d: circlePath(hx, hy, 44),
+                fill: {
+                  radial: [hx, hy, 44],
+                  stops: [
+                    [0, alpha(T.ink, 0.6 * k)],
+                    [0.3, alpha(halo(h.heat), 0.3 * k)],
+                    [1, alpha(halo(h.heat), 0)],
+                  ],
+                },
+              },
+            ],
+          },
           { type: 'path', d: circlePath(hx, hy, 7 * k), fill: T.ink },
         );
       }
@@ -594,9 +844,30 @@ export function scene(data: RunData): Scene {
     faces: FACES,
     sceneAt(frame) {
       const h = headAt(frame);
-      const nodes: Node[] = [...ground(frame), ...line(frame, h), ...kmMarks(frame), ...ends(frame), ...head(frame, h), ...strip(frame, h), ...readout(frame, h), ...header];
+      const nodes: Node[] = [
+        ...ground(frame),
+        ...line(frame, h),
+        ...kmMarks(frame),
+        ...ends(frame),
+        ...head(frame, h),
+        ...strip(frame, h),
+        ...readout(frame, h),
+        ...header,
+      ];
       // The closing credit: static, full strength, part of the closing card.
-      if (frame >= CARD) nodes.push(textBox(data.closingCredit, { face: SANS, size: 28, tracking: 0.02, fill: dim(T, 0.78), left: LEFT, right: RIGHT, y: CREDIT_Y, align: 'center' }));
+      if (frame >= CARD)
+        nodes.push(
+          textBox(data.closingCredit, {
+            face: SANS,
+            size: 28,
+            tracking: 0.02,
+            fill: dim(T, 0.78),
+            left: LEFT,
+            right: RIGHT,
+            y: CREDIT_Y,
+            align: 'center',
+          }),
+        );
       return nodes;
     },
   };

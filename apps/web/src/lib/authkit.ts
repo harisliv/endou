@@ -1,10 +1,11 @@
+import { webOrigin } from './site';
 import { createClient } from '@workos-inc/authkit-js';
 
 export type AuthKit = Awaited<ReturnType<typeof createClient>>;
 
 export function createWebAuth(clientId: string, onChange: () => void) {
   return createClient(clientId, {
-    redirectUri: `${location.origin}/auth/callback`,
+    redirectUri: `${webOrigin()}/auth/callback`,
     // AuthKit calls its token-only transport devMode. Even on HTTPS we need the refresh
     // token to survive the Strava round trip without a cookie. The SDK keeps it in localStorage.
     devMode: true,

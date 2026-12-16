@@ -22,13 +22,20 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(root, 'fonts');
 const NO_SUBSTITUTION = { liga: false, clig: false, calt: false, dlig: false, rlig: false, kern: true };
 /** Invisible format characters (soft hyphen, zero-width spaces and joiners, BOM): shaping gives them no width. */
-const IGNORABLE = (cp) => cp === 0xad || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x2028 && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x206f) || cp === 0xfeff;
+const IGNORABLE = (cp) =>
+  cp === 0xad ||
+  (cp >= 0x200b && cp <= 0x200f) ||
+  (cp >= 0x2028 && cp <= 0x202e) ||
+  (cp >= 0x2060 && cp <= 0x206f) ||
+  cp === 0xfeff;
 const WEIGHT_NAMES = / (Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black|Italic)$/;
 
 /** family slug → { face id → metrics } */
 const families = {};
 const files = [];
-for (const file of readdirSync(dir).filter((f) => f.endsWith('.woff2')).sort()) {
+for (const file of readdirSync(dir)
+  .filter((f) => f.endsWith('.woff2'))
+  .sort()) {
   const m = /^(.*)-latin-(\d+)(-italic)?\.woff2$/.exec(file);
   if (!m) throw new Error(`Unexpected font file name: ${file}`);
   const [, slug, weight, italic = ''] = m;
@@ -81,7 +88,9 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.woff2')).sort()) 
     kern,
   };
   files.push({ id, slug, file });
-  console.log(`${file}: ${chars.length} characters, ${pairs} kerning pairs, ascent ${ascent} descent ${descent} gap ${lineGap} of ${font.unitsPerEm}${typo ? ' (typo metrics)' : ''}`);
+  console.log(
+    `${file}: ${chars.length} characters, ${pairs} kerning pairs, ascent ${ascent} descent ${descent} gap ${lineGap} of ${font.unitsPerEm}${typo ? ' (typo metrics)' : ''}`,
+  );
 }
 
 const out = join(dir, 'metrics');
@@ -120,8 +129,12 @@ ${files.map((f) => `  ${q(f.id)}: ${q(f.slug)},`).join('\n')}
 
 /** Loads one family's metrics. */
 export const FAMILY_METRICS: Record<string, () => Promise<{ default: unknown }>> = {
-${Object.keys(families).map((slug) => `  ${q(slug)}: () => import('../fonts/metrics/${slug}.json', { with: { type: 'json' } }),`).join('\n')}
+${Object.keys(families)
+  .map((slug) => `  ${q(slug)}: () => import('../fonts/metrics/${slug}.json', { with: { type: 'json' } }),`)
+  .join('\n')}
 };
 `;
 writeFileSync(join(root, 'src', 'fontFiles.ts'), ts);
-console.log(`Wrote ${files.length} faces in ${Object.keys(families).length} families to fonts/metrics/ (${(total / 1024).toFixed(0)} kB) and src/fontFiles.ts`);
+console.log(
+  `Wrote ${files.length} faces in ${Object.keys(families).length} families to fonts/metrics/ (${(total / 1024).toFixed(0)} kB) and src/fontFiles.ts`,
+);
