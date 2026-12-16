@@ -69,7 +69,7 @@ function routeMapFor(input: StoryInput) {
       import('@endou/story/map/buildMap'),
       import('@endou/engine/stories/pieces'),
     ]);
-    const opts = piecesMapOptions(input.activity, input.theme);
+    const opts = piecesMapOptions(input.activity, input.theme, { splitBy: input.splitBy, draw: input.routeDraw });
     const map = input.tiles ? await buildStoryMap(input.activity, opts) : routeOnlyMap(input.activity, opts);
     return { map, image: map.layers[0]?.image || null };
   })();
@@ -94,14 +94,14 @@ const pieces: StoryEntry = {
       image && layer
         ? imageFromDataUrl(image, Math.round(layer.rect.w * layer.s), Math.round(layer.rect.h * layer.s))
         : null;
-    return piecesScene({ ...input, map, mapImage, splitBy: 'distance' });
+    return piecesScene({ ...input, map, mapImage, splitBy: input.splitBy, draw: input.routeDraw });
   },
   async remotion(input) {
     const [{ PiecesStory }, { map }] = await Promise.all([
       import('@endou/story/story/PiecesStory'),
       routeMapFor(input),
     ]);
-    return { component: PiecesStory, props: { ...input, map, splitBy: 'distance', draw: 'splits' } };
+    return { component: PiecesStory, props: { ...input, map, splitBy: input.splitBy, draw: input.routeDraw } };
   },
 };
 

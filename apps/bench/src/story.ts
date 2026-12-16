@@ -12,6 +12,8 @@
 //                             as the app does; the legs are 0 swim, 1 T1, 2 ride, 3 T2, 4 run
 //   3d=1                      the options sheet's 3D switch: a route theme drawn as the wireframe
 //   tiles=0                   no map tiles, as with the network off: the route alone (route stories)
+//   draw=whole                the route drawn whole with its splits chart, not split by split (route stories)
+//   split=laps                split by lap, not by km: a workout shows its groups of reps (route stories)
 
 import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
 import { legActivity, type Activity } from '@endou/core/model';
@@ -35,6 +37,10 @@ export type StoryInput = {
   weather: Weather | null;
   /** Route stories: build the map from the tiles (true) or the route alone, as with no network (false). */
   tiles: boolean;
+  /** Route stories: split by split, or drawn whole with the splits charted under it. */
+  routeDraw: 'splits' | 'whole';
+  /** Route stories: splits by km (mile) or by lap. */
+  splitBy: 'distance' | 'laps';
 };
 
 const params = new URLSearchParams(location.search);
@@ -103,12 +109,14 @@ export async function storyInput(): Promise<StoryInput> {
     effects: validEffects({ laps: laps || DEFAULT_EFFECTS.laps, totals: totals || DEFAULT_EFFECTS.totals }),
     weather: params.get('weather') === '1' ? weatherDuring(demoWeather(activity), activity) : null,
     tiles: params.get('tiles') !== '0',
+    routeDraw: params.get('draw') === 'whole' ? 'whole' : 'splits',
+    splitBy: params.get('split') === 'laps' ? 'laps' : 'distance',
   };
 }
 
 /** One line naming the run, for the log. */
 export const describeInput = (i: StoryInput) =>
-  `${i.story} · ${i.activity.legs[0]?.label ?? ''} "${params.get('demo') ?? STORIES[i.story]?.demo}"${params.has('leg') ? ` leg ${params.get('leg')}` : ''} · ${i.theme.id}${i.theme.layout === 'wire' ? ' (wire)' : ''} · ${i.length} s · effects ${i.effects.laps}/${i.effects.totals}${i.weather ? ' · weather' : ''}${i.tiles ? '' : ' · no tiles'}`;
+  `${i.story} · ${i.activity.legs[0]?.label ?? ''} "${params.get('demo') ?? STORIES[i.story]?.demo}"${params.has('leg') ? ` leg ${params.get('leg')}` : ''} · ${i.theme.id}${i.theme.layout === 'wire' ? ' (wire)' : ''} · ${i.length} s · effects ${i.effects.laps}/${i.effects.totals}${i.weather ? ' · weather' : ''}${i.tiles ? '' : ' · no tiles'}${i.routeDraw === 'whole' ? ' · whole' : ''}${i.splitBy === 'laps' ? ' · by lap' : ''}`;
 
 /** What each engine has to do for the bench. */
 export type EngineRunner = {
