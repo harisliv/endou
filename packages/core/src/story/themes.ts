@@ -497,7 +497,7 @@ const POOL = make('pool', [
   { name: 'Jungle Pool', bg: '#0f2a1d', ink: '#ecfdf3', accent: '#4ade80', palette: P.forest, font: 'fraunces', body: 'serif', pattern: 'plain', route: 'solid', pool: pool({ deck: '#c9b38a', deckKind: 'wood', edge: ['#e9dcc0', '#a3b18a'], water: ['#56c7b0', '#1b7f78'], ropes: ['#e76f51', '#e9c46a'], cap: '#e76f51', props: ['leaves', 'palm', 'duck'] }) },
   { name: 'Bubblegum', bg: '#ffd6e8', ink: '#4a0d2b', accent: '#ff4d8d', palette: ['#ff4d8d', '#7b2cbf', '#00b4d8', '#ff9e00'], font: 'fredoka', body: 'rounded', pattern: 'plain', route: 'solid', pool: pool({ deck: '#ffc2dc', deckKind: 'tile', edge: ['#ffffff', '#ff8fbd'], water: ['#9be7ff', '#5fc4f0'], ropes: ['#7b2cbf', '#ffffff'], cap: '#7b2cbf', props: ['ring', 'duck', 'umbrella'] }) },
   { name: 'Minimal', bg: '#f4f4f4', ink: '#111111', accent: '#0ea5e9', palette: ['#111111', '#0ea5e9'], font: 'archivo', pattern: 'plain', route: 'solid', pool: pool({ deck: '#ffffff', deckKind: 'concrete', edge: ['#e5e5e5', '#ffffff'], water: ['#7dd3fc', '#38bdf8'], ropes: ['#111111', '#ffffff'], cap: '#111111' }) },
-  { name: 'Stadium', scene: 'classic', bg: '#0b0f17', ink: '#ffffff', accent: '#38bdf8', palette: P.ocean, font: 'barlow', pattern: 'plain', route: 'solid' },
+  { name: 'Stadium', scene: 'classic', bg: '#2b2f37', ink: '#ffffff', accent: '#38bdf8', palette: P.ocean, font: 'barlow', pattern: 'plain', route: 'solid' },
 ]);
 
 // Flat line-figure themes: one background, one ink, one accent. Shared by every lap view so
