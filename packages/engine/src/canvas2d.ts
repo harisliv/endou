@@ -574,7 +574,15 @@ export async function createBackend({
       case 'text': {
         const run = runOf(n);
         const x0 = textLeft(n, run);
-        boxAddRect(b, s, x0 - 0.3 * n.size, n.y - 1.2 * n.size, x0 + run.width + 0.3 * n.size, n.y + 0.45 * n.size);
+        const h = (n.halo?.width ?? 0) / 2;
+        boxAddRect(
+          b,
+          s,
+          x0 - 0.3 * n.size - h,
+          n.y - 1.2 * n.size - h,
+          x0 + run.width + 0.3 * n.size + h,
+          n.y + 0.45 * n.size + h,
+        );
         break;
       }
       case 'group': {
@@ -655,7 +663,8 @@ export async function createBackend({
 
   // ----- drawing -----
   /** Leaves one draw can cover, so a group's opacity can go straight onto it. Glyphs of a line don't overlap. */
-  const singleDraw = (n: Node) => (n.type === 'path' ? !(n.fill && n.stroke) : n.type !== 'group');
+  const singleDraw = (n: Node) =>
+    n.type === 'path' ? !(n.fill && n.stroke) : n.type === 'text' ? !n.halo : n.type !== 'group';
 
   function drawText(t: Target, n: Text) {
     const run = runOf(n);
@@ -666,6 +675,12 @@ export async function createBackend({
       t.st.font = run.font;
     }
     const x0 = textLeft(n, run);
+    if (n.halo) {
+      setStroke(t, n.halo.paint, n.halo.width, 'round', 'round');
+      for (let i = 0; i < run.glyphs.length; i++) {
+        if (run.glyphs[i] !== ' ' && run.known[i]) c.strokeText(run.glyphs[i], x0 + run.xs[i], n.y);
+      }
+    }
     // A character the face lacks is never painted: the browser would draw it in a system face.
     for (let i = 0; i < run.glyphs.length; i++) {
       if (run.glyphs[i] !== ' ' && run.known[i]) c.fillText(run.glyphs[i], x0 + run.xs[i], n.y);

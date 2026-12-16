@@ -62,6 +62,11 @@ export type Text = {
   align?: 'left' | 'center' | 'right';
   tracking?: number;
   box?: [left: number, right: number];
+  /**
+   * An outline `width` px wide round every glyph, with round joins, painted before the fill: a halo in the
+   * background colour so text reads over the lines under it (SVG stroke on text).
+   */
+  halo?: { paint: Paint; width: number };
 };
 
 export type Image = { type: 'image'; id: string; x: number; y: number; w: number; h: number };
