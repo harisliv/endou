@@ -168,3 +168,10 @@ the summary compares each with `mac-chrome~<name>` and Remotion vs ours with the
 - The credits are the last nodes of every frame (on top of everything), where Remotion had them in the header.
 - Glyphs a face lacks paint in our bundled fallback (above), where a browser would pick a system face; glyphs no
   bundled face has are dropped.
+- Contextual alternates (`calt`) are left out, like ligatures: Caveat (the lap views' Chalk themes) swaps in
+  alternate letters in the browser (`LAP 1` paints `P.ss01`), so its text differs from Remotion's in shape and
+  width. The compare fails there until the engine either paints contextual alternates or the theme turns them off.
+- A block fading in is one group, as CSS composites it: a badge's text stays white over its pill. Remotion's web
+  renderer multiplies `globalAlpha` per element (`drawing/opacity.ts`), so mid-fade its pill shows through the
+  text. Frames where that crosses the tolerance (the BEST badge under the pop and slide totals effects in
+  high-contrast themes) are Remotion's error, not the port's.
