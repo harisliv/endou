@@ -3,7 +3,8 @@
 import { describe, expect, test } from 'vite-plus/test';
 import { THEMES, type RouteStyle, type Theme } from '@endou/core/story/themes';
 import type { Path } from '../src/drawlist';
-import { dashPath, nonFinite, routeStroke, withAlpha } from '../src/shell';
+import { nonFinite, routeStroke, withAlpha } from '../src/shell';
+import { dashPath } from '../src/shapes';
 
 const ROUTE_THEMES = [...THEMES.run, ...THEMES.bike, ...THEMES.swim];
 const BY_STYLE = new Map<RouteStyle, Theme>(ROUTE_THEMES.map((t) => [t.route, t]));
@@ -45,7 +46,7 @@ describe('routeStroke', () => {
     const plain = routeStroke(t, D, { color: '#ff5d73', width: 10 }) as Path[];
     const half = routeStroke(t, D, { color: '#ff5d73', width: 10, unit: 0.5 }) as Path[];
     expect(half.map((n) => n.width)).toEqual(plain.map((n) => n.width! / 2));
-    expect(half[1].d).toBe(dashPath(D, 8, 7.5));
+    expect(half[1].d).toBe(dashPath(D, [8, 7.5]));
   });
 
   test('the flash is white over the core, at its strength', () => {
@@ -71,20 +72,16 @@ describe('routeStroke', () => {
   });
 });
 
-describe('dashPath', () => {
+describe('dashPath (shapes.ts), as the dashed route style uses it', () => {
   test('cuts a straight line as stroke-dasharray does, a dash first', () => {
-    expect(dashPath('M0 0L100 0', 16, 15)).toBe('M0 0L16 0M31 0L47 0M62 0L78 0M93 0L100 0');
+    expect(dashPath('M0 0L100 0', [16, 15])).toBe('M0 0L16 0M31 0L47 0M62 0L78 0M93 0L100 0');
   });
 
   test('a dash that runs round a corner keeps the corner', () => {
-    expect(dashPath('M0 0L10 0L10 10', 16, 4)).toBe('M0 0L10 0L10 6');
+    expect(dashPath('M0 0L10 0L10 10', [16, 4])).toBe('M0 0L10 0L10 6');
   });
 
   test('each subpath starts the pattern again', () => {
-    expect(dashPath('M0 0L20 0M0 10L20 10', 16, 15)).toBe('M0 0L16 0M0 10L16 10');
-  });
-
-  test('a closed path dashes its closing side', () => {
-    expect(dashPath('M0 0L10 0L10 10Z', 25, 100)).toBe('M0 0L10 0L10 10L6.46 6.46');
+    expect(dashPath('M0 0L20 0M0 10L20 10', [16, 15])).toBe('M0 0L16 0M0 10L16 10');
   });
 });

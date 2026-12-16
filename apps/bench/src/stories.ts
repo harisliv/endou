@@ -5,6 +5,7 @@
 // Each side is a dynamic import, so the page that runs one engine never downloads the other.
 
 import type { Activity } from '@endou/core/model';
+import type { LapScene } from '@endou/core/story/lapTimeline';
 import { THEMES, type Theme, type ThemeFamily } from '@endou/core/story/themes';
 import type { Scene } from '@endou/engine/drawlist';
 import type { StoryMap } from '@endou/core/map/types';
@@ -21,34 +22,111 @@ export type StoryEntry = {
   family: ThemeFamily;
   /** Route stories: the family follows the activity's sport (run, bike or swim). */
   familyOf?: (activity: Activity) => ThemeFamily;
-  /** The theme when the URL names none; the family's first when left out. */
+  /** Route stories: the theme when neither the URL nor `theme` names one (the family's first pieces theme, say). */
   defaultTheme?: (family: ThemeFamily) => Theme;
   /** The demo activity (packages/story/src/strava/demo.ts) used when the URL names none. */
   demo: string;
-  /** Builds our scene, with its faces' metrics loaded. */
-  ours(input: StoryInput): Promise<Scene>;
+  /** The theme used when the URL names none; default the family's first. */
+  theme?: string;
+  /** Builds our scene, with its faces' metrics loaded (and `detail` for the report: how its map came, say). */
+  ours(input: StoryInput): Promise<Scene & { detail?: Record<string, unknown> }>;
   /** Remotion's component and props for the same story. */
   remotion(input: StoryInput): Promise<RemotionStory>;
 };
 
-export const STORIES: Record<string, StoryEntry> = {
-  lapTrack: {
-    family: 'track',
-    demo: 'Track Tuesday 8×400',
+/** The lap story in one of its views, on both engines (packages/engine stories/lap.ts, packages/story LapStory). */
+function lapStory(scene: LapScene, family: ThemeFamily, demo: string): StoryEntry {
+  return {
+    family,
+    demo,
     async ours(input) {
-      const [{ lapTrackFaces, lapTrackScene }, { loadMetrics }] = await Promise.all([
-        import('@endou/engine/stories/lapTrack'),
+      const [{ lapFaces, lapScene }, { loadMetrics }] = await Promise.all([
+        import('@endou/engine/stories/lap'),
         import('@endou/engine/text'),
       ]);
-      await loadMetrics(lapTrackFaces(input.theme));
-      return lapTrackScene(input);
+      await loadMetrics(lapFaces(input.theme));
+      return lapScene({ ...input, scene, poolLength: POOL_LENGTH });
     },
     async remotion(input) {
       const { LapStory } = await import('@endou/story/story/LapStory');
-      return { component: LapStory, props: { ...input, scene: 'track', poolLength: 25 } };
+      return { component: LapStory, props: { ...input, scene, poolLength: POOL_LENGTH } };
     },
-  },
+  };
+}
+
+/** The pool the demo swims are drawn in (the app's default). */
+const POOL_LENGTH = 25;
+
+export const STORIES: Record<string, StoryEntry> = {
+  lapTrack: lapStory('track', 'track', 'Track Tuesday 8×400'),
+  lapTreadmill: lapStory('treadmill', 'treadmill', 'Treadmill 5×1 km'),
+  lapPool: lapStory('pool', 'pool', 'Pool 10×100'),
+  lapIndoor: lapStory('indoor', 'indoor', 'Trainer: 6×4 min'),
 };
+
+const params = new URLSearchParams(location.search);
+
+/**
+ * The street-map splits story, one entry per route family (run, ride, open-water swim). Both sides build the
+ * map from the same tiles with the same code (buildMap.ts), each on its own page load; ours goes through
+ * loadStoryMap, which falls back to the route alone when the tiles fail or are slow (tiles=off forces that).
+ */
+function splitsEntry(family: ThemeFamily, demo: string, theme: string): StoryEntry {
+  return {
+    family,
+    demo,
+    theme,
+    async ours(input) {
+      const [{ splitsFaces, splitsMapOptions, splitsScene }, { loadMetrics }, { loadStoryMap }] = await Promise.all([
+        import('@endou/engine/stories/splits'),
+        import('@endou/engine/text'),
+        import('@endou/engine/map'),
+      ]);
+      await loadMetrics(splitsFaces(input.theme));
+      const off = params.get('tiles') === 'off';
+      const loaded = await loadStoryMap(input.activity, splitsMapOptions(input.theme), {
+        timeoutMs: off ? 0 : undefined,
+      });
+      const scene = splitsScene({ ...input, map: loaded.map, mapImage: loaded.image, splitBy: 'distance' });
+      const raster = loaded.map.layers[0];
+      return Object.assign(scene, {
+        detail: {
+          map: {
+            tiles: loaded.tiles,
+            error: loaded.error,
+            ms: loaded.ms,
+            encodedBytes: loaded.bytes,
+            raster: raster && loaded.image ? `${loaded.image.width}×${loaded.image.height}` : null,
+            decodedBytes: loaded.image ? loaded.image.width * loaded.image.height * 4 : 0,
+            areaName: loaded.map.areaName,
+          },
+        },
+      });
+    },
+    async remotion(input) {
+      const [{ SplitsStory }, { buildRouteMap }, { routeOnlyMap }, { splitsMapOptions }] = await Promise.all([
+        import('@endou/story/story/SplitsStory'),
+        import('@endou/story/story/Story'),
+        import('@endou/story/map/buildMap'),
+        import('@endou/engine/stories/splits'),
+      ]);
+      // tiles=off: the route alone on both sides, so the story without its map is compared too.
+      const map =
+        params.get('tiles') === 'off'
+          ? routeOnlyMap(input.activity, splitsMapOptions(input.theme))
+          : await buildRouteMap(input.activity, input.theme, {
+              areaLevel: 'city',
+              trimMeters: 200,
+              splitBy: 'distance',
+            });
+      return { component: SplitsStory, props: { ...input, map, splitBy: 'distance' } };
+    },
+  };
+}
+
+STORIES.splits = splitsEntry('run', 'Morning Run', 'run-street-map');
+STORIES.splitsBike = splitsEntry('bike', 'Gravel Loop', 'bike-street-map');
+STORIES.splitsSwim = splitsEntry('swim', 'Open water', 'swim-coastline');
 
 /** A route story's family: its sport's. */
 const routeFamily = (activity: Activity): ThemeFamily => {
@@ -59,7 +137,7 @@ const routeFamily = (activity: Activity): ThemeFamily => {
 
 /**
  * The map both engines draw a route story on, built once per page from the same tiles: Remotion takes it as
- * it is, ours with the street map as a scene image. Without tiles (tiles=0) it is the route alone, as
+ * it is, ours with the street map as a scene image. Without tiles (tiles=off) it is the route alone, as
  * @endou/engine/map gives a story when the network is off.
  */
 let routeMap: Promise<{ map: StoryMap; image: string | null }> | null = null;

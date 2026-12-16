@@ -2,16 +2,19 @@
 // Demo data only; nothing here touches Strava.
 //
 //   story=lapTrack            a key of STORIES (stories.ts); default lapTrack
-//   theme=track-paper         a theme id in the story's family; default the family's first theme
-//   demo=Track Tuesday 8×400  a demo activity's name; default the story's own
+//   theme=track-paper         a theme id in the story's family (a route story's follows its sport); default the
+//                             story's own theme, else the family's first
+//   demo=Track Tuesday 8×400  a demo activity's name; default the story's own. Names joined with + make one
+//                             activity of them (a race: demo=Triathlon swim+Triathlon ride+Triathlon run)
+//   leg=2                     a race's leg, cut out with legActivity (the route stories draw one leg)
+//                             (the triathlon's legs are 0 swim, 1 T1, 2 ride, 3 T2, 4 run)
+//   theme=run-street-map      as above
+//   tiles=off                 the map stories: no tiles, as with no network (the story without its map)
 //   length=30                 30, 20, 15, 10 or 5
 //   effects=slide,rise        the laps and totals effects (packages/core/src/story/effects.ts)
 //   weather=1                 the demo weather under the title (outdoor stories)
 //   frames=20,150,899         the frames the stills test renders; default checkFrames(length)
-//   demo=Triathlon&leg=2      the three triathlon demos joined into one race, then leg 2 cut out (legActivity),
-//                             as the app does; the legs are 0 swim, 1 T1, 2 ride, 3 T2, 4 run
 //   3d=1                      the options sheet's 3D switch: a route theme drawn as the wireframe
-//   tiles=0                   no map tiles, as with the network off: the route alone (route stories)
 //   draw=whole                the route drawn whole with its splits chart, not split by split (route stories)
 //   split=laps                split by lap, not by km: a workout shows its groups of reps (route stories)
 
@@ -80,19 +83,18 @@ export async function storyInput(): Promise<StoryInput> {
   if (!entry) throw new Error(`No story "${STORY_KEY}"; there are: ${STORY_KEYS.join(', ')}`);
   const demo = params.get('demo') ?? entry.demo;
   const { activities } = await demoActivities();
-  // "Triathlon" is the race the three triathlon demos make together, as the app joins them.
-  const summaries =
-    demo === 'Triathlon'
-      ? activities.filter((a) => a.name.startsWith('Triathlon '))
-      : activities.filter((a) => a.name === demo);
-  if (!summaries.length) throw new Error(`No demo activity "${demo}"`);
-  const race = buildActivity(
-    await Promise.all(summaries.map(async (summary) => ({ summary, streams: await demoStreams(summary.id) }))),
+  const parts = await Promise.all(
+    demo.split('+').map(async (name) => {
+      const summary = activities.find((a) => a.name === name);
+      if (!summary) throw new Error(`No demo activity "${name}"`);
+      return { summary, streams: await demoStreams(summary.id) };
+    }),
   );
+  const grouped = buildActivity(parts);
   const leg = params.get('leg');
-  const activity = leg !== null ? legActivity(race, Number(leg)) : race;
+  const activity = leg === null ? grouped : legActivity(grouped, Number(leg));
   const family: ThemeFamily = entry.familyOf?.(activity) ?? entry.family;
-  const themeId = params.get('theme');
+  const themeId = params.get('theme') ?? entry.theme ?? null;
   if (themeId && !THEMES[family].some((t) => t.id === themeId))
     throw new Error(`No theme "${themeId}" in the ${family} family`);
   const picked = themeId ? themeFor(family, themeId) : (entry.defaultTheme?.(family) ?? themeFor(family, undefined));
@@ -108,7 +110,7 @@ export async function storyInput(): Promise<StoryInput> {
     length: LENGTH,
     effects: validEffects({ laps: laps || DEFAULT_EFFECTS.laps, totals: totals || DEFAULT_EFFECTS.totals }),
     weather: params.get('weather') === '1' ? weatherDuring(demoWeather(activity), activity) : null,
-    tiles: params.get('tiles') !== '0',
+    tiles: params.get('tiles') !== 'off',
     routeDraw: params.get('draw') === 'whole' ? 'whole' : 'splits',
     splitBy: params.get('split') === 'laps' ? 'laps' : 'distance',
   };
@@ -130,6 +132,8 @@ export type EngineRunner = {
     host: HTMLElement,
     seconds: number,
   ): Promise<{ fps: number; shown: number; seconds: number; detail?: unknown }>;
+  /** What building the story found, for the report (how its map came, its raster's size). */
+  detail?: Record<string, unknown>;
   /** Ours only: the shell's per-frame checks (text in its box, credits on every frame). */
   checks?(): { ok: boolean; problems: string[]; examples: string[] };
   /** Ours only: every face file and fallback run paints at the layout's widths here (fonts.ts). */

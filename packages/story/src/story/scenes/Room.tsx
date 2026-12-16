@@ -2,11 +2,12 @@
 // pedalling faster when the power goes up, with the ride's graph on the wall TV.
 
 import { useMemo } from 'react';
-import { lapFrameState, type LapTimeline } from '@endou/core/story/lapTimeline';
+import type { LapTimeline } from '@endou/core/story/lapTimeline';
+import { joint, METRIC_UNIT, rideMotion, seriesAt, type RideMetric, type Series } from '@endou/core/story/ride';
+import { seeded } from '@endou/core/story/venues';
 import { mix, type RoomDecor } from '@endou/core/story/themes';
-import { MAX_FRAMES, FPS, WIDTH } from '@endou/core/story/timeline';
+import { MAX_FRAMES, WIDTH } from '@endou/core/story/timeline';
 import { bodyFamily, svgDisplay, useTheme } from '../ui';
-import { METRIC_UNIT, seriesAt, type RideMetric, type Series } from './Indoor';
 
 /** The room card on screen. */
 const X0 = 72;
@@ -33,46 +34,9 @@ const SHIN = 138;
 
 type Pt = { x: number; y: number };
 
-/** Per-frame effort (0..1) and cumulative crank turns, so the legs speed up and slow down smoothly. */
-export function rideMotion(tl: LapTimeline, series: Series) {
-  const sorted = series.map((s) => s.v).sort((a, b) => a - b);
-  const lo = sorted[Math.floor(sorted.length * 0.1)] ?? 0;
-  const hi = sorted[Math.floor(sorted.length * 0.97)] ?? 1;
-  const effort = new Float32Array(MAX_FRAMES);
-  const turns = new Float32Array(MAX_FRAMES + 1);
-  for (let f = 0; f < MAX_FRAMES; f++) {
-    const st = lapFrameState(f, tl);
-    const lap = tl.laps[st.lap];
-    let e: number;
-    if (lap.role === 'rest') e = 0.04;
-    else if (sorted.length) e = Math.min(1, Math.max(0.1, ((seriesAt(series, st.t) ?? lo) - lo) / (hi - lo || 1)));
-    else e = lap.role === 'main' ? 0.75 : 0.35;
-    if (st.phase === 'intro') e = 0.3;
-    effort[f] = e;
-    turns[f + 1] = turns[f] + (0.5 + 1.7 * e) / FPS;
-  }
-  return { effort, turns };
-}
-
-/** Knee or elbow of a two-segment limb from `a` to `b`, bending to the given side. */
-export function joint(a: Pt, b: Pt, l1: number, l2: number, side: 1 | -1): Pt {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const d = Math.min(Math.hypot(dx, dy), (l1 + l2) * 0.995);
-  const base = Math.atan2(dy, dx);
-  const bend = Math.acos(Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
-  return { x: a.x + l1 * Math.cos(base - side * bend), y: a.y + l1 * Math.sin(base - side * bend) };
-}
+export { joint, rideMotion };
 
 const line = (...pts: Pt[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
-
-function seeded(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
 
 export function RoomScene({
   frame,

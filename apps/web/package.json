@@ -12,6 +12,10 @@
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
+    "@capacitor/app": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.0",
     "@convex-dev/rate-limiter": "0.4.2",
     "@endou/core": "workspace:*",
     "@endou/story": "workspace:*",

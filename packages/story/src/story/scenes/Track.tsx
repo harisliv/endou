@@ -6,49 +6,21 @@ import { MAX_FRAMES, HEIGHT, WIDTH } from '@endou/core/story/timeline';
 import { mix } from '@endou/core/story/themes';
 import { useTheme } from '../ui';
 import { fitView, pathOf, project, rectPath, type View } from '@endou/core/story/scenes/perspective';
+import {
+  ovalPoint,
+  TRACK_KERB as KERB,
+  TRACK_LANE as LANE,
+  TRACK_LANES as LANES,
+  TRACK_OUTER as OUTER,
+  TRACK_STRAIGHT as STRAIGHT,
+  trackRing as ring,
+  trackRunnerPoint as runnerPoint,
+} from '@endou/core/story/venues';
 
 export type SceneBox = { x: number; y: number; w: number; h: number };
 
-const STRAIGHT = 84.39;
-/** Inner kerb radius; lane 1 is measured 0.3 m outside it, which makes the 400 m. */
-const KERB = 36.5;
-const LANE = 1.22;
-const LANES = 8;
-const OUTER = KERB + LANES * LANE;
-const RUN_RADIUS = KERB + 0.3;
 const LAP = 400;
 const YAW = 0.15;
-
-/** Point `a` metres along the oval of radius `r`, from the finish line, counter-clockwise. */
-function ovalPoint(a: number, r: number): [number, number] {
-  const half = STRAIGHT / 2;
-  const bend = Math.PI * r;
-  const perimeter = 2 * STRAIGHT + 2 * bend;
-  a = ((a % perimeter) + perimeter) % perimeter;
-  if (a < bend) {
-    const th = -Math.PI / 2 + a / r;
-    return [half + r * Math.cos(th), r * Math.sin(th)];
-  }
-  a -= bend;
-  if (a < STRAIGHT) return [half - a, r];
-  a -= STRAIGHT;
-  if (a < bend) {
-    const th = Math.PI / 2 + a / r;
-    return [-half + r * Math.cos(th), r * Math.sin(th)];
-  }
-  return [-half + (a - bend), -r];
-}
-
-function ring(r: number, n = 180): [number, number][] {
-  const perimeter = 2 * STRAIGHT + 2 * Math.PI * r;
-  return Array.from({ length: n }, (_, i) => ovalPoint((i / n) * perimeter, r));
-}
-
-/** Where the runner is on the track after `dist` metres. */
-function runnerPoint(dist: number): [number, number] {
-  const perimeter = 2 * STRAIGHT + 2 * Math.PI * RUN_RADIUS;
-  return ovalPoint(((dist % LAP) / LAP) * perimeter, RUN_RADIUS);
-}
 
 export function TrackScene({
   box,

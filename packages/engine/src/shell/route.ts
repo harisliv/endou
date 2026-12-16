@@ -9,12 +9,13 @@
 // transform (pieces that fade in, a route that moves). Each SVG `stroke-opacity` becomes the colour's own alpha,
 // which looks the same: every SVG path is stroked as one shape, and so is every draw-list path.
 //
-// The draw list has no dashes (PORTING.md), so the dashed style's line is cut into dash segments here, the way
-// SVG's stroke-dasharray cuts it: the pattern starts again at each subpath (each M), and a dash that runs round
-// a corner keeps the corner. `dashPath` does the cutting for any other dashed line.
+// The draw list has no dashes (PORTING.md), so the dashed style's line is cut into dash segments with shapes.ts
+// `dashPath`, the way Skia cuts SVG's stroke-dasharray: the pattern starts again at each subpath (each M), and
+// a dash that runs round a corner keeps the corner.
 
 import { alpha, casing, mix, type Theme } from '@endou/core/story/themes';
 import type { Node } from '../drawlist';
+import { dashPath } from '../shapes';
 
 /** The flash a piece lands with is white on every theme (ui.tsx RouteStroke). */
 const FLASH = '#ffffff';
@@ -43,82 +44,6 @@ export function withAlpha(color: string, a: number): string {
   if (!m) throw new Error(`withAlpha: "${color}" is not a hex or rgba() colour`);
   const own = m[4] === undefined ? 1 : +m[4];
   return `rgba(${m[1]},${m[2]},${m[3]},${Math.round(own * a * 1000) / 1000})`;
-}
-
-const n2 = (v: number) => (Math.round(v * 100) / 100).toString();
-
-type Pt = [number, number];
-
-/** The subpaths of an absolute M/L/Z path as point lists (Z closes back to the start). */
-function subpaths(d: string): Pt[][] {
-  const out: Pt[][] = [];
-  let cur: Pt[] | null = null;
-  const re = /([MLZ])([^MLZ]*)/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(d))) {
-    const cmd = m[1].toUpperCase();
-    if (cmd === 'Z') {
-      if (cur && cur.length) cur.push([cur[0][0], cur[0][1]]);
-      continue;
-    }
-    if (m[1] !== cmd) throw new Error('dashPath: relative commands are not supported (run pathAbs first)');
-    const nums = m[2]
-      .trim()
-      .split(/[\s,]+/)
-      .filter(Boolean)
-      .map(Number);
-    for (let k = 0; k + 1 < nums.length; k += 2) {
-      const p: Pt = [nums[k], nums[k + 1]];
-      if (cmd === 'M' && k === 0) {
-        cur = [p];
-        out.push(cur);
-      } else if (cur) cur.push(p);
-    }
-  }
-  if (/[CQSTAHV]/i.test(d)) throw new Error('dashPath: only M, L and Z are supported');
-  return out;
-}
-
-/**
- * An M/L/Z path cut into dashes `on` long with `off` gaps, as SVG's stroke-dasharray="on off" would draw it
- * (starting with a dash at each subpath's start). Each dash is its own subpath and keeps the corners it runs
- * round, so round caps and joins draw it as SVG does.
- */
-export function dashPath(d: string, on: number, off: number): string {
-  if (!(on > 0) || off < 0) return d;
-  let out = '';
-  for (const pts of subpaths(d)) {
-    let inDash = true;
-    let left = on; // what is left of the current dash or gap
-    let dash = '';
-    const startDash = (p: Pt) => (dash = `M${n2(p[0])} ${n2(p[1])}`);
-    const endDash = () => {
-      if (dash.includes('L')) out += dash;
-      else if (dash) out += dash + dash.replace('M', 'L'); // a zero-length dash still gets its caps
-      dash = '';
-    };
-    startDash(pts[0]);
-    for (let i = 1; i < pts.length; i++) {
-      const [ax, ay] = pts[i - 1];
-      const [bx, by] = pts[i];
-      const len = Math.hypot(bx - ax, by - ay);
-      let at = 0;
-      while (len - at > left) {
-        at += left;
-        const p: Pt = [ax + ((bx - ax) * at) / len, ay + ((by - ay) * at) / len];
-        if (inDash) {
-          dash += `L${n2(p[0])} ${n2(p[1])}`;
-          endDash();
-        } else startDash(p);
-        inDash = !inDash;
-        left = inDash ? on : off;
-      }
-      left -= len - at;
-      if (inDash) dash += `L${n2(bx)} ${n2(by)}`;
-    }
-    if (inDash) endDash();
-  }
-  return out;
 }
 
 /**
@@ -151,7 +76,7 @@ export function routeStroke(t: Theme, d: string, { color, width, flash = 0, unit
     case 'dashed':
       out.push(line(withAlpha(color, 0.22), w * 0.9), {
         type: 'path',
-        d: dashPath(d, w * 1.6, w * 1.5),
+        d: dashPath(d, [w * 1.6, w * 1.5]),
         stroke: color,
         width: w,
         cap: 'round',

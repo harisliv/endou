@@ -33,6 +33,12 @@ if adb shell pm list packages | grep -q com.android.chrome; then
     node lab/matrix/run.mjs --label "android-$API-chrome~$S" --out "$OUT" --timeout 720 --adb-match 'chrome' --query "${STORY_QUERIES[$i]}&$QUERY" -- adb shell "am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d '{url}'"
     adb exec-out screencap -p > "$OUT/android-$API-chrome~$S.png" || true
     adb shell am force-stop com.android.chrome
+    # Chrome that never opened the page (API 34's emulator image) would time out on every story and the job
+    # with it: skip the rest, and say so.
+    if ! grep -qF "\"label\":\"android-$API-chrome~$S\"" "$OUT/results.jsonl" 2>/dev/null; then
+      echo "Chrome never reported from the bench page (android-$API-chrome~$S): its other stories are skipped" | tee -a "$OUT/android-$API-setup.txt"
+      break
+    fi
   done
 else
   echo "Chrome is not in this emulator image" | tee -a "$OUT/android-$API-setup.txt"

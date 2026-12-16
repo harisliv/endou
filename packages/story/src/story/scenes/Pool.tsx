@@ -7,6 +7,7 @@ import { mix } from '@endou/core/story/themes';
 import { useTheme } from '../ui';
 import { fitView, pathOf, project, rectPath, type View } from '@endou/core/story/scenes/perspective';
 import type { SceneBox } from './Track';
+import { poolSwimmerX } from '@endou/core/story/venues';
 
 const LANES = 8;
 const LANE = 2.5;
@@ -19,12 +20,6 @@ const ROPE_END = 5;
 const YAW = 0.12;
 /** A long pool is turned diagonally so it fills the frame instead of a thin strip. */
 const LONG_POOL_YAW = 0.5;
-
-/** Where along the pool the swimmer is after `dist` metres, and which way they swim. */
-function swimmerX(dist: number, length: number): { x: number; dir: 1 | -1 } {
-  const along = ((dist % (2 * length)) + 2 * length) % (2 * length);
-  return along <= length ? { x: -length / 2 + along, dir: 1 } : { x: length / 2 - (along - length), dir: -1 };
-}
 
 export function PoolScene({
   box,
@@ -60,7 +55,7 @@ export function PoolScene({
   const ropes = buildRopes(view, length);
 
   const laneY = -hw + LANE / 2 + SWIM_LANE * LANE;
-  const { x, dir } = swimmerX(dist, length);
+  const { x, dir } = poolSwimmerX(dist, length);
   const sx = Math.min(half - 0.4, Math.max(-half + 0.4, x));
   const [px, py] = project(view, sx, laneY);
   const [qx, qy] = project(view, sx, laneY + 0.5);

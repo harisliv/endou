@@ -1,0 +1,24 @@
+{
+  "name": "mobile",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The iOS and Android apps: Capacitor shells around apps/web/dist, plus the sign-in plugin's native half.",
+  "type": "module",
+  "scripts": {
+    "sync": "cap sync",
+    "test": "vp test --passWithNoTests"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/app": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.0.0",
+    "@capacitor/share": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">endou</string>
+    <string name="title_activity_main">endou</string>
+    <string name="package_name">app.endou</string>
+    <string name="custom_url_scheme">app.endou</string>
+</resources>

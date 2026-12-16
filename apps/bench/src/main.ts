@@ -17,7 +17,11 @@
 // or POST /report on the server that served the page (ci/server.mjs).
 
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
+import { capacitorDone, capacitorReport, inCapacitor, loadRunQuery, shell } from './capacitor';
 import { CHECK_FRAMES, describeInput, FRAMES, LENGTH, storyInput, type EngineRunner } from './story';
+
+// Inside the Capacitor app the query comes from run.json (capacitor.ts); the page reloads with it.
+const reloading = await loadRunQuery();
 
 type EngineId = 'ours' | 'remotion';
 const ENGINE_IDS: readonly string[] = ['ours', 'remotion'];
@@ -46,7 +50,8 @@ type Native = {
   AndroidReport?: { post: (s: string) => void };
 };
 const native = window as unknown as Native;
-const http = location.protocol === 'http:' || (location.protocol === 'https:' && !native.AndroidReport);
+const http =
+  !inCapacitor && (location.protocol === 'http:' || (location.protocol === 'https:' && !native.AndroidReport));
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
@@ -61,12 +66,13 @@ const kept = {
 (window as unknown as { __bench: typeof kept }).__bench = kept;
 
 function report(id: string, data: Record<string, unknown> = {}) {
-  const message = { id, label, at: Date.now(), ...data };
+  const message = { id, label, at: Date.now(), ...(inCapacitor ? { shell: shell() } : {}), ...data };
   const body = JSON.stringify(message);
   kept.log.push({ ...message, png: undefined });
   if (id === 'done') kept.done = true;
   const ios = native.webkit?.messageHandlers?.report;
-  if (ios) ios.postMessage(body);
+  if (inCapacitor) queue = queue.then(() => capacitorReport(params, body));
+  else if (ios) ios.postMessage(body);
   else if (native.AndroidReport) native.AndroidReport.post(body);
   else if (http) {
     // One at a time and in order, so the server's log reads like the run.
@@ -373,8 +379,8 @@ async function runEngine(engine: EngineId) {
     return;
   }
   const loadMs = Math.round(performance.now() - t0);
-  await report('result', { engine, test: 'load', ok: true, ms: loadMs });
-  log(`${engine}: loaded in ${loadMs} ms`);
+  await report('result', { engine, test: 'load', ok: true, ms: loadMs, detail: runner.detail });
+  log(`${engine}: loaded in ${loadMs} ms${runner.detail ? ` ${JSON.stringify(runner.detail)}` : ''}`);
   const r = runner;
 
   await step('startup', async () => {
@@ -526,6 +532,7 @@ async function main() {
   await report('done');
   await queue;
   log('done');
+  if (inCapacitor) await capacitorDone(params);
 }
 
 // Errors nobody caught are part of the result too.
@@ -535,7 +542,9 @@ window.addEventListener(
 );
 window.addEventListener('unhandledrejection', (e) => void report('page-error', { message: errorText(e.reason) }));
 
-if (auto) void main();
+if (reloading) {
+  /* run.json's query is on its way in */
+} else if (auto) void main();
 else {
   const button = document.createElement('button');
   button.textContent = 'Run the bench';

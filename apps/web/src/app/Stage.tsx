@@ -4,6 +4,8 @@
 import type { PlayerRef } from '@remotion/player';
 import { endFrame, FPS, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { checkExportSupport, canShareFile, downloadFile, shareFile } from '@endou/story/export/exportVideo';
+import { isNativeApp } from '../lib/native/plugin';
+import { shareInApp } from '../lib/native/share';
 import { loadThemeFonts } from '@endou/story/story/fonts';
 import { exportStory, StoryPreview, totalsFrame, type Format } from '@endou/story/story/Story';
 import { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
@@ -136,7 +138,7 @@ export function Stage({
         ac.signal,
       );
       // Sharing needs a fresh tap, so phones get a Share button instead of sharing here.
-      if (canShareFile(file)) {
+      if (isNativeApp() || canShareFile(file)) {
         setExportState({ kind: 'ready', file });
       } else {
         downloadFile(file);
@@ -151,8 +153,12 @@ export function Stage({
   };
 
   const onShare = async (file: File) => {
-    const how = await shareFile(file);
+    // The apps hand the file to the native share sheet (Save Video, Instagram…); the website to navigator.share.
+    const how = isNativeApp() ? await shareInApp(file) : await shareFile(file);
     if (how === 'shared') setExportState({ kind: 'done', message: 'Shared.' });
+    // A web view can't download a file, so the app keeps its Share button.
+    else if (how === 'failed' && isNativeApp())
+      setExportState({ kind: 'error', message: 'Could not open the share sheet. Try again.' });
     else if (how === 'failed') {
       downloadFile(file);
       setExportState({

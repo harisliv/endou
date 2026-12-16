@@ -1,9 +1,9 @@
 // Who is here and where their activities come from: signed out (start screen), signed in without Strava
 // (Connect Strava step) or connected (activities through Convex). Dev's ?demo (and a preview link's) swaps in the made-up activities.
 
-import { webOrigin } from '../lib/site';
+import { isNativeApp } from '../lib/native/plugin';
 import { stravaRedirectUri } from '../lib/stravaCallback';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useEffect, useMemo, useState } from 'react';
@@ -55,10 +55,11 @@ const plain = <T,>(p: Promise<T>): Promise<T> =>
 export function useSession(): Session {
   const { user, client } = useAuth();
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const signOut = () => {
+  const router = useRouter();
+  const signOut = async () => {
     try {
-      // Clears the tokens, then ends the WorkOS session and comes back to the start screen.
-      client?.signOut({ returnTo: webOrigin() + '/' });
+      // Clears the tokens, then (on the website) ends the WorkOS session and comes back to the start screen.
+      await client?.signOut();
     } catch {
       // No access token in memory (the session already ended): just start over signed out.
       location.assign('/');
@@ -82,7 +83,10 @@ export function useSession(): Session {
     try {
       await ensure();
       const url = await begin({ redirectUri: stravaRedirectUri(), replace });
-      location.assign(url);
+      if (!isNativeApp()) return location.assign(url);
+      // The apps open Strava in the system sheet and come back to the same callback route.
+      const { openStravaInApp } = await import('../lib/native/app');
+      await router.navigate({ href: await openStravaInApp(url), replace: true });
     } catch {
       toast.error(STRAVA_NOTICES.error);
     }
@@ -128,7 +132,7 @@ export function useSession(): Session {
     ),
     actions: user
       ? {
-          onSignOut: signOut,
+          onSignOut: () => void signOut(),
           onDisconnect: async () => {
             await disconnect();
             // Strava API Policy 2.5: confirm the deletion to the athlete in writing.
@@ -138,7 +142,7 @@ export function useSession(): Session {
           onDeleteAccount: async () => {
             await deleteAccount();
             toast.success('Your endou account and everything in it are deleted.');
-            signOut();
+            void signOut();
           },
         }
       : {},
