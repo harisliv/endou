@@ -61,7 +61,11 @@ describe('bundled fonts', () => {
     const f = face(id);
     // The id, the files it loads and the files its metrics were read from agree, Latin first.
     const slug = slugOf(id);
-    const subsets = FALLBACKS.has(slug) ? ['latin', 'latin-ext', 'greek'] : GREEK.has(slug) ? ['latin', 'greek'] : ['latin'];
+    const subsets = FALLBACKS.has(slug)
+      ? ['latin', 'latin-ext', 'greek']
+      : GREEK.has(slug)
+        ? ['latin', 'greek']
+        : ['latin'];
     const files = subsets.map((s) => id.replace(/-(\d+(-italic)?)$/, `-${s}-$1`) + '.woff2');
     expect(f.files).toEqual(files);
     expect(FACE_FILES[id].map((x) => x.subset)).toEqual(subsets);
@@ -78,7 +82,8 @@ describe('bundled fonts', () => {
     expect(f.weight).toBe(Number(/-(\d+)(-italic)?$/.exec(id)![1]));
     expect(measure(f, 'Track 0123456789 km AVG', 100)).toBeGreaterThan(500);
     // Greek paints in the face when it has the subset, else in its fallback; so do Polish and Czech letters.
-    for (const text of ['Run ΑΘΗΝΑ', 'Πρωινό τρέξιμο', 'Łódź · Plzeň', ALPHABET + PUNCTUATION]) expect(clean(f, text)).toBe(text);
+    for (const text of ['Run ΑΘΗΝΑ', 'Πρωινό τρέξιμο', 'Łódź · Plzeň', ALPHABET + PUNCTUATION])
+      expect(clean(f, text)).toBe(text);
     expect(glyphFace(f, 'Θ')!.face.id).toBe(GREEK.has(slug) || FALLBACKS.has(slug) ? id : fallbackOf(id));
     // Nothing no bundled face has is measured: an emoji or Cyrillic never reaches layout.
     expect(clean(f, 'Run 🏃 Москва')).toBe('Run');
@@ -88,9 +93,9 @@ describe('bundled fonts', () => {
     const families = new Set(FACE_IDS.map(slugOf));
     for (const family of families) expect(FALLBACK_FAMILIES.includes(family)).toBe(!FALLBACKS.has(family));
     for (const id of FACE_IDS) {
-      const seen = [id];
+      const seen: string[] = [id];
       for (let at = fallbackOf(id); at; at = fallbackOf(at)) {
-        expect(FACE_IDS).toContain(at);
+        expect(FACE_IDS as readonly string[]).toContain(at);
         expect(seen).not.toContain(at);
         seen.push(at);
       }

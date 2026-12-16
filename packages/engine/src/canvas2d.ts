@@ -305,7 +305,8 @@ function checkFaceFiles(keys: FileKey[]) {
     const ours = measure(f, sample, 100);
     const widthError = Math.abs(painted - ours) / ours;
     out[subset === 'latin' ? id : key] = {
-      loaded: document.fonts.check(fontString(id, 100), sample) && (Math.abs(painted - missing) > 1 || widthError < 0.005),
+      loaded:
+        document.fonts.check(fontString(id, 100), sample) && (Math.abs(painted - missing) > 1 || widthError < 0.005),
       widthError: +widthError.toFixed(4),
     };
   }

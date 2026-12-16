@@ -53,14 +53,24 @@ export async function fontsTest(activity: Activity, specimens: string[]): Promis
   const backend = await createBackend({ width: 8, height: 8, faces });
   try {
     const lines = faces.flatMap((face) => LINES.map((text) => ({ face, text })));
-    const nodes: Text[] = lines.map((l) => ({ type: 'text', text: l.text, face: l.face, x: 0, y: 0, size: 10, fill: '#000' }));
+    const nodes: Text[] = lines.map((l) => ({
+      type: 'text',
+      text: l.text,
+      face: l.face,
+      x: 0,
+      y: 0,
+      size: 10,
+      fill: '#000',
+    }));
     await backend.prepare(nodes);
     const checked = backend.checkLines(lines);
     const files = Object.entries(backend.checks.faces);
     const failures = [
       ...files
         .filter(([, c]) => !c.loaded || c.widthError > BOX_MARGIN)
-        .map(([file, c]) => `${file}: ${c.loaded ? `width off by ${(c.widthError * 100).toFixed(2)}%` : 'did not load'}`),
+        .map(
+          ([file, c]) => `${file}: ${c.loaded ? `width off by ${(c.widthError * 100).toFixed(2)}%` : 'did not load'}`,
+        ),
       ...checked
         .filter((c) => !(c.widthError <= BOX_MARGIN))
         .map((c) => `${c.face} "${c.text}": width off by ${(c.widthError * 100).toFixed(2)}%`),
