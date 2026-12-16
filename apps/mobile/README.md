@@ -39,7 +39,11 @@ Tested on the simulator and emulator against `lab/capacitor/mock-oauth.mjs` (res
 | | custom scheme `endou://<domain>/auth/strava/callback` | https `https://<domain>/auth/strava/app-callback` |
 |---|---|---|
 | iOS | returns to the app | refused at once: ASWebAuthenticationSession needs the Associated Domains entitlement, i.e. a Team ID, a provisioning profile and the real AASA file |
-| Android | returns to the app | needs a verified App Link (Play signing key in `assetlinks.json`); see the PR for the unverified and hand-approved runs |
+| Android 14 and 16 | returns to the app | unverified App Link: Android opens the website instead; returns to the app only once the link is approved by hand (`pm set-app-links-user-selection`), so it needs the Play signing key in `assetlinks.json` |
+
+Links into the app are read as https (`routeForLink` in `apps/web/src/lib/native/links.ts`): Android 14's built-in
+WebView (Chrome 113, as on the emulator image) gives `endou://` URLs no host or path, so parsing them directly
+matched nothing there.
 
 The custom scheme works today with nothing but the callback domain, as Strava support suggested; the https link
 needs the domain, the Team ID and the Play key first. Another app could claim `endou://`, but a Strava code is
