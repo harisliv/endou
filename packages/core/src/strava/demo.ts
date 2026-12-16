@@ -190,6 +190,24 @@ function demos(): Demo[] {
     BASE,
     build(BASE, kmLaps(8400, 3.25, 148), { gps: loop(CENTER, 8400, 0.4), step: 5, seed: 4, altitude: true }),
   );
+  // A long run (a half marathon's 21.1 km: as many km splits as a story gets) and a short one, for the run stories.
+  add(
+    'Sunday Long Run',
+    'Run',
+    BASE - 5 * DAY,
+    build(BASE - 5 * DAY, kmLaps(21100, 3.05, 142), {
+      gps: loop([37.9862, 23.7522], 21100, 2.6),
+      step: 5,
+      seed: 11,
+      altitude: true,
+    }),
+  );
+  add(
+    'Shakeout 3K',
+    'Run',
+    BASE - 6 * DAY,
+    build(BASE - 6 * DAY, kmLaps(3200, 2.95, 132), { gps: loop([37.9752, 23.7268], 3200, 1.1), step: 5, seed: 12, altitude: true }),
+  );
   const track: Segment[] = [{ seconds: 600, speed: 2.9, hr: 130, lap: true }];
   for (let i = 0; i < 8; i++)
     track.push({ seconds: 75, speed: 5.3, hr: 172, lap: true }, { seconds: 90, speed: 0, hr: 140, lap: true });

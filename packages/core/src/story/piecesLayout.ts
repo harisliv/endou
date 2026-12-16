@@ -34,8 +34,6 @@ export const RIGHT_BADGE_X = 884;
 const LABEL_TOP = 520;
 const LABEL_BOTTOM = 1380;
 const MAX_LABEL_GAP = 76;
-/** Labels a column holds before the rest go to the other side. */
-const COLUMN_CAPACITY = Math.floor((LABEL_BOTTOM - LABEL_TOP) / 40) + 1;
 /** A piece starts against the screen edge it comes from, and at least this far from its place. */
 const MIN_SLIDE = 160;
 
@@ -63,7 +61,16 @@ export type PiecesLayout = {
   labelSize: number;
 };
 
-export function layoutPieces(map: StoryMap, splits: Split[]): PiecesLayout {
+/**
+ * Where each split's piece comes from and where its callout goes. `labels` keeps the callouts between other
+ * heights than the pieces story's (Split by split keeps them clear of its readout).
+ */
+export function layoutPieces(
+  map: StoryMap,
+  splits: Split[],
+  labels: { top: number; bottom: number } = { top: LABEL_TOP, bottom: LABEL_BOTTOM },
+): PiecesLayout {
+  const columnCapacity = Math.floor((labels.bottom - labels.top) / 40) + 1;
   const bounds: { x0: number; x1: number }[] = [];
   const pieces: Piece[] = splits.map((s) => {
     let x0 = Infinity;
@@ -99,8 +106,8 @@ export function layoutPieces(map: StoryMap, splits: Split[]): PiecesLayout {
   const leftCount = Math.min(
     labelled.length,
     Math.max(
-      labelled.length - COLUMN_CAPACITY,
-      Math.min(COLUMN_CAPACITY, labelled.filter((p) => p.callout!.anchor[0] < midX).length),
+      labelled.length - columnCapacity,
+      Math.min(columnCapacity, labelled.filter((p) => p.callout!.anchor[0] < midX).length),
     ),
   );
   labelled.forEach((p, i) => (p.callout!.side = i < leftCount ? 'left' : 'right'));
@@ -116,22 +123,22 @@ export function layoutPieces(map: StoryMap, splits: Split[]): PiecesLayout {
   let gap = MAX_LABEL_GAP;
   for (const side of ['left', 'right'] as const) {
     const column = labelled.filter((p) => p.callout!.side === side).map((p) => p.callout!);
-    gap = Math.min(gap, spreadColumn(column));
+    gap = Math.min(gap, spreadColumn(column, labels.top, labels.bottom));
   }
   return { pieces, labelSize: Math.max(24, Math.min(48, gap * 0.66)) };
 }
 
 /** Moves labels in one column apart so none overlap, staying close to their anchors. Returns the gap used. */
-function spreadColumn(column: Callout[]): number {
+function spreadColumn(column: Callout[], top: number, bottom: number): number {
   column.sort((a, b) => a.anchor[1] - b.anchor[1]);
   const n = column.length;
   if (n === 0) return MAX_LABEL_GAP;
-  const gap = Math.min(MAX_LABEL_GAP, (LABEL_BOTTOM - LABEL_TOP) / Math.max(1, n - 1));
+  const gap = Math.min(MAX_LABEL_GAP, (bottom - top) / Math.max(1, n - 1));
   for (let i = 0; i < n; i++) {
-    const want = Math.min(LABEL_BOTTOM, Math.max(LABEL_TOP, column[i].anchor[1]));
+    const want = Math.min(bottom, Math.max(top, column[i].anchor[1]));
     column[i].y = i === 0 ? want : Math.max(want, column[i - 1].y + gap);
   }
-  column[n - 1].y = Math.min(column[n - 1].y, LABEL_BOTTOM);
+  column[n - 1].y = Math.min(column[n - 1].y, bottom);
   for (let i = n - 2; i >= 0; i--) column[i].y = Math.min(column[i].y, column[i + 1].y - gap);
   return gap;
 }
