@@ -57,7 +57,7 @@ function cut(r) {
   const crop = crops.length ? `crop=${crops[crops.length - 1][1]},` : '';
   // The recording's clock is not the session's (it drops and repeats frames), so the preview is found in
   // the picture itself: the story's light page makes the screen much brighter for the 10 s it plays.
-  // The longest bright stretch is the preview; the browser's start page at the beginning is shorter.
+  // Which bright stretch is the preview: see below.
   const stats = run(['-i', video, '-vf', `${crop}scale=64:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`, '-f', 'null', '-']);
   const samples = [];
   let at = null;
@@ -80,6 +80,9 @@ function cut(r) {
     }
   }
   // Bright stretches: a frame stays on screen until the next one, so a stretch ends at its first dark frame.
+  // The preview plays for 10 s (a little more on Remotion); the phone's home screen and the browser's start
+  // page before the bench can be bright for longer or shorter, so the stretch nearest 10 s is the preview.
+  const PREVIEW = 10;
   let best = null;
   let cur = null;
   for (let i = 0; i < samples.length; i++) {
@@ -87,7 +90,8 @@ function cut(r) {
     if (bright && !cur) cur = { from: samples[i].t };
     if (cur && (!bright || i === samples.length - 1)) {
       cur.to = bright ? length : samples[i].t;
-      if (!best || cur.to - cur.from > best.to - best.from) best = cur;
+      const off = (x) => Math.abs(x.to - x.from - PREVIEW);
+      if (cur.to - cur.from >= 3 && (!best || off(cur) < off(best))) best = cur;
       cur = null;
     }
   }
