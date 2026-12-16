@@ -1,12 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { convexToken, createWebAuth, type AuthKit } from '../lib/authkit';
+import { appClient, webClient, type AuthClient, type User } from '../lib/authClient';
+import { convexToken, createWebAuth } from '../lib/authkit';
+import { isNativeApp } from '../lib/native/plugin';
 
 const allowDemo = import.meta.env.DEV || import.meta.env.VITE_VERCEL_ENV === 'preview';
 export const demo = allowDemo && location.pathname === '/' && new URLSearchParams(location.search).has('demo');
 
-type Auth = { client: AuthKit | null; user: ReturnType<AuthKit['getUser']>; isLoading: boolean };
+type Auth = { client: AuthClient | null; user: User | null; isLoading: boolean };
 const signedOut: Auth = { client: null, user: null, isLoading: false };
 const AuthContext = createContext<Auth>(signedOut);
+
+/** The website signs in with authkit-js; the apps with our plugin in the system sheet (lib/native). */
+async function createClient(clientId: string, onChange: () => void): Promise<AuthClient> {
+  if (!isNativeApp()) return webClient(await createWebAuth(clientId, onChange));
+  const { createNativeAuth } = await import('../lib/native/app');
+  const auth = createNativeAuth(clientId, onChange);
+  await auth.init();
+  return appClient(auth);
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   // Even a signed-in athlete's demo must never query or write their real data.
@@ -15,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!clientId) return;
     const updateUser = () => setAuth((prev) => ({ ...prev, user: prev.client?.getUser() ?? null }));
-    void createWebAuth(clientId, updateUser).then(
+    void createClient(clientId, updateUser).then(
       (client) => setAuth({ client, user: client.getUser(), isLoading: false }),
       () => setAuth(signedOut),
     );

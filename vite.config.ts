@@ -15,10 +15,19 @@ export default defineConfig({
       '**/convex/_generated/**',
       '**/*.md',
       '.claude/**',
+      // The native projects Capacitor generates (apps/mobile): Xcode and Gradle own their formatting.
+      'apps/mobile/ios/**',
+      'apps/mobile/android/**',
     ],
   },
   lint: {
-    ignorePatterns: ['legacy/**', '**/routeTree.gen.ts', '**/convex/_generated/**'],
+    ignorePatterns: [
+      'legacy/**',
+      '**/routeTree.gen.ts',
+      '**/convex/_generated/**',
+      'apps/mobile/ios/**',
+      'apps/mobile/android/**',
+    ],
     jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
     rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
     options: { typeAware: true, typeCheck: true },

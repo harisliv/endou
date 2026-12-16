@@ -9,6 +9,9 @@
 #   [bs]                    BrowserStack Automate real phones in lab/matrix/ci/browserstack.txt (the free
 #                           trial is a fixed number of device minutes in total: every run spends them)
 #   [bs-clips]              cuts the clips again from an earlier [bs] run (browserstack-clips.txt), no devices
+#   [cap-ios] [cap-android] only the real Capacitor app (apps/mobile) jobs; [mac] and [android] include them
+#   [phones-cap]            Test Lab real phones in lab/matrix/ci/phones.txt with the Capacitor bench APK
+#                           (cap-bench-testlab.apk) instead of the bare shell; counts against the 5 runs a day
 #
 # Every target runs every story in lab/matrix/ci/stories.txt (labels <target>~<story>). The compare job runs
 # on every push: each story at every length on our engine and on Remotion in headless Chrome, diffed by
@@ -16,9 +19,12 @@
 name: engine matrix
 on:
   push:
-    branches: [feat/html-css-video-engine, 'engine/**', build/launch]
+    branches: [feat/html-css-video-engine, 'engine/**', build/launch, app/capacitor]
     paths:
       - 'apps/bench/**'
+      - 'apps/mobile/**'
+      - 'apps/web/**'
+      - 'lab/capacitor/**'
       - 'packages/engine/**'
       - 'packages/story/**'
       - 'packages/core/**'
@@ -37,12 +43,16 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - run: npm install --global pnpm@12.14.0
       - run: pnpm install --frozen-lockfile
       - name: Engine tests (text never leaves its box)
@@ -53,6 +63,35 @@ jobs:
         run: pnpm --filter bench exec vp build
       - name: Build the Android test shell
         run: lab/android-shell/build.sh apps/bench/dist lab.apk
+      - name: Build the web app as a preview (so ?demo and /native-lab work), for the Capacitor app
+        working-directory: apps/web
+        env:
+          VITE_VERCEL_ENV: preview
+          VITE_CONVEX_URL: https://ci-placeholder-123.convex.cloud
+        run: pnpm exec vp build
+      - name: Build the Capacitor app and the Capacitor bench (Android)
+        run: |
+          lab/capacitor/build-android.sh ../web/dist cap-app.apk
+          mkdir -p build/bench-emulator build/bench-testlab
+          cp -R apps/bench/dist/. build/bench-emulator/ && cp -R apps/bench/dist/. build/bench-testlab/
+          node lab/capacitor/run-json.mjs "auto=1&label=android{android}-capacitor&server=http://localhost:8799&tests=$TESTS&preview=8" > build/bench-emulator/run.json
+          node lab/capacitor/run-json.mjs "auto=1&label=phone-{model}-capacitor&file=1&exit=1&tests=$TESTS&preview=8" > build/bench-testlab/run.json
+          lab/capacitor/build-android.sh ../../build/bench-emulator cap-bench.apk
+          lab/capacitor/build-android.sh ../../build/bench-testlab cap-bench-testlab.apk testlab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-preview-dist
+          path: apps/web/dist
+          include-hidden-files: true
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capacitor-apks
+          path: |
+            cap-app.apk
+            cap-bench.apk
+            cap-bench-testlab.apk
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: bench-dist
@@ -180,6 +219,82 @@ jobs:
           path: out
           retention-days: 3
 
+  # The real Capacitor app (apps/mobile) on the iOS 26 simulator: the app with ?demo, sign-in and the Strava
+  # redirect against a mock OAuth server, and the engine bench inside the same shell (capacitor-ios.sh).
+  capacitor-ios:
+    needs: build
+    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[mac]') || contains(github.event.head_commit.message, '[cap-ios]')
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@12.14.0
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-dist
+          path: apps/bench/dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-preview-dist
+          path: apps/web/dist
+      - name: Xcode
+        run: xcodebuild -version && xcrun simctl list runtimes
+      - name: The Capacitor app and bench on the iOS simulator
+        run: bash lab/matrix/ci/capacitor-ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-capacitor-ios
+          path: out
+          retention-days: 7
+
+  # The same on the Android emulator, with the APKs from the build job (capacitor-android.sh).
+  capacitor-android:
+    needs: build
+    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[android]') || contains(github.event.head_commit.message, '[cap-android]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-dist
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: capacitor-apks
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The Capacitor app and bench on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          disable-animations: true
+          script: bash lab/matrix/ci/capacitor-android.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-capacitor-android-${{ matrix.api }}
+          path: out
+          retention-days: 7
+
   models:
     if: contains(github.event.head_commit.message, '[models]')
     runs-on: ubuntu-latest
@@ -202,7 +317,7 @@ jobs:
 
   phones:
     needs: build
-    if: contains(github.event.head_commit.message, '[phones]') || contains(github.event.head_commit.message, '[phones-virtual]')
+    if: contains(github.event.head_commit.message, '[phones]') || contains(github.event.head_commit.message, '[phones-virtual]') || contains(github.event.head_commit.message, '[phones-cap]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -210,6 +325,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: lab-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: capacitor-apks
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SA_KEY }}
@@ -217,7 +335,10 @@ jobs:
       - name: Run on Firebase Test Lab
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
-          LIST: ${{ contains(github.event.head_commit.message, '[phones]') && 'lab/matrix/ci/phones.txt' || 'lab/matrix/ci/phones-virtual.txt' }}
+          LIST: ${{ (contains(github.event.head_commit.message, '[phones]') || contains(github.event.head_commit.message, '[phones-cap]')) && 'lab/matrix/ci/phones.txt' || 'lab/matrix/ci/phones-virtual.txt' }}
+          # [phones-cap]: the bench inside the real Capacitor app, which writes its results to app.endou's files.
+          APK: ${{ contains(github.event.head_commit.message, '[phones-cap]') && 'cap-bench-testlab.apk' || 'lab.apk' }}
+          PULL: ${{ contains(github.event.head_commit.message, '[phones-cap]') && '/sdcard/Android/data/app.endou/files' || '/sdcard/Android/data/app.endou.enginelab/files' }}
         run: bash lab/matrix/ci/phones.sh
       - uses: actions/upload-artifact@v4
         if: always()
@@ -330,7 +451,7 @@ jobs:
           retention-days: 3
 
   summary:
-    needs: [build, windows, macos, android, phones, browserstack]
+    needs: [build, windows, macos, android, capacitor-ios, capacitor-android, phones, browserstack]
     if: always() && !cancelled() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10

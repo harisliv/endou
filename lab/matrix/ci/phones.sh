@@ -14,9 +14,9 @@ while read -r line; do
 done < "$LIST"
 echo "devices: ${DEVICES[*]}"
 
-gcloud firebase test android run --project "$PROJECT" --type game-loop --app lab.apk --scenario-numbers 1 \
+gcloud firebase test android run --project "$PROJECT" --type game-loop --app "${APK:-lab.apk}" --scenario-numbers 1 \
   "${DEVICES[@]}" --timeout 20m --results-dir "$DIR" \
-  --directories-to-pull /sdcard/Android/data/app.endou.enginelab/files \
+  --directories-to-pull "${PULL:-/sdcard/Android/data/app.endou.enginelab/files}" \
   --no-record-video --no-performance-metrics --format=json > "$OUT/testlab-run.json" 2> >(tee "$OUT/testlab-log.txt" >&2)
 echo "gcloud exit: $?" | tee -a "$OUT/testlab-log.txt"
 cat "$OUT/testlab-run.json"
