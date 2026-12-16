@@ -1,6 +1,6 @@
 # Rebuild plan: TanStack Start + Vite+ + Convex + WorkOS
 
-Written 2026-10-21. The code in this repo gets replaced in place (same repo, same Vercel project, same domain). The stories, scenes and themes, i.e. everything the user sees inside the 1080×1920 frame, are ported unchanged; the app around them is rebuilt.
+Written 2026-10-21. **Partly superseded:** the video engine by `docs/plans/2026-11-video-engine.md`, and the framework, Capacitor and the Strava callback by `docs/plans/2026-12-app-stack-and-payments.md`. The code in this repo gets replaced in place (same repo, same Vercel project, same domain). The stories, scenes and themes, i.e. everything the user sees inside the 1080×1920 frame, are ported unchanged; the app around them is rebuilt.
 
 This file is self-contained: a new session should be able to execute it with only this file, `CLAUDE.md` and the current code.
 
