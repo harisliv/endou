@@ -1,6 +1,9 @@
 // Serves the built bench and collects what it reports. No dependencies, so it runs on any CI machine.
 //
-//   node lab/matrix/server.mjs --root apps/bench/dist --out out [--port 8799]
+//   node lab/matrix/server.mjs --root apps/bench/dist --out out [--port 8799] [--spa]
+//
+//   --spa                serve the web app the way vercel.json does: a path that is no file (and not under
+//                        /assets) gets index.html, so client routes load on a plain static server.
 //
 //   POST /report         one JSON message from the bench (or forwarded by a native shell). Frames are
 //                        written as PNG files under <out>/frames/<label>/, everything else is appended
@@ -17,6 +20,7 @@ const arg = (name, fallback) => {
 const ROOT = resolve(arg('root', 'apps/bench/dist'));
 const OUT = resolve(arg('out', 'out'));
 const PORT = Number(arg('port', 8799));
+const SPA = process.argv.includes('--spa');
 mkdirSync(join(OUT, 'frames'), { recursive: true });
 mkdirSync(join(OUT, 'videos'), { recursive: true });
 
@@ -32,7 +36,13 @@ const TYPES = {
   '.mp4': 'video/mp4',
   '.wasm': 'application/wasm',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
 };
+// No extension, but iOS only reads it as JSON (vercel.json sets the same header).
+const typeOf = (file) =>
+  TYPES[extname(file)] ??
+  (file.endsWith('apple-app-site-association') ? 'application/json' : 'application/octet-stream');
 const safe = (s) =>
   String(s)
     .replace(/[^\w.-]+/g, '_')
@@ -82,9 +92,10 @@ createServer(async (req, res) => {
     let file = normalize(join(ROOT, decodeURIComponent(url.pathname)));
     if (!file.startsWith(ROOT)) return res.writeHead(403).end();
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    if (SPA && !existsSync(file) && !url.pathname.startsWith('/assets/')) file = join(ROOT, 'index.html');
     if (!existsSync(file)) return res.writeHead(404).end('not found');
     res.writeHead(200, {
-      'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+      'Content-Type': typeOf(file),
       'Content-Length': statSync(file).size,
     });
     createReadStream(file).pipe(res);

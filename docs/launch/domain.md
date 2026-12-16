@@ -8,11 +8,11 @@ What changes when endou goes from `endou.vercel.app` to `endou.app`, in order. *
 
 | Reader | What it sets |
 |---|---|
-| `apps/web/src/lib/authkit.ts` and `apps/web/src/app/useSession.tsx` | WorkOS and Strava redirect URIs in production through `webOrigin()` |
+| `apps/web/src/lib/site.ts` `webOrigin()` (used by `lib/authkit.ts`, `lib/stravaCallback.ts`, `app/useSession.tsx`) | the WorkOS redirect and sign-out URIs and the Strava redirect URI in production |
 | `scripts/vercel-build.sh` → `apps/web/convex.json` | the production AuthKit redirect URI, homepage and CORS origin that `convex deploy` configures (and the homepage for previews) |
 | `apps/web/src/lib/site.ts` | the domain printed in the privacy policy and terms; anything new that needs the public URL imports it from here |
 
-The website returns to `/auth/callback` for WorkOS, `/auth/strava/callback` for Strava and `/` for logout. Production uses `SITE_ORIGIN`. Development and previews use their current origin so that AuthKit can retrieve the PKCE verifier and refresh token. Sign in on the registered branch URL for previews. Strava allows only the configured domain and localhost. Capacitor will use native sign-in and its own return link as described below.
+The website returns to `/auth/callback` for WorkOS, `/auth/strava/callback` for Strava and `/` for logout. Production uses `SITE_ORIGIN`. Development and previews use their current origin, where AuthKit kept the PKCE verifier and refresh token. Sign in on the registered branch URL for previews. Strava allows only the configured domain and localhost. Capacitor will use native sign-in and its own return link as described below.
 
 ## Every place the domain appears
 
@@ -21,7 +21,7 @@ The website returns to `/auth/callback` for WorkOS, `/auth/strava/callback` for 
 | DNS | none | apex and `www` pointing at Vercel | owner |
 | Vercel project `endou`, Domains | `endou.vercel.app` | `endou.app` primary; `www.endou.app`, `endou.vercel.app`, `en-ou-liv.vercel.app` 308 to it | owner |
 | `apps/web/site.json` | `endou.vercel.app` | `endou.app` | agent |
-| Vercel build env `WORKOS_CLIENT_ID` | public id matching the Convex deployment | no change | owner |
+| WorkOS client id in the bundle | read from the Convex deployment at build time (`scripts/web-build.sh`); Vercel's Production `WORKOS_CLIENT_ID` is only the fallback | no change | — |
 | WorkOS production: redirect URIs, CORS origins, homepage, logout redirect | vercel.app | endou.app (add first, remove the old ones later) | owner |
 | Strava API app: Authorization Callback Domain, Website | `endou.vercel.app` | `endou.app` | owner |
 | Strava webhook subscription | see step 8 | the Convex site URL, which has no endou domain in it | owner + agent |
@@ -42,7 +42,7 @@ Steps 1–4 change nothing for users and can be done days ahead. Steps 5–7 bel
 2. **owner** Vercel → project `endou` → Settings → Domains: add `endou.app` and `www.endou.app` (308 to `endou.app`). If the domain isn't bought at Vercel, create the records Vercel shows at the registrar. Wait until both show Valid and `https://endou.app` loads. Don't redirect `endou.vercel.app` yet.
 3. **owner** WorkOS dashboard, production environment: add redirect URI `https://endou.app/auth/callback`, CORS origin `https://endou.app`, homepage and logout redirect `https://endou.app`. Keep the old values for now.
 4. **agent** Open the PR that changes `apps/web/site.json` to `endou.app` (and `CLAUDE.md`'s Deployment paragraph). `vp check` and `vp run -r test` pass. Don't merge it yet.
-5. **owner** Check that Vercel has the matching public `WORKOS_CLIENT_ID`, then merge the PR from step 4 so production rebuilds.
+5. **owner** Merge the PR from step 4 so production rebuilds. The build log should say `WorkOS client id: from Convex deployment …`.
 6. **owner** https://www.strava.com/settings/api: set Authorization Callback Domain to `endou.app` and Website to `https://endou.app`. Strava allows one domain, so from this moment Connect Strava works on endou.app (and localhost) only. Existing connections keep working: tokens aren't tied to the domain.
 7. **owner** Vercel → Domains: set `endou.vercel.app` to redirect to `endou.app` with status 308, and point `en-ou-liv.vercel.app` at `endou.app` too, so there is no double hop.
 8. **owner or agent** Check the webhook subscription (needs the Strava client id and secret; read-only):

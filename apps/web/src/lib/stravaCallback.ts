@@ -1,4 +1,8 @@
 import type { ConnectResult } from '../../convex/strava';
+import { webOrigin } from './site';
+
+/** Where Strava sends the athlete back: this client route on the site's origin (Strava allows one callback domain). */
+export const stravaRedirectUri = () => `${webOrigin()}/auth/strava/callback`;
 
 export type ConnectNotice = ConnectResult | { result: 'denied' };
 type Complete = (args: { code: string; state: string; scope: string }) => Promise<ConnectResult>;

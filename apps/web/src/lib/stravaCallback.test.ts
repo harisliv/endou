@@ -1,5 +1,19 @@
-import { expect, test, vi } from 'vite-plus/test';
-import { finishConnect } from './stravaCallback';
+import { afterEach, expect, test, vi } from 'vite-plus/test';
+import { SITE_ORIGIN } from './site';
+import { finishConnect, stravaRedirectUri } from './stravaCallback';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+test('Strava returns to the client route: the public domain in production, the current origin elsewhere', () => {
+  vi.stubGlobal('location', new URL('https://endou-git-app-spa.vercel.app/'));
+  vi.stubEnv('VITE_VERCEL_ENV', 'production');
+  expect(stravaRedirectUri()).toBe(`${SITE_ORIGIN}/auth/strava/callback`);
+  vi.stubEnv('VITE_VERCEL_ENV', 'preview');
+  expect(stravaRedirectUri()).toBe('https://endou-git-app-spa.vercel.app/auth/strava/callback');
+});
 
 test('forward the decoded strings exactly once and keep the masked account hint', async () => {
   const taken = { result: 'taken', email: 's•••@example.com' } as const;

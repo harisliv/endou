@@ -2,6 +2,7 @@
 // (Connect Strava step) or connected (activities through Convex). Dev's ?demo (and a preview link's) swaps in the made-up activities.
 
 import { webOrigin } from '../lib/site';
+import { stravaRedirectUri } from '../lib/stravaCallback';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
@@ -54,7 +55,15 @@ const plain = <T,>(p: Promise<T>): Promise<T> =>
 export function useSession(): Session {
   const { user, client } = useAuth();
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const signOut = () => client?.signOut({ returnTo: webOrigin() + '/' });
+  const signOut = () => {
+    try {
+      // Clears the tokens, then ends the WorkOS session and comes back to the start screen.
+      client?.signOut({ returnTo: webOrigin() + '/' });
+    } catch {
+      // No access token in memory (the session already ended): just start over signed out.
+      location.assign('/');
+    }
+  };
   const begin = useMutation(api.strava.beginConnect);
   const ensure = useMutation(api.users.ensure);
   const strava = useQuery(api.strava.me, isAuthenticated ? {} : 'skip');
@@ -72,7 +81,7 @@ export function useSession(): Session {
   const connect = async (replace = false) => {
     try {
       await ensure();
-      const url = await begin({ redirectUri: `${webOrigin()}/auth/strava/callback`, replace });
+      const url = await begin({ redirectUri: stravaRedirectUri(), replace });
       location.assign(url);
     } catch {
       toast.error(STRAVA_NOTICES.error);
@@ -94,8 +103,8 @@ export function useSession(): Session {
 
   // A failed replacement leaves the original feed visible, so the gate cannot display its notice.
   useEffect(() => {
-    if (notice && (connected || !isAuthenticated)) toast.error(notice);
-  }, [notice, connected, isAuthenticated]);
+    if (notice && !isLoading && (connected || !isAuthenticated)) toast.error(notice);
+  }, [notice, connected, isAuthenticated, isLoading]);
 
   if (demo) {
     return {

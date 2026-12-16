@@ -9,10 +9,9 @@ process.env.VITE_VERCEL_ENV ??= process.env.VERCEL_ENV ?? '';
 
 export default defineConfig(({ mode }) => {
   // Convex provisions this public id. Never expose the other WORKOS_* variables.
-  const { WORKOS_CLIENT_ID } = loadEnv(mode, process.cwd(), 'WORKOS_CLIENT_ID');
+  const { WORKOS_CLIENT_ID } = loadEnv(mode, import.meta.dirname, 'WORKOS_CLIENT_ID');
   return {
     define: { 'import.meta.env.WORKOS_CLIENT_ID': JSON.stringify(WORKOS_CLIENT_ID ?? '') },
-    base: './',
     server: { port: 3000 },
     resolve: { tsconfigPaths: true },
     plugins: process.env.VITEST

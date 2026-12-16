@@ -2,8 +2,8 @@
 // Only the build uses React's static markup writer. The documents ship without any JavaScript.
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Plugin } from 'vite-plus';
-import { Privacy } from './src/routes/privacy';
-import { Terms } from './src/routes/terms';
+import { Privacy } from './src/app/legal/Privacy';
+import { Terms } from './src/app/legal/Terms';
 
 export function legalPages(): Plugin {
   return {
@@ -14,7 +14,10 @@ export function legalPages(): Plugin {
       handler(_, bundle) {
         const index = bundle['index.html'];
         if (index?.type !== 'asset') throw new Error('Missing SPA entry');
-        const shell = String(index.source).replace(/<script\b[^>]*><\/script>|<link rel="modulepreload"[^>]*>/g, '');
+        const shell = String(index.source).replace(
+          /\s*(?:<script\b[^>]*><\/script>|<link rel="modulepreload"[^>]*>)/g,
+          '',
+        );
         for (const [path, title, page] of [
           ['privacy', 'Privacy policy', <Privacy />],
           ['terms', 'Terms of service', <Terms />],
