@@ -51,6 +51,12 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
       await new Promise((r) => setTimeout(r, seconds * 1000));
       player.pause();
       const elapsed = (performance.now() - t0) / 1000;
+      // TEMPORARY diagnostic (fix/safari-export): did the on-screen (GPU) preview canvas paint anything?
+      const tiny = document.createElement('canvas');
+      tiny.width = tiny.height = 8;
+      const tctx = tiny.getContext('2d', { willReadFrequently: true })!;
+      tctx.drawImage(canvas, 0, 0, 8, 8);
+      const painted = tctx.getImageData(0, 0, 8, 8).data.some((v) => v > 0);
       const s = player.stats();
       player.dispose();
       host.replaceChildren();
@@ -58,7 +64,7 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
         fps: +(s.drawn / elapsed).toFixed(1),
         shown: s.drawn,
         seconds: +elapsed.toFixed(2),
-        detail: { skipped: s.skipped, drawMs: +(s.drawMs / Math.max(1, s.drawn)).toFixed(2) },
+        detail: { skipped: s.skipped, drawMs: +(s.drawMs / Math.max(1, s.drawn)).toFixed(2), painted },
       };
     },
   };

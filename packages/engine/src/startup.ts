@@ -6,8 +6,11 @@
 import { circlePath, type Node, type Scene } from './drawlist';
 import { exportScene, probeVideo } from './export';
 
-/** Cached startup results are keyed by this; bump it whenever the export path changes. 2: Annex B packets. */
-export const ENGINE_VERSION = 2;
+/**
+ * Cached startup results are keyed by this; bump it whenever the export path changes. 2: Annex B packets. 3: the
+ * export draws on a CPU canvas (canvas2d.ts READ_BACK), so a browser that failed on the GPU canvas checks again.
+ */
+export const ENGINE_VERSION = 3;
 const FPS = 30;
 const FRAMES = 60;
 const FACE = 'space-grotesk-700';

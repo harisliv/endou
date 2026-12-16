@@ -22,6 +22,9 @@
 //   A halo (an outline in round joins, under the fill) is stroked glyph by glyph first.
 // - Images: the scene's images (images.ts) are acquired, decoded, before the backend is ready, so frame 0 never
 //   waits on one, drawn by id with drawImage, and released on dispose (the last release frees the pixels).
+// - Canvases: every canvas the engine reads back is a CPU canvas (READ_BACK): the backend's own canvas, which the
+//   export, the still and the startup check read every frame, its layers, the blur scratch and the pixel checks.
+//   A canvas handed in (the preview) is only shown, so it and its layers stay on the GPU.
 
 import type { Clip, Group, Node, Paint, SceneImage, Text } from './drawlist';
 import { face, faceRuns, glyphRun, measure } from './text';
@@ -40,6 +43,14 @@ import {
 const BLEND = { normal: 'source-over', screen: 'screen', multiply: 'multiply', plus: 'lighter' } as const;
 
 type Ctx = CanvasRenderingContext2D;
+
+/**
+ * Context settings for a canvas the engine reads back (VideoFrame, toBlob, getImageData): a CPU canvas, on every
+ * browser. Safari can read a GPU canvas only when the machine gives it a GPU canvas at all: on GitHub's macOS runners
+ * it stopped on 2026-12-16 (same image, same Safari 27.2), and every GPU canvas came back empty ("Canvas has no frame",
+ * a null toBlob, getImageData's InvalidStateError) while CPU canvases drew, encoded and read back as before.
+ */
+export const READ_BACK: CanvasRenderingContext2DSettings = { willReadFrequently: true };
 
 function makeCanvas(w: number, h: number, opts?: CanvasRenderingContext2DSettings) {
   const canvas = document.createElement('canvas');
@@ -247,7 +258,7 @@ function gaussianBlurRGBA(data: Uint8ClampedArray, w: number, h: number, sigma: 
 
 // ---------- checks, by pixels: what the startup check reports about this device's canvas ----------
 
-const probe = (w: number, h: number) => makeCanvas(w, h, { willReadFrequently: true }).ctx;
+const probe = (w: number, h: number) => makeCanvas(w, h, READ_BACK).ctx;
 const alphaAt = (ctx: Ctx, x: number, y: number) => ctx.getImageData(x, y, 1, 1).data[3];
 
 function checkBlends() {
@@ -399,7 +410,10 @@ export async function createBackend({
   const mainCanvas = canvas ?? document.createElement('canvas');
   mainCanvas.width = W;
   mainCanvas.height = H;
-  const mainCtx = mainCanvas.getContext('2d');
+  // Our own canvas is read back every frame (the export's VideoFrame, the still's PNG): a CPU canvas, and so are its
+  // layers, so compositing one never crosses between CPU and GPU. A canvas handed in (the preview) is only shown.
+  const settings = canvas ? undefined : READ_BACK;
+  const mainCtx = mainCanvas.getContext('2d', settings);
   if (!mainCtx) throw new Error('2D canvas unavailable');
 
   // Every image decoded before frame 0. If one fails, every acquire goes back before the error does.
@@ -730,7 +744,7 @@ export async function createBackend({
   function layerAt(depth: number) {
     let L = layers[depth];
     if (!L) {
-      const c = makeCanvas(W, H);
+      const c = makeCanvas(W, H, settings);
       L = layers[depth] = makeTarget(c.canvas, c.ctx, W, H, depth);
     }
     return L;
@@ -745,7 +759,7 @@ export async function createBackend({
         S.canvas.width = 0;
         S.canvas.height = 0;
       }
-      const c = makeCanvas(cw, ch, { willReadFrequently: true });
+      const c = makeCanvas(cw, ch, READ_BACK);
       S = scratches[depth] = makeTarget(c.canvas, c.ctx, cw, ch, depth);
     }
     S.w = w;
@@ -978,7 +992,7 @@ export async function createBackend({
     readPixels(): Uint8ClampedArray {
       // Read through a CPU copy: getImageData on the drawing canvas itself can make Chrome drop it to
       // software rendering after a couple of reads.
-      if (!readback) readback = makeCanvas(W, H, { willReadFrequently: true });
+      if (!readback) readback = makeCanvas(W, H, READ_BACK);
       const c = readback.ctx;
       c.globalCompositeOperation = 'copy';
       c.drawImage(mainCanvas, 0, 0);

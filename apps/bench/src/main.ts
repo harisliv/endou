@@ -135,8 +135,14 @@ async function deviceInfo() {
     deviceMemory?: number;
   };
   let webgl2 = false;
+  // The GPU the browser was given, as WebGL names it ("Apple Paravirtual device", a software renderer): a machine
+  // without a usable one cannot read back a GPU canvas in Safari (canvas2d.ts READ_BACK).
+  let gpu: string | null = null;
   try {
-    webgl2 = !!document.createElement('canvas').getContext('webgl2');
+    const gl = document.createElement('canvas').getContext('webgl2');
+    webgl2 = !!gl;
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    gpu = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : null;
   } catch {
     /* no WebGL */
   }
@@ -153,6 +159,7 @@ async function deviceInfo() {
     videoEncoder: typeof VideoEncoder !== 'undefined',
     videoFrame: typeof VideoFrame !== 'undefined',
     webgl2,
+    gpu,
     canvasFilter: !!ctx && 'filter' in ctx,
     canvasLetterSpacing: !!ctx && 'letterSpacing' in ctx,
     visibility: document.visibilityState,
@@ -171,7 +178,8 @@ async function encoderProbe() {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1920;
-  const ctx = canvas.getContext('2d')!;
+  // A CPU canvas, as the engine's export reads (canvas2d.ts READ_BACK).
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   const out: Record<string, unknown>[] = [];
   for (const [name, codec, bitrate] of [
     ['baseline', 'avc1.424028', 10_000_000],
@@ -316,7 +324,8 @@ async function playBack(blob: Blob, times: number[]) {
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d')!;
+    // Read back as PNGs: a CPU canvas (canvas2d.ts READ_BACK).
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     for (const time of times) {
       const seeked = once(video, 'seeked', 10_000);
       video.currentTime = time;

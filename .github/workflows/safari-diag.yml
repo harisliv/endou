@@ -1,5 +1,5 @@
-# TEMPORARY (fix/safari-export): macOS Safari alone, the bench with canvas read-back probes, and the bench of
-# 4d50340 (the last run where Safari exported) as a control. Removed before the PR is ready.
+# TEMPORARY (fix/safari-export): macOS Safari alone on the bench, with the canvas read-back probes. Removed before
+# the PR is ready.
 name: safari diag
 on:
   push:
@@ -13,8 +13,6 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -24,36 +22,22 @@ jobs:
       - name: Safari on this bench
         run: |
           sw_vers
+          system_profiler SPHardwareDataType SPDisplaysDataType 2>&1 | head -40
           mkdir -p out
           node lab/matrix/server.mjs --root apps/bench/dist --out out &
           sleep 2
-          node lab/matrix/run.mjs --out out --timeout 240 --label diag-now --query "story=lapTrack&length=30&tests=startup,checks,stills,encoders" --match 'Safari|com\.apple\.WebKit' -- open -a Safari "{url}"
-          osascript -e 'quit app "Safari"' 2>/dev/null || pkill -x Safari || true
-          sleep 2
+          for s in "lapTrack story=lapTrack&length=30" "splits story=splits&length=30&weather=1"; do
+            name=${s%% *}; q=${s#* }
+            node lab/matrix/run.mjs --out out --timeout 300 --label "diag~$name" --query "$q&tests=startup,checks,export,playback,stills,preview,encoders&preview=4" --match 'Safari|com\.apple\.WebKit' -- open -a Safari "{url}"
+            osascript -e 'quit app "Safari"' 2>/dev/null || pkill -x Safari || true
+            sleep 2
+          done
           kill %1 || true
           echo '----- results'
-          cut -c1-1500 out/results.jsonl
-      - name: Safari on the bench of 4d50340 (control)
-        if: always()
-        run: |
-          git worktree add ../old 4d50340
-          cd ../old
-          pnpm install --frozen-lockfile
-          pnpm --filter bench exec vp build
-          mkdir -p out
-          node lab/matrix/server.mjs --root apps/bench/dist --out out &
-          sleep 2
-          node lab/matrix/run.mjs --out out --timeout 240 --label diag-old --query "story=lapTrack&length=30&engines=ours&tests=startup,stills,encoders" --match 'Safari|com\.apple\.WebKit' -- open -a Safari "{url}"
-          osascript -e 'quit app "Safari"' 2>/dev/null || pkill -x Safari || true
-          kill %1 || true
-          cp -R out "$GITHUB_WORKSPACE/out-old"
-          echo '----- results'
-          cut -c1-1500 out/results.jsonl
+          grep -v '"id":"\(phase\|progress\|frame\)"' out/results.jsonl | cut -c1-1500
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: safari-diag
-          path: |
-            out
-            out-old
+          path: out
           retention-days: 3
