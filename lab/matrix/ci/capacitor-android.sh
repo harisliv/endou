@@ -19,12 +19,27 @@ wait_for() { # file pattern seconds
 clip() { # clip <name> <seconds>
   adb shell screenrecord --time-limit "$2" "/sdcard/$1.mp4" && adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" >/dev/null && adb shell rm "/sdcard/$1.mp4"
 }
-open_link() { adb shell am start -W -a android.intent.action.VIEW -d "'$1'" app.endou >/dev/null; }
+# The emulator images often raise "System UI isn't responding" over everything (#11); tap Wait when they do.
+dismiss() {
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 0
+  local ui
+  ui="$(adb shell cat /sdcard/ui.xml 2>/dev/null)"
+  case "$ui" in *"isn't responding"* | *"isn&apos;t responding"*) ;; *) return 0 ;; esac
+  local b
+  b="$(echo "$ui" | grep -o 'text="Wait"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]' | head -1)"
+  [ -z "$b" ] && return 0
+  set -- $(echo "$b" | tr -c '0-9' ' ')
+  log "dismissed a System UI dialog"
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+open_link() { dismiss; adb shell am start -W -a android.intent.action.VIEW -d "'$1'" app.endou >/dev/null; }
 
 adb reverse tcp:8790 tcp:8790
 adb reverse tcp:8799 tcp:8799
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
+adb shell settings put global hide_error_dialogs 1
 # Custom Tabs are Chrome's: skip its welcome screens, as android.sh does.
 adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
 adb shell am set-debug-app --persistent com.android.chrome
@@ -38,6 +53,8 @@ sleep 1
 if adb install -r cap-app.apk; then
   open_link "endou://$DOMAIN/?demo"
   sleep 20
+  dismiss
+  sleep 2
   clip "android-$API-capacitor-demo" 5
   adb exec-out screencap -p >"$OUT/android-$API-capacitor-demo.png"
 
@@ -45,6 +62,8 @@ if adb install -r cap-app.apk; then
     local tag="${3:-$1}"
     adb shell am force-stop app.endou
     open_link "endou://$DOMAIN/native-lab?step=$1&tag=$tag&mock=$MOCK"
+    sleep 5
+    dismiss
     if wait_for "$OUT/native-lab.jsonl" "\"tag\":\"$tag\"" "$2"; then log "native-lab $tag: reported"; else log "native-lab $tag: NO REPORT in $2 s"; fi
     sleep 2
     adb exec-out screencap -p >"$OUT/android-$API-capacitor-lab-$tag.png"
@@ -72,6 +91,7 @@ adb uninstall app.endou >/dev/null 2>&1
 # The APK's run.json names the bench run android<version>-capacitor (one APK for every API level).
 LABEL="android$(adb shell getprop ro.build.version.release | tr -d '\r')-capacitor"
 if adb install -r cap-bench.apk; then
+  dismiss
   (wait_for "$OUT/results.jsonl" "\"label\":\"$LABEL\".*\"test\":\"stills\"" 900 && clip "android-$API-capacitor-bench" 6) &
   CLIP=$!
   node lab/matrix/run.mjs --label "$LABEL" --out "$OUT" --timeout 720 --adb-match 'app\.endou|webview' \

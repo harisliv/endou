@@ -31,7 +31,8 @@ public class EndouAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
             return call.reject("A callbackScheme or httpsHost and httpsPath are required")
         }
         let ephemeral = call.getBool("ephemeral") ?? true
-        DispatchQueue.main.async {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return call.reject("The app is closing", "FAILED") }
             let session = ASWebAuthenticationSession(url: url, callback: callback) { [weak self] result, error in
                 self?.session = nil
                 if let result {
@@ -54,7 +55,10 @@ public class EndouAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
     }
 
     public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        bridge?.webView?.window ?? ASPresentationAnchor()
+        if let window = bridge?.webView?.window { return window }
+        // Before the web view has a window (not seen in practice): the app's one scene.
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
+        return ASPresentationAnchor(windowScene: scene)
     }
 
     // MARK: Keychain: this device only, readable after the first unlock, never in backups.
