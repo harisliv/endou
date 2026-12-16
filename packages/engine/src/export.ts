@@ -61,8 +61,12 @@ export async function exportScene(
   try {
     for (let i = 0; i < frames; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+      const nodes = scene.sceneAt(i);
+      // Font files a frame needs beyond the faces' Latin (Greek, a fallback face) load before it is drawn.
+      const fontsReady = backend.prepare(nodes);
+      if (fontsReady) await fontsReady;
       const a = performance.now();
-      backend.draw(scene.sceneAt(i));
+      backend.draw(nodes);
       const b = performance.now();
       await encoder.addCanvas(backend.canvas, i);
       draw += b - a;
@@ -102,7 +106,9 @@ export async function renderStill(scene: Scene, frame: number): Promise<Blob> {
     images: scene.images,
   });
   try {
-    backend.draw(scene.sceneAt(frame));
+    const nodes = scene.sceneAt(frame);
+    await backend.prepare(nodes);
+    backend.draw(nodes);
     return await new Promise<Blob>((resolve, reject) =>
       backend.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make a PNG'))), 'image/png'),
     );

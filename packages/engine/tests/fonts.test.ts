@@ -5,20 +5,29 @@
 import { describe, expect, test } from 'vite-plus/test';
 import { BODY_FONTS, FONTS, THEMES } from '@endou/core/story/themes';
 import readme from '../fonts/README.md?raw';
+import { FALLBACK_FAMILIES, fallbackOf } from '../src/fallbacks';
 import { FACE_FAMILY, FACE_FILES, FACE_IDS } from '../src/fontFiles';
 import { familySlug, kitFaces, storyKit } from '../src/shell/kit';
-import { clean, face, loadMetrics, measure } from '../src/text';
+import { clean, face, glyphFace, loadMetrics, measure } from '../src/text';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 /** Punctuation the stories and the layout itself use (the ellipsis is what fitLine cuts with). */
 const PUNCTUATION = ` .,:;!?'"-–—/()&%+·•×°…’‘“”#@*`;
-/** Families with a Greek subset on Google Fonts; the rest drop Greek before layout. */
+/** Theme families with a Greek subset on Google Fonts; the rest paint Greek in their fallback (fallbacks.ts). */
 const GREEK = new Set(['inter', 'jetbrains-mono', 'press-start-2p', 'syne']);
-/**
- * Characters a family really lacks. Layout drops them (a browser would paint them in a fallback face), so a
- * story never prints them in that family: Orbitron has no middle dot, so captions join with the body face.
- */
+/** The fallback families: Latin, Latin Extended and Greek. */
+const FALLBACKS = new Set([
+  'sofia-sans-extra-condensed',
+  'geologica',
+  'dela-gothic-one',
+  'm-plus-rounded-1c',
+  'noto-serif',
+  'mansalva',
+]);
+/** Characters a family really lacks; its fallback paints them (Orbitron's middle dot). */
 const GAPS: Record<string, string> = { orbitron: '·' };
+/** The family a face id belongs to (FACE_FAMILY names a fallback face's own metrics file). */
+const slugOf = (id: string) => id.replace(/-\d+(-italic)?$/, '');
 
 describe('bundled fonts', () => {
   test('a face is not usable until its metrics are loaded', () => {
@@ -27,7 +36,7 @@ describe('bundled fonts', () => {
   });
 
   test('every family is listed with its licence in fonts/README.md', () => {
-    for (const family of new Set(Object.values(FACE_FAMILY))) expect(readme).toContain(`(\`${family}\`)`);
+    for (const family of new Set(FACE_IDS.map(slugOf))) expect(readme).toContain(`(\`${family}\`)`);
   });
 
   test('every theme family is bundled at every weight a theme asks for', () => {
@@ -51,8 +60,12 @@ describe('bundled fonts', () => {
     await loadMetrics([id]);
     const f = face(id);
     // The id, the files it loads and the files its metrics were read from agree, Latin first.
-    const slug = FACE_FAMILY[id];
-    const subsets = GREEK.has(slug) ? ['latin', 'greek'] : ['latin'];
+    const slug = slugOf(id);
+    const subsets = FALLBACKS.has(slug)
+      ? ['latin', 'latin-ext', 'greek']
+      : GREEK.has(slug)
+        ? ['latin', 'greek']
+        : ['latin'];
     const files = subsets.map((s) => id.replace(/-(\d+(-italic)?)$/, `-${s}-$1`) + '.woff2');
     expect(f.files).toEqual(files);
     expect(FACE_FILES[id].map((x) => x.subset)).toEqual(subsets);
@@ -68,10 +81,29 @@ describe('bundled fonts', () => {
     expect(f.style).toBe(id.endsWith('-italic') ? 'italic' : 'normal');
     expect(f.weight).toBe(Number(/-(\d+)(-italic)?$/.exec(id)![1]));
     expect(measure(f, 'Track 0123456789 km AVG', 100)).toBeGreaterThan(500);
-    // Greek paints in the face when it has the subset, and is dropped before layout when it does not.
-    const greek = 'ΑΘΗΝΑ';
-    expect(clean(f, `Run ${greek}`)).toBe(GREEK.has(slug) ? `Run ${greek}` : 'Run');
-    // Nothing outside the subsets is measured: an emoji or Cyrillic never reaches layout.
+    // Greek paints in the face when it has the subset, else in its fallback; so do Polish and Czech letters.
+    for (const text of ['Run ΑΘΗΝΑ', 'Πρωινό τρέξιμο', 'Łódź · Plzeň', ALPHABET + PUNCTUATION])
+      expect(clean(f, text)).toBe(text);
+    expect(glyphFace(f, 'Θ')!.face.id).toBe(GREEK.has(slug) || FALLBACKS.has(slug) ? id : fallbackOf(id));
+    // Nothing no bundled face has is measured: an emoji or Cyrillic never reaches layout.
     expect(clean(f, 'Run 🏃 Москва')).toBe('Run');
+  });
+
+  test('every family but the fallbacks has a fallback, every fallback is bundled, and chains end', () => {
+    const families = new Set(FACE_IDS.map(slugOf));
+    for (const family of families) expect(FALLBACK_FAMILIES.includes(family)).toBe(!FALLBACKS.has(family));
+    for (const id of FACE_IDS) {
+      const seen: string[] = [id];
+      for (let at = fallbackOf(id); at; at = fallbackOf(at)) {
+        expect(FACE_IDS as readonly string[]).toContain(at);
+        expect(seen).not.toContain(at);
+        seen.push(at);
+      }
+      expect(seen.length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  test('a fallback keeps its own metrics file, so a theme loads only the weights it maps to', () => {
+    for (const id of FACE_IDS) expect(FACE_FAMILY[id]).toBe(FALLBACKS.has(slugOf(id)) ? id : slugOf(id));
   });
 });

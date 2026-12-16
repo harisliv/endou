@@ -2,12 +2,19 @@
 // fixed box. Each returns positioned text nodes laid out from the font metrics (text.ts): never wider than its
 // box, never pushing anything else around.
 
+import { nameCaps } from '@endou/core/story/mapNames';
 import type { Paint, Text } from '../drawlist';
 import { face, fitBlock, lineOfRuns, measure, textBox, type Run } from '../text';
 import { baseline, LINE } from './css';
 import type { Kit, Weight } from './kit';
 
 export type Box = { left: number; right: number };
+
+/**
+ * Text in capitals, the way a story sets a title or a place name in caps: Greek capitals drop their accents, as
+ * Greek typesetting does ("Πρωινό τρέξιμο" → "ΠΡΩΙΝΟ ΤΡΕΞΙΜΟ"; core nameCaps). Use it instead of toUpperCase().
+ */
+export const upper = (text: string) => nameCaps(text);
 export type Align = 'left' | 'right' | 'center';
 
 /**

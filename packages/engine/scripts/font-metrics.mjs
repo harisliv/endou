@@ -4,8 +4,8 @@
 //
 //   node scripts/font-metrics.mjs        (from packages/engine; rerun after adding or changing a font file)
 //
-// A font file is fonts/<family>-<subset>-<weight>.woff2, or …-<weight>-italic.woff2, with subset latin or greek
-// (scripts/fetch-fonts.mjs downloads them). Its face id is "<family>-<weight>" or "<family>-<weight>-italic"
+// A font file is fonts/<family>-<subset>-<weight>.woff2, or …-<weight>-italic.woff2, with subset latin, latin-ext
+// or greek (scripts/fetch-fonts.mjs downloads them). Its face id is "<family>-<weight>" or "<family>-<weight>-italic"
 // (space-grotesk-700, instrument-serif-400-italic); a face's subsets are one face to the layout.
 // Writes:
 //   fonts/metrics/<family>.json   one file per family, so a scene only downloads the families it uses;
@@ -39,6 +39,8 @@ const WEIGHT_NAMES = / (Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|Extra
 const RANGES = {
   latin:
     'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+  'latin-ext':
+    'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
   greek: 'U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF',
 };
 const SUBSETS = Object.keys(RANGES);
@@ -53,7 +55,7 @@ const inRange = (ranges, cp) => ranges.some(([a, b]) => cp >= a && cp <= b);
 const PARSED = Object.fromEntries(SUBSETS.map((s) => [s, parseRange(RANGES[s])]));
 
 /** One subset file: its characters (in its range only), their advances, its kerning and line metrics. */
-function readFile(file, subset) {
+function readFile(file, subset, kerning = true) {
   const font = fontkit.openSync(join(dir, file));
   const os2 = font['OS/2'];
   // The line metrics a browser uses: OS/2 typo metrics when the font asks for them, else hhea.
@@ -66,7 +68,7 @@ function readFile(file, subset) {
   const chars = cps.map((cp) => String.fromCodePoint(cp));
   const advances = cps.map((cp) => font.glyphForCodePoint(cp).advanceWidth);
   const kern = {};
-  for (let i = 0; i < chars.length; i++) {
+  for (let i = 0; kerning && i < chars.length; i++) {
     for (let j = 0; j < chars.length; j++) {
       const run = font.layout(chars[i] + chars[j], NO_SUBSTITUTION);
       if (run.glyphs.length !== 2) continue;
@@ -84,7 +86,8 @@ function readFile(file, subset) {
     ascent: typo ? os2.typoAscender : font.hhea.ascent,
     descent: typo ? -os2.typoDescender : -font.hhea.descent,
     lineGap: typo ? os2.typoLineGap : font.hhea.lineGap,
-    capHeight: font.capHeight,
+    // Fonts made for CJK first (M PLUS Rounded 1c) leave OS/2 capHeight out: the H's height is the same thing.
+    capHeight: font.capHeight || font.glyphForCodePoint(0x48).bbox.maxY,
     typo,
     chars,
     advances,
@@ -97,7 +100,7 @@ const faces = new Map();
 for (const file of readdirSync(dir)
   .filter((f) => f.endsWith('.woff2'))
   .sort()) {
-  const m = /^(.*)-(latin|greek)-(\d+)(-italic)?\.woff2$/.exec(file);
+  const m = /^(.*)-(latin|latin-ext|greek)-(\d+)(-italic)?\.woff2$/.exec(file);
   if (!m) throw new Error(`Unexpected font file name: ${file}`);
   const [, slug, subset, weight, italic = ''] = m;
   const id = `${slug}-${weight}${italic}`;
@@ -105,13 +108,19 @@ for (const file of readdirSync(dir)
   faces.get(id).files[subset] = file;
 }
 
-/** family slug → { face id → metrics } */
+/**
+ * metrics file → { face id → metrics }: one file per family, so a scene loads its theme's families whole; but one
+ * per face for the fallback families (the ones with a Latin Extended file, which fetch-fonts.mjs fetches only for
+ * them), so a theme loads only the fallback weights it maps to (src/fallbacks.ts). A fallback face paints single
+ * characters inside the theme's Latin (a middle dot, a Ł) and whole Greek words, so only its Greek is kerned.
+ */
 const families = {};
 const list = [];
 for (const [id, f] of [...faces].sort(([a], [b]) => a.localeCompare(b))) {
   if (!f.files.latin) throw new Error(`${id}: every face needs its latin file`);
   const subsets = SUBSETS.filter((s) => f.files[s]);
-  const read = subsets.map((s) => readFile(f.files[s], s));
+  const fallback = !!f.files['latin-ext'];
+  const read = subsets.map((s) => readFile(f.files[s], s, !fallback || s === 'greek'));
   const base = read[0];
   for (const r of read.slice(1)) {
     if (r.unitsPerEm !== base.unitsPerEm || r.ascent !== base.ascent || r.descent !== base.descent) {
@@ -131,7 +140,8 @@ for (const [id, f] of [...faces].sort(([a], [b]) => a.localeCompare(b))) {
     });
     Object.assign(kern, r.kern);
   }
-  (families[f.slug] ??= {})[id] = {
+  const metrics = fallback ? id : f.slug;
+  (families[metrics] ??= {})[id] = {
     family: base.family,
     weight: f.weight,
     style: f.italic ? 'italic' : 'normal',
@@ -145,7 +155,7 @@ for (const [id, f] of [...faces].sort(([a], [b]) => a.localeCompare(b))) {
     advances,
     kern,
   };
-  list.push({ id, slug: f.slug, files: subsets.map((s) => ({ file: f.files[s], subset: s })) });
+  list.push({ id, slug: metrics, files: subsets.map((s) => ({ file: f.files[s], subset: s })) });
   console.log(
     `${id}: ${subsets.join('+')}, ${chars.length} characters, ${Object.keys(kern).length} kerning pairs, ascent ${base.ascent} descent ${base.descent} gap ${base.lineGap} of ${base.unitsPerEm}${base.typo ? ' (typo metrics)' : ''}`,
   );
@@ -178,7 +188,7 @@ export type FaceId = (typeof FACE_IDS)[number];
 
 /** Google's unicode range of each subset; a face's file for a subset covers that range and no more. */
 export const SUBSET_RANGES = {
-${SUBSETS.map((s) => `  ${s}: ${q(RANGES[s])},`).join('\n')}
+${SUBSETS.map((s) => `  ${key(s)}: ${q(RANGES[s])},`).join('\n')}
 } as const;
 
 export type FaceFile = { url: string; subset: keyof typeof SUBSET_RANGES };
@@ -193,7 +203,7 @@ ${list
   .join('\n')}
 };
 
-/** The family each face's metrics live in (fonts/metrics/<family>.json). */
+/** The metrics file each face lives in (fonts/metrics/<family>.json, or <face id>.json for a fallback face). */
 export const FACE_FAMILY: Record<string, string> = {
 ${list.map((f) => `  ${key(f.id)}: ${q(f.slug)},`).join('\n')}
 };

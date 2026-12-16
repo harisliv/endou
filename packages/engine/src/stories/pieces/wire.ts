@@ -11,7 +11,7 @@ import { movingAt, type Activity } from '@endou/core/model';
 import type { StoryMap } from '@endou/core/map/types';
 import { computeSplits, type Split, type SplitBy } from '@endou/core/splits';
 import { formatPace, type Pace } from '@endou/core/story/format';
-import { nameCaps, type MapNames } from '@endou/core/story/mapNames';
+import type { MapNames } from '@endou/core/story/mapNames';
 import { alpha, mapColors } from '@endou/core/story/themes';
 import { endFrame, FPS, HEIGHT, pacing, WIDTH, type StoryLength } from '@endou/core/story/timeline';
 import {
@@ -44,7 +44,7 @@ import {
   type WireTag,
 } from '@endou/core/story/wire';
 import { circlePath, type Node } from '../../drawlist';
-import { backdrop, routeStroke, storyScene, withAlpha, type Kit, type StoryFrame } from '../../shell';
+import { backdrop, routeStroke, storyScene, upper, withAlpha, type Kit, type StoryFrame } from '../../shell';
 import {
   ART_CENTER,
   badgeText,
@@ -239,7 +239,7 @@ export function wireframe(
   const names = wireLabels(model, map.sketch, map.areaName, end, nameBox(fit, nameBottom), tagBoxes, mapNames).map(
     (n) => ({
       ...n,
-      caps: nameCaps(n.text),
+      caps: upper(n.text),
       /** Water names take the water's colour. */
       fill: (a: number) => (n.kind === 'water' ? alpha(t.accent, 0.7 * a) : kit.dim(0.55 * a)),
     }),
