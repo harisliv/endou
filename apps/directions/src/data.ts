@@ -15,7 +15,7 @@ import { SKY_LABEL, weatherDuring, weatherText } from '@endou/core/weather';
 import { WEATHER_ICONS, weatherIcon } from '@endou/core/weatherIcons';
 import { pathAbs } from '@endou/engine/pathAbs';
 import type { RoutePoint, RunData, Split } from '@endou/engine/stories/directions/_types';
-import { demoActivities, demoStreams, demoWeather } from '@endou/story/strava/demo';
+import { demoActivities, demoStreams, demoWeather } from '@endou/core/strava/demo';
 
 export const DEMO_RUN = 'Morning Run';
 

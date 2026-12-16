@@ -9,6 +9,9 @@ import type { WeatherHours } from '@endou/core/weather';
 
 type Demo = { summary: StravaActivity; streams: StravaStreams };
 
+// Core has no DOM or Node types (tsconfig lib ES2023); every runtime it runs on has a timer.
+declare function setTimeout(callback: (value?: unknown) => void, ms: number): unknown;
+
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
 const BASE = Date.parse('2026-10-14T07:00:00Z');

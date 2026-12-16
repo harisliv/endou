@@ -12,7 +12,7 @@ import { THEMES, themeFor, type Theme, type ThemeFamily } from '@endou/core/stor
 import { endFrame, pacing, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { buildActivity } from '@endou/core/strava/group';
 import { OPEN_METEO_CREDIT, weatherDuring, type Weather } from '@endou/core/weather';
-import { demoActivities, demoStreams, demoWeather } from '@endou/story/strava/demo';
+import { demoActivities, demoStreams, demoWeather } from '@endou/core/strava/demo';
 import { textNodes } from '../src/drawlist';
 import { checkStory } from '../src/shell';
 import { lapFaces, lapScene, type LapStoryProps } from '../src/stories/lap';

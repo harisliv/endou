@@ -292,7 +292,7 @@ function Steps({
                   key={l}
                   type="button"
                   role="radio"
-                  aria-checked={s.story!.props.length === l}
+                  aria-checked={s.story!.length === l}
                   className="pill min-w-[56px] bg-panel tabular-nums aria-checked:bg-white/90 aria-checked:text-background"
                   onClick={() => s.setLength(l)}
                 >
@@ -301,7 +301,7 @@ function Steps({
               ))}
             </div>
             <p className="m-0 text-[13px] text-muted-foreground">
-              {s.story.props.length} seconds: {LENGTH_HINT[s.story.props.length]}.
+              {s.story.length} seconds: {LENGTH_HINT[s.story.length]}.
             </p>
             <HeartRateRows s={s} />
             <WeatherRows s={s} />
@@ -311,10 +311,9 @@ function Steps({
         {step === 'animation' && s.story && (
           <>
             <AnimationRows s={s} />
-            {s.story.props.length <= 15 && (
+            {s.story.length <= 15 && (
               <p className="m-0 text-[13px] text-muted-foreground">
-                {s.story.props.length} s stories start with the laps already in place; pick 20 s or 30 s to see them
-                land.
+                {s.story.length} s stories start with the laps already in place; pick 20 s or 30 s to see them land.
               </p>
             )}
           </>

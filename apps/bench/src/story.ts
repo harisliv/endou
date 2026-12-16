@@ -26,7 +26,7 @@ import { THEMES, themeFor, type Theme, type ThemeFamily } from '@endou/core/stor
 import { pacing, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { buildActivity } from '@endou/core/strava/group';
 import { weatherDuring, type Weather } from '@endou/core/weather';
-import { demoActivities, demoStreams, demoWeather } from '@endou/story/strava/demo';
+import { demoActivities, demoStreams, demoWeather } from '@endou/core/strava/demo';
 import type { FontsResult } from './fonts';
 import { STORIES, STORY_KEYS } from './stories';
 
@@ -81,7 +81,7 @@ export const CHECK_FRAMES = params.get('frames')
 
 export async function storyInput(): Promise<StoryInput> {
   const tileJson = params.get('tilejson');
-  if (tileJson) (await import('@endou/story/map/tiles')).setTileIndex(tileJson);
+  if (tileJson) (await import('@endou/engine/map/tiles')).setTileIndex(tileJson);
   const entry = STORIES[STORY_KEY];
   if (!entry) throw new Error(`No story "${STORY_KEY}"; there are: ${STORY_KEYS.join(', ')}`);
   const demo = params.get('demo') ?? entry.demo;

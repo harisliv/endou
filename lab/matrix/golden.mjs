@@ -160,7 +160,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (jsonAt > 0) writeFileSync(process.argv[jsonAt + 1], JSON.stringify(rows, null, 2));
     process.exit(rows.every((r) => r.ok) ? 0 : 1);
   } else {
-    console.error('usage: node lab/matrix/golden.mjs frames <length> | pack <frames> <golden> | check <golden> <frames> <out>');
+    console.error(
+      'usage: node lab/matrix/golden.mjs frames <length> | pack <frames> <golden> | check <golden> <frames> <out>',
+    );
     process.exit(2);
   }
 }

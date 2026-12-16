@@ -16,7 +16,7 @@
 
 import type { Activity } from '@endou/core/model';
 import type { StoryMap } from '@endou/core/map/types';
-import { buildStoryMap, routeOnlyMap, type MapOptions } from '@endou/story/map/buildMap';
+import { buildStoryMap, routeOnlyMap, type MapOptions } from './map/buildMap';
 import type { SceneImage } from './drawlist';
 import { dataUrlBlob, sceneImage } from './images';
 
