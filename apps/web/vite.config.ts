@@ -17,7 +17,15 @@ export default defineConfig({
         tanstackStart({
           prerender: { enabled: false },
         }),
-        nitro(),
+        nitro({
+          // iOS and Android read these two to open our links in the apps, and only accept them as JSON.
+          // apple-app-site-association has no extension, so its type can't be guessed. vercel.json repeats
+          // this for a build without Nitro.
+          routeRules: {
+            '/.well-known/apple-app-site-association': { headers: { 'content-type': 'application/json' } },
+            '/.well-known/assetlinks.json': { headers: { 'content-type': 'application/json' } },
+          },
+        }),
         viteReact(),
         tailwindcss(),
       ],

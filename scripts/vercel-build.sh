@@ -5,6 +5,9 @@
 # the Vercel project builds from the repo root, so the output moves up there.
 set -eu
 cd apps/web
+# The public domain (site.json) fills the WorkOS URLs in convex.json.
+SITE_DOMAIN=$(node -p "require('./site.json').domain")
+export SITE_DOMAIN
 npx convex deploy --cmd 'pnpm run build'
 rm -rf ../../.vercel/output
 mkdir -p ../../.vercel

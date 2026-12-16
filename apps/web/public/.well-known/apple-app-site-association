@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAM_ID_PLACEHOLDER.app.endou"],
+        "components": [{ "/": "/auth/strava/app-callback", "comment": "Connect Strava returns to the app" }]
+      }
+    ]
+  }
+}
