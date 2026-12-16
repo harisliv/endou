@@ -2,12 +2,23 @@ import { VectorTile, type VectorTileFeature } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 
 // OpenFreeMap (OpenMapTiles schema). The TileJSON gives the current versioned tile URL.
-const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
+let tileJsonUrl = 'https://tiles.openfreemap.org/planet';
 const MAX_ZOOM = 14;
 
 let tileUrlTemplate: Promise<string> | null = null;
+
+/**
+ * Points the maps at another TileJSON. Only the bench calls it: the golden compare replays tiles recorded with
+ * the golden frames (lab/matrix/server.mjs --tiles), so its map stories never change with OpenStreetMap's data.
+ */
+export function setTileIndex(url: string) {
+  tileJsonUrl = url;
+  tileUrlTemplate = null;
+  cache.clear();
+}
+
 function getTileTemplate(): Promise<string> {
-  tileUrlTemplate ??= fetch(TILEJSON_URL)
+  tileUrlTemplate ??= fetch(tileJsonUrl)
     .then((r) => {
       if (!r.ok) throw new Error(`Tile index request failed (${r.status})`);
       return r.json();
