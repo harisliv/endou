@@ -26,6 +26,12 @@ import * as fontkit from 'fontkit';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(root, 'fonts');
 const NO_SUBSTITUTION = { liga: false, clig: false, calt: false, dlig: false, rlig: false, kern: true };
+/**
+ * The OpenType script each subset's pairs are kerned in. Left to guess, fontkit kerns a pair with no letters in it
+ * (".3", "74") under every script the font lists, which doubles Inter's kerning there; the browser kerns it once,
+ * as text in that script.
+ */
+const SCRIPT = { latin: 'latn', 'latin-ext': 'latn', greek: 'grek', 'greek-ext': 'grek' };
 /** Invisible format characters (soft hyphen, zero-width spaces and joiners, BOM): shaping gives them no width. */
 const IGNORABLE = (cp) =>
   cp === 0xad ||
@@ -70,7 +76,7 @@ function readFile(file, subset, kerning = true) {
   const kern = {};
   for (let i = 0; kerning && i < chars.length; i++) {
     for (let j = 0; j < chars.length; j++) {
-      const run = font.layout(chars[i] + chars[j], NO_SUBSTITUTION);
+      const run = font.layout(chars[i] + chars[j], NO_SUBSTITUTION, SCRIPT[subset]);
       if (run.glyphs.length !== 2) continue;
       const k = Math.round(run.positions[0].xAdvance - advances[i]);
       if (k !== 0) kern[chars[i] + chars[j]] = k;
