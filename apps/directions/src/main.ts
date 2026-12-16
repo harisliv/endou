@@ -39,7 +39,8 @@ const errorText = (e: unknown) => String((e as Error)?.message ?? e);
 let queue: Promise<unknown> = Promise.resolve();
 function report(id: string, data: Record<string, unknown> = {}) {
   const body = JSON.stringify({ id, label, at: Date.now(), ...data });
-  if (location.protocol.startsWith('http')) queue = queue.then(() => fetch('report', { method: 'POST', body }).catch(() => {}));
+  if (location.protocol.startsWith('http'))
+    queue = queue.then(() => fetch('report', { method: 'POST', body }).catch(() => {}));
   return queue;
 }
 
@@ -68,7 +69,14 @@ function numbers(nodes: Node[]) {
 /** Every frame's draw list: text that leaves its box, text without a box, faces not listed, numbers that are not. */
 function checkFrames(scene: Scene) {
   const faces = new Set(scene.faces);
-  const out = { overflows: 0, unboxed: 0, unlistedFaces: [] as string[], nonFinite: 0, examples: [] as string[], drawListMs: 0 };
+  const out = {
+    overflows: 0,
+    unboxed: 0,
+    unlistedFaces: [] as string[],
+    nonFinite: 0,
+    examples: [] as string[],
+    drawListMs: 0,
+  };
   const unlisted = new Set<string>();
   const t0 = performance.now();
   for (let f = 0; f < scene.frames; f++) {
@@ -85,7 +93,8 @@ function checkFrames(scene: Scene) {
       const [x0, x1] = textExtent(n);
       if (x0 < n.box[0] - 0.5 || x1 > n.box[1] + 0.5) {
         out.overflows++;
-        if (out.examples.length < 12) out.examples.push(`frame ${f}: "${n.text}" ${x0.toFixed(1)}–${x1.toFixed(1)} leaves ${n.box[0]}–${n.box[1]}`);
+        if (out.examples.length < 12)
+          out.examples.push(`frame ${f}: "${n.text}" ${x0.toFixed(1)}–${x1.toFixed(1)} leaves ${n.box[0]}–${n.box[1]}`);
       }
     }
   }
@@ -98,10 +107,16 @@ function checkFrames(scene: Scene) {
 
 async function main() {
   const key = Object.keys(DIRECTIONS).find((k) => k.endsWith(`/${slug}.ts`));
-  if (!key) throw new Error(`No direction "${slug}"; there are: ${Object.keys(DIRECTIONS).map((k) => k.split('/').pop()!.replace(/\.ts$/, '')).join(', ')}`);
+  if (!key)
+    throw new Error(
+      `No direction "${slug}"; there are: ${Object.keys(DIRECTIONS)
+        .map((k) => k.split('/').pop()!.replace(/\.ts$/, ''))
+        .join(', ')}`,
+    );
   const mod = await DIRECTIONS[key]();
   if (mod.meta?.slug !== slug) throw new Error(`${slug}.ts: meta.slug is "${mod.meta?.slug}", not "${slug}"`);
-  if (!Array.isArray(mod.FACES) || !mod.FACES.length) throw new Error(`${slug}.ts must export FACES, the bundled face ids it draws with`);
+  if (!Array.isArray(mod.FACES) || !mod.FACES.length)
+    throw new Error(`${slug}.ts must export FACES, the bundled face ids it draws with`);
   log(`${mod.meta.name}: ${mod.meta.concept}`);
 
   await loadMetrics(mod.FACES);
@@ -117,7 +132,10 @@ async function main() {
   const extra = scene.faces.filter((f) => !mod.FACES.includes(f));
   if (extra.length) problems.push(`scene.faces has ${extra.join(', ')}, which FACES does not list`);
 
-  const frames = (params.get('frames') ?? `${mod.MID_FRAME},${scene.frames - 1}`).split(',').map(Number).filter((f) => Number.isInteger(f) && f >= 0 && f < scene.frames);
+  const frames = (params.get('frames') ?? `${mod.MID_FRAME},${scene.frames - 1}`)
+    .split(',')
+    .map(Number)
+    .filter((f) => Number.isInteger(f) && f >= 0 && f < scene.frames);
   for (const frame of frames) {
     const t = performance.now();
     const png = await renderStill(scene, frame);
@@ -134,18 +152,34 @@ async function main() {
   backend.dispose();
 
   const checked = checkFrames(scene);
-  if (checked.unlistedFaces.length) problems.push(`text uses faces scene.faces does not list: ${checked.unlistedFaces.join(', ')}`);
+  if (checked.unlistedFaces.length)
+    problems.push(`text uses faces scene.faces does not list: ${checked.unlistedFaces.join(', ')}`);
   if (checked.overflows) problems.push(`${checked.overflows} text nodes leave their box`);
   if (checked.nonFinite) problems.push(`${checked.nonFinite} numbers are not finite`);
   const badFace = Object.entries(faces).filter(([, f]) => !f.loaded || f.widthError > 0.01);
-  if (badFace.length) problems.push(`faces that did not load or measure off: ${badFace.map(([id, f]) => `${id} (${f.loaded ? `width ${f.widthError}` : 'not loaded'})`).join(', ')}`);
+  if (badFace.length)
+    problems.push(
+      `faces that did not load or measure off: ${badFace.map(([id, f]) => `${id} (${f.loaded ? `width ${f.widthError}` : 'not loaded'})`).join(', ')}`,
+    );
 
-  const result = { engine: slug, test: 'stills', ok: problems.length === 0, problems, frames, buildMs, faces, ...checked };
+  const result = {
+    engine: slug,
+    test: 'stills',
+    ok: problems.length === 0,
+    problems,
+    frames,
+    buildMs,
+    faces,
+    ...checked,
+  };
   log(JSON.stringify(result, null, 1));
   await report('result', result);
 }
 
-window.addEventListener('error', (e) => void report('page-error', { message: e.message, source: `${e.filename}:${e.lineno}` }));
+window.addEventListener(
+  'error',
+  (e) => void report('page-error', { message: e.message, source: `${e.filename}:${e.lineno}` }),
+);
 window.addEventListener('unhandledrejection', (e) => void report('page-error', { message: errorText(e.reason) }));
 
 async function run() {
@@ -154,7 +188,8 @@ async function run() {
     await main();
   } catch (e) {
     let error = errorText(e);
-    if (/metrics are not loaded/.test(error)) error += ` (list every face the direction draws with in its FACES export)`;
+    if (/metrics are not loaded/.test(error))
+      error += ` (list every face the direction draws with in its FACES export)`;
     log(`FAILED: ${error}`);
     await report('result', { engine: slug, test: 'stills', ok: false, error, stack: (e as Error)?.stack ?? null });
   }
@@ -167,7 +202,8 @@ if (auto) void run();
 else {
   const button = document.createElement('button');
   button.textContent = `Render ${slug}`;
-  button.style.cssText = 'margin:16px;padding:12px 20px;font:inherit;border-radius:8px;background:#38bdf8;color:#04121c';
+  button.style.cssText =
+    'margin:16px;padding:12px 20px;font:inherit;border-radius:8px;background:#38bdf8;color:#04121c';
   button.onclick = () => {
     button.remove();
     void run();

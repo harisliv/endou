@@ -34,7 +34,17 @@ function tokenize(d: string): { cmd: string; args: number[] }[] {
 }
 
 /** An elliptical arc as cubic curves (the SVG implementation notes' conversion). */
-function arc(x0: number, y0: number, rx: number, ry: number, rot: number, large: number, sweep: number, x: number, y: number): string {
+function arc(
+  x0: number,
+  y0: number,
+  rx: number,
+  ry: number,
+  rot: number,
+  large: number,
+  sweep: number,
+  x: number,
+  y: number,
+): string {
   if (rx === 0 || ry === 0 || (x0 === x && y0 === y)) return `L${n(x)} ${n(y)}`;
   rx = Math.abs(rx);
   ry = Math.abs(ry);
@@ -69,8 +79,14 @@ function arc(x0: number, y0: number, rx: number, ry: number, rot: number, large:
   for (let i = 0; i < segs; i++) {
     const a = t1 + i * step;
     const b = a + step;
-    const pt = (th: number) => [cx + rx * Math.cos(th) * cos - ry * Math.sin(th) * sin, cy + rx * Math.cos(th) * sin + ry * Math.sin(th) * cos];
-    const dv = (th: number) => [-rx * Math.sin(th) * cos - ry * Math.cos(th) * sin, -rx * Math.sin(th) * sin + ry * Math.cos(th) * cos];
+    const pt = (th: number) => [
+      cx + rx * Math.cos(th) * cos - ry * Math.sin(th) * sin,
+      cy + rx * Math.cos(th) * sin + ry * Math.sin(th) * cos,
+    ];
+    const dv = (th: number) => [
+      -rx * Math.sin(th) * cos - ry * Math.cos(th) * sin,
+      -rx * Math.sin(th) * sin + ry * Math.cos(th) * cos,
+    ];
     const [ax, ay] = pt(a);
     const [bx, by] = pt(b);
     const [adx, ady] = dv(a);
@@ -82,9 +98,12 @@ function arc(x0: number, y0: number, rx: number, ry: number, rot: number, large:
 
 export function pathAbs(d: string): string {
   let out = '';
-  let x = 0, y = 0; // current point
-  let sx = 0, sy = 0; // subpath start
-  let px = 0, py = 0; // last control point, for S and T
+  let x = 0,
+    y = 0; // current point
+  let sx = 0,
+    sy = 0; // subpath start
+  let px = 0,
+    py = 0; // last control point, for S and T
   let prev = '';
   for (const { cmd, args: a } of tokenize(d)) {
     const rel = cmd !== cmd.toUpperCase();
@@ -93,11 +112,15 @@ export function pathAbs(d: string): string {
     const oy = rel ? y : 0;
     switch (c) {
       case 'M':
-        x = a[0] + ox; y = a[1] + oy; sx = x; sy = y;
+        x = a[0] + ox;
+        y = a[1] + oy;
+        sx = x;
+        sy = y;
         out += `M${n(x)} ${n(y)}`;
         break;
       case 'L':
-        x = a[0] + ox; y = a[1] + oy;
+        x = a[0] + ox;
+        y = a[1] + oy;
         out += `L${n(x)} ${n(y)}`;
         break;
       case 'H':
@@ -110,33 +133,47 @@ export function pathAbs(d: string): string {
         break;
       case 'C':
         out += `C${n(a[0] + ox)} ${n(a[1] + oy)} ${n(a[2] + ox)} ${n(a[3] + oy)} ${n(a[4] + ox)} ${n(a[5] + oy)}`;
-        px = a[2] + ox; py = a[3] + oy; x = a[4] + ox; y = a[5] + oy;
+        px = a[2] + ox;
+        py = a[3] + oy;
+        x = a[4] + ox;
+        y = a[5] + oy;
         break;
       case 'S': {
         const c1x = prev === 'C' || prev === 'S' ? 2 * x - px : x;
         const c1y = prev === 'C' || prev === 'S' ? 2 * y - py : y;
         out += `C${n(c1x)} ${n(c1y)} ${n(a[0] + ox)} ${n(a[1] + oy)} ${n(a[2] + ox)} ${n(a[3] + oy)}`;
-        px = a[0] + ox; py = a[1] + oy; x = a[2] + ox; y = a[3] + oy;
+        px = a[0] + ox;
+        py = a[1] + oy;
+        x = a[2] + ox;
+        y = a[3] + oy;
         break;
       }
       case 'Q':
         out += `Q${n(a[0] + ox)} ${n(a[1] + oy)} ${n(a[2] + ox)} ${n(a[3] + oy)}`;
-        px = a[0] + ox; py = a[1] + oy; x = a[2] + ox; y = a[3] + oy;
+        px = a[0] + ox;
+        py = a[1] + oy;
+        x = a[2] + ox;
+        y = a[3] + oy;
         break;
       case 'T': {
         const cx = prev === 'Q' || prev === 'T' ? 2 * x - px : x;
         const cy = prev === 'Q' || prev === 'T' ? 2 * y - py : y;
         out += `Q${n(cx)} ${n(cy)} ${n(a[0] + ox)} ${n(a[1] + oy)}`;
-        px = cx; py = cy; x = a[0] + ox; y = a[1] + oy;
+        px = cx;
+        py = cy;
+        x = a[0] + ox;
+        y = a[1] + oy;
         break;
       }
       case 'A':
         out += arc(x, y, a[0], a[1], a[2], a[3], a[4], a[5] + ox, a[6] + oy);
-        x = a[5] + ox; y = a[6] + oy;
+        x = a[5] + ox;
+        y = a[6] + oy;
         break;
       case 'Z':
         out += 'Z';
-        x = sx; y = sy;
+        x = sx;
+        y = sy;
         break;
     }
     prev = c;

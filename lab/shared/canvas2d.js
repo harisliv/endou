@@ -88,7 +88,10 @@ function roundRectInto(ctx, x, y, w, h, r, native) {
 
 /** Bounding box of an absolute M/L/C/Q/Z path: every number pair is a point or a control point. */
 function parseBounds(d) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
   let isX = true;
   let px = 0;
   const n = d.length;
@@ -138,23 +141,38 @@ function boxH(src, dst, w, h, r) {
   const inv = 1 / (2 * r + 1);
   for (let y = 0; y < h; y++) {
     const row = y * w * 4;
-    let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    let s0 = 0,
+      s1 = 0,
+      s2 = 0,
+      s3 = 0;
     for (let x = 0, e = Math.min(r, w); x < e; x++) {
       const i = row + x * 4;
-      s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3];
+      s0 += src[i];
+      s1 += src[i + 1];
+      s2 += src[i + 2];
+      s3 += src[i + 3];
     }
     for (let x = 0; x < w; x++) {
       const xr = x + r;
       if (xr < w) {
         const i = row + xr * 4;
-        s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3];
+        s0 += src[i];
+        s1 += src[i + 1];
+        s2 += src[i + 2];
+        s3 += src[i + 3];
       }
       const o = row + x * 4;
-      dst[o] = s0 * inv; dst[o + 1] = s1 * inv; dst[o + 2] = s2 * inv; dst[o + 3] = s3 * inv;
+      dst[o] = s0 * inv;
+      dst[o + 1] = s1 * inv;
+      dst[o + 2] = s2 * inv;
+      dst[o + 3] = s3 * inv;
       const xl = x - r;
       if (xl >= 0) {
         const i = row + xl * 4;
-        s0 -= src[i]; s1 -= src[i + 1]; s2 -= src[i + 2]; s3 -= src[i + 3];
+        s0 -= src[i];
+        s1 -= src[i + 1];
+        s2 -= src[i + 2];
+        s3 -= src[i + 3];
       }
     }
   }
@@ -165,23 +183,38 @@ function boxV(src, dst, w, h, r) {
   const stride = w * 4;
   for (let x = 0; x < w; x++) {
     const col = x * 4;
-    let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    let s0 = 0,
+      s1 = 0,
+      s2 = 0,
+      s3 = 0;
     for (let y = 0, e = Math.min(r, h); y < e; y++) {
       const i = col + y * stride;
-      s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3];
+      s0 += src[i];
+      s1 += src[i + 1];
+      s2 += src[i + 2];
+      s3 += src[i + 3];
     }
     for (let y = 0; y < h; y++) {
       const yr = y + r;
       if (yr < h) {
         const i = col + yr * stride;
-        s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3];
+        s0 += src[i];
+        s1 += src[i + 1];
+        s2 += src[i + 2];
+        s3 += src[i + 3];
       }
       const o = col + y * stride;
-      dst[o] = s0 * inv; dst[o + 1] = s1 * inv; dst[o + 2] = s2 * inv; dst[o + 3] = s3 * inv;
+      dst[o] = s0 * inv;
+      dst[o + 1] = s1 * inv;
+      dst[o + 2] = s2 * inv;
+      dst[o + 3] = s3 * inv;
       const yl = y - r;
       if (yl >= 0) {
         const i = col + yl * stride;
-        s0 -= src[i]; s1 -= src[i + 1]; s2 -= src[i + 2]; s3 -= src[i + 3];
+        s0 -= src[i];
+        s1 -= src[i + 1];
+        s2 -= src[i + 2];
+        s3 -= src[i + 3];
       }
     }
   }
@@ -199,7 +232,10 @@ function gaussianBlurRGBA(data, w, h, sigma) {
   for (let i = 0; i < n; i += 4) {
     const a = data[i + 3];
     const k = a / 255;
-    A[i] = data[i] * k; A[i + 1] = data[i + 1] * k; A[i + 2] = data[i + 2] * k; A[i + 3] = a;
+    A[i] = data[i] * k;
+    A[i + 1] = data[i + 1] * k;
+    A[i + 2] = data[i + 2] * k;
+    A[i + 3] = a;
   }
   for (const r of boxRadii(sigma)) {
     if (r < 1) continue;
@@ -212,7 +248,10 @@ function gaussianBlurRGBA(data, w, h, sigma) {
       data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0;
     } else {
       const k = 255 / a;
-      data[i] = A[i] * k; data[i + 1] = A[i + 1] * k; data[i + 2] = A[i + 2] * k; data[i + 3] = a;
+      data[i] = A[i] * k;
+      data[i + 1] = A[i + 1] * k;
+      data[i + 2] = A[i + 2] * k;
+      data[i + 3] = a;
     }
   }
 }
@@ -249,7 +288,8 @@ function rightmostInk(c, w, h) {
 }
 
 function checkLetterSpacing() {
-  const w = 160, h = 40;
+  const w = 160,
+    h = 40;
   const c = probe(w, h);
   if (!('letterSpacing' in c)) return false;
   c.font = fontString(400, 24);
@@ -376,13 +416,22 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
       MID[s] = MID[parent];
       return s;
     }
-    let la = sc, lb = 0, lc = 0, ld = sc;
+    let la = sc,
+      lb = 0,
+      lc = 0,
+      ld = sc;
     if (rot) {
       const cs = Math.cos(rot);
       const sn = Math.sin(rot);
-      la = sc * cs; lb = sc * sn; lc = -sc * sn; ld = sc * cs;
+      la = sc * cs;
+      lb = sc * sn;
+      lc = -sc * sn;
+      ld = sc * cs;
     }
-    const pa = M[po], pb = M[po + 1], pc = M[po + 2], pd = M[po + 3];
+    const pa = M[po],
+      pb = M[po + 1],
+      pc = M[po + 2],
+      pd = M[po + 3];
     M[o] = pa * la + pc * lb;
     M[o + 1] = pb * la + pd * lb;
     M[o + 2] = pa * lc + pc * ld;
@@ -402,9 +451,23 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     return { canvas: c, ctx, w, h, depth, clip: [0, 0, w, h], clipStack: [], st: freshState() };
   }
   function freshState() {
-    return { m: NaN, alpha: NaN, op: '', filter: '', fill: null, stroke: null, lw: NaN, cap: '', join: '', font: '', ls: '' };
+    return {
+      m: NaN,
+      alpha: NaN,
+      op: '',
+      filter: '',
+      fill: null,
+      stroke: null,
+      lw: NaN,
+      cap: '',
+      join: '',
+      font: '',
+      ls: '',
+    };
   }
-  const invalidate = (t) => { t.st = freshState(); };
+  const invalidate = (t) => {
+    t.st = freshState();
+  };
 
   function setM(t, s) {
     if (t.st.m === MID[s]) return;
@@ -418,10 +481,16 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     t.st.m = -1;
   }
   function setAlpha(t, a) {
-    if (t.st.alpha !== a) { t.ctx.globalAlpha = a; t.st.alpha = a; }
+    if (t.st.alpha !== a) {
+      t.ctx.globalAlpha = a;
+      t.st.alpha = a;
+    }
   }
   function setOp(t, op) {
-    if (t.st.op !== op) { t.ctx.globalCompositeOperation = op; t.st.op = op; }
+    if (t.st.op !== op) {
+      t.ctx.globalCompositeOperation = op;
+      t.st.op = op;
+    }
   }
   function setFilter(t, f) {
     if (!hasFilterProp || t.st.filter === f) return;
@@ -448,14 +517,26 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
   }
   function setStroke(t, p, width, cap, join) {
     if (typeof p === 'string') {
-      if (t.st.stroke !== p) { t.ctx.strokeStyle = p; t.st.stroke = p; }
+      if (t.st.stroke !== p) {
+        t.ctx.strokeStyle = p;
+        t.st.stroke = p;
+      }
     } else {
       t.ctx.strokeStyle = paintOf(t.ctx, p);
       t.st.stroke = null;
     }
-    if (t.st.lw !== width) { t.ctx.lineWidth = width; t.st.lw = width; }
-    if (t.st.cap !== cap) { t.ctx.lineCap = cap; t.st.cap = cap; }
-    if (t.st.join !== join) { t.ctx.lineJoin = join; t.st.join = join; }
+    if (t.st.lw !== width) {
+      t.ctx.lineWidth = width;
+      t.st.lw = width;
+    }
+    if (t.st.cap !== cap) {
+      t.ctx.lineCap = cap;
+      t.st.cap = cap;
+    }
+    if (t.st.join !== join) {
+      t.ctx.lineJoin = join;
+      t.st.join = join;
+    }
   }
 
   const main = makeTarget(mainCanvas, mainCtx, W, H, 0);
@@ -480,7 +561,10 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     const key = font + '\u0001' + text;
     let w = widths.get(key);
     if (w === undefined) {
-      if (measureFont !== font) { measureCtx.font = font; measureFont = font; }
+      if (measureFont !== font) {
+        measureCtx.font = font;
+        measureFont = font;
+      }
       w = measureCtx.measureText(text).width;
       if (widths.size > 2000) widths.clear();
       widths.set(key, w);
@@ -527,10 +611,18 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
   // ----- bounds, in the target's device pixels -----
   const boxPool = [];
   const box = (depth) => boxPool[depth] ?? (boxPool[depth] = new Float64Array(4));
-  function boxReset(b) { b[0] = b[1] = Infinity; b[2] = b[3] = -Infinity; }
+  function boxReset(b) {
+    b[0] = b[1] = Infinity;
+    b[2] = b[3] = -Infinity;
+  }
   function boxAddRect(b, s, x0, y0, x1, y1) {
     const o = s * 6;
-    const a = M[o], bb = M[o + 1], c = M[o + 2], d = M[o + 3], e = M[o + 4], f = M[o + 5];
+    const a = M[o],
+      bb = M[o + 1],
+      c = M[o + 2],
+      d = M[o + 3],
+      e = M[o + 4],
+      f = M[o + 5];
     for (let k = 0; k < 4; k++) {
       const x = k & 1 ? x1 : x0;
       const y = k & 2 ? y1 : y0;
@@ -587,7 +679,10 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
         for (const c of n.children) addNodeBounds(inner, c, cs, depth + 1);
         if (n.blur > 0) {
           const pad = 1.5 * n.blur * matScale(cs); // 3 sigma
-          inner[0] -= pad; inner[1] -= pad; inner[2] += pad; inner[3] += pad;
+          inner[0] -= pad;
+          inner[1] -= pad;
+          inner[2] += pad;
+          inner[3] += pad;
         }
         if (n.clip) {
           const cb = box(depth + 2);
@@ -612,7 +707,10 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     boxReset(b);
     for (const k of kids) addNodeBounds(b, k, s, 0);
     const AA = 2; // antialiasing fringe
-    b[0] -= pad + AA; b[1] -= pad + AA; b[2] += pad + AA; b[3] += pad + AA;
+    b[0] -= pad + AA;
+    b[1] -= pad + AA;
+    b[2] += pad + AA;
+    b[3] += pad + AA;
     boxIntersect(b, t.clip[0] - pad, t.clip[1] - pad, t.clip[2] + pad, t.clip[3] + pad);
     REGION[0] = Math.floor(b[0]);
     REGION[1] = Math.floor(b[1]);
@@ -637,7 +735,10 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     if (!S || S.canvas.width < w || S.canvas.height < h) {
       const cw = Math.max(w, S?.canvas.width ?? 0, 64);
       const ch = Math.max(h, S?.canvas.height ?? 0, 64);
-      if (S) { S.canvas.width = 0; S.canvas.height = 0; }
+      if (S) {
+        S.canvas.width = 0;
+        S.canvas.height = 0;
+      }
       const c = makeCanvas(cw, ch, { willReadFrequently: true });
       S = scratches[depth] = makeTarget(c.canvas, c.ctx, cw, ch, depth);
     }
@@ -657,7 +758,10 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     const L = layoutText(n);
     const c = t.ctx;
     setFill(t, n.fill);
-    if (t.st.font !== L.font) { c.font = L.font; t.st.font = L.font; }
+    if (t.st.font !== L.font) {
+      c.font = L.font;
+      t.st.font = L.font;
+    }
     if (L.trackPx && !nativeLS) {
       const run = glyphRun(L.font, n.text, L.trackPx);
       for (let i = 0; i < run.glyphs.length; i++) c.fillText(run.glyphs[i], L.x0 + run.xs[i], n.y);
@@ -665,7 +769,10 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     }
     if (nativeLS) {
       const ls = L.trackPx ? `${L.trackPx}px` : '0px';
-      if (t.st.ls !== ls) { c.letterSpacing = ls; t.st.ls = ls; }
+      if (t.st.ls !== ls) {
+        c.letterSpacing = ls;
+        t.st.ls = ls;
+      }
     }
     c.fillText(n.text, L.x0, n.y);
   }
@@ -749,8 +856,10 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     const pad = sigma * 3;
     if (!regionFor(t, kids, s, pad)) return;
     const [x0, y0, x1, y1] = REGION;
-    const rx = Math.max(0, x0), ry = Math.max(0, y0);
-    const rw = Math.min(t.w, x1) - rx, rh = Math.min(t.h, y1) - ry;
+    const rx = Math.max(0, x0),
+      ry = Math.max(0, y0);
+    const rw = Math.min(t.w, x1) - rx,
+      rh = Math.min(t.h, y1) - ry;
     if (rw <= 0 || rh <= 0) return;
     const L = layerAt(t.depth + 1);
     setDevice(L);
@@ -785,7 +894,10 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
     const ss = s + 1;
     const o = s * 6;
     const q = ss * 6;
-    M[q] = M[o] / f; M[q + 1] = M[o + 1] / f; M[q + 2] = M[o + 2] / f; M[q + 3] = M[o + 3] / f;
+    M[q] = M[o] / f;
+    M[q + 1] = M[o + 1] / f;
+    M[q + 2] = M[o + 2] / f;
+    M[q + 3] = M[o + 3] / f;
     M[q + 4] = (M[o + 4] - x0) / f;
     M[q + 5] = (M[o + 5] - y0) / f;
     MID[ss] = ++nextId;
@@ -824,7 +936,12 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
   }
 
   // Root matrix: the scene is in 1080×1920 units.
-  M[0] = resolution; M[1] = 0; M[2] = 0; M[3] = resolution; M[4] = 0; M[5] = 0;
+  M[0] = resolution;
+  M[1] = 0;
+  M[2] = 0;
+  M[3] = resolution;
+  M[4] = 0;
+  M[5] = 0;
   MID[0] = ++nextId;
 
   let readback = null;
@@ -857,11 +974,22 @@ export async function createBackend({ width, height, base, canvas, blur = 'auto'
       return c.getImageData(0, 0, W, H).data;
     },
     dispose() {
-      for (const L of [...layers, ...scratches]) if (L) { L.canvas.width = 0; L.canvas.height = 0; }
+      for (const L of [...layers, ...scratches])
+        if (L) {
+          L.canvas.width = 0;
+          L.canvas.height = 0;
+        }
       layers.length = 0;
       scratches.length = 0;
-      if (readback) { readback.canvas.width = 0; readback.canvas.height = 0; readback = null; }
-      if (!canvas) { mainCanvas.width = 0; mainCanvas.height = 0; }
+      if (readback) {
+        readback.canvas.width = 0;
+        readback.canvas.height = 0;
+        readback = null;
+      }
+      if (!canvas) {
+        mainCanvas.width = 0;
+        mainCanvas.height = 0;
+      }
       image.close?.();
       pathsNow.clear();
       pathsPrev.clear();

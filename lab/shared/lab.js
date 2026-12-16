@@ -55,8 +55,19 @@ export async function deviceInfo() {
 /** A short device name for lists: "iPhone · Safari 26", "Android · Chrome 142". */
 export function deviceLabel(info) {
   const ua = info.userAgent;
-  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
-    : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Unknown';
+  const os = /iPhone/.test(ua)
+    ? 'iPhone'
+    : /iPad/.test(ua)
+      ? 'iPad'
+      : /Android/.test(ua)
+        ? 'Android'
+        : /Mac OS X/.test(ua)
+          ? 'Mac'
+          : /Windows/.test(ua)
+            ? 'Windows'
+            : /Linux/.test(ua)
+              ? 'Linux'
+              : 'Unknown';
   let browser = 'Browser';
   let m;
   if ((m = ua.match(/Firefox\/(\d+)/)) || (m = ua.match(/FxiOS\/(\d+)/))) browser = `Firefox ${m[1]}`;
@@ -101,7 +112,13 @@ export function stats(ms) {
   const s = [...ms].sort((a, b) => a - b);
   const q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
   const sum = s.reduce((a, b) => a + b, 0);
-  return { n: s.length, mean: +(sum / s.length).toFixed(2), p50: +q(0.5).toFixed(2), p95: +q(0.95).toFixed(2), max: +s[s.length - 1].toFixed(2) };
+  return {
+    n: s.length,
+    mean: +(sum / s.length).toFixed(2),
+    p50: +q(0.5).toFixed(2),
+    p95: +q(0.95).toFixed(2),
+    max: +s[s.length - 1].toFixed(2),
+  };
 }
 
 /** FNV-1a over RGBA bytes, sampled every 7th byte so it stays fast on 8 MB frames. Hex string. */
@@ -204,7 +221,8 @@ export const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r(
 const yieldChannel = new MessageChannel();
 const yieldQueue = [];
 yieldChannel.port1.onmessage = () => yieldQueue.shift()?.();
-export const yieldNow = () => new Promise((r) => {
-  yieldQueue.push(r);
-  yieldChannel.port2.postMessage(0);
-});
+export const yieldNow = () =>
+  new Promise((r) => {
+    yieldQueue.push(r);
+    yieldChannel.port2.postMessage(0);
+  });

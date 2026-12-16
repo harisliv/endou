@@ -6,7 +6,7 @@ import { stats, offerDownload, yieldNow } from '../shared/lab.js';
 export const meta = {
   id: 'export',
   title: 'Export the 30 s story',
-  blurb: 'Draws the whole story with each engine and saves it as an MP4, the way the app\'s Export button will.',
+  blurb: "Draws the whole story with each engine and saves it as an MP4, the way the app's Export button will.",
 };
 
 async function exportWith(name, makeBackend, panel, { via2d = false } = {}) {
@@ -49,8 +49,16 @@ async function exportWith(name, makeBackend, panel, { via2d = false } = {}) {
     const totalMs = performance.now() - start;
     const realtime = 30_000 / totalMs;
     panel.metric(`${name}: progress`, 'done', 'good');
-    panel.metric(`${name}: export time`, `${(totalMs / 1000).toFixed(1)} s`, realtime >= 1 ? 'good' : realtime >= 0.5 ? 'warn' : 'bad');
-    panel.metric(`${name}: speed`, `${realtime.toFixed(2)}× realtime`, realtime >= 1 ? 'good' : realtime >= 0.5 ? 'warn' : 'bad');
+    panel.metric(
+      `${name}: export time`,
+      `${(totalMs / 1000).toFixed(1)} s`,
+      realtime >= 1 ? 'good' : realtime >= 0.5 ? 'warn' : 'bad',
+    );
+    panel.metric(
+      `${name}: speed`,
+      `${realtime.toFixed(2)}× realtime`,
+      realtime >= 1 ? 'good' : realtime >= 0.5 ? 'warn' : 'bad',
+    );
     panel.metric(`${name}: file`, `${(blob.size / 1e6).toFixed(1)} MB`);
 
     const wrap = document.createElement('div');
@@ -75,19 +83,41 @@ async function exportWith(name, makeBackend, panel, { via2d = false } = {}) {
 
     const played = await new Promise((resolve) => {
       const done = (ok) => resolve(ok);
-      video.addEventListener('loadedmetadata', () => done({ ok: true, w: video.videoWidth, h: video.videoHeight, duration: +video.duration.toFixed(2) }), { once: true });
-      video.addEventListener('error', () => done({ ok: false, error: video.error?.message ?? 'decode error' }), { once: true });
+      video.addEventListener(
+        'loadedmetadata',
+        () => done({ ok: true, w: video.videoWidth, h: video.videoHeight, duration: +video.duration.toFixed(2) }),
+        { once: true },
+      );
+      video.addEventListener('error', () => done({ ok: false, error: video.error?.message ?? 'decode error' }), {
+        once: true,
+      });
       setTimeout(() => done({ ok: false, error: 'no metadata after 10 s' }), 10_000);
     });
-    panel.metric(`${name}: plays back`, played.ok ? `yes, ${played.duration} s` : `no (${played.error})`, played.ok ? 'good' : 'bad');
+    panel.metric(
+      `${name}: plays back`,
+      played.ok ? `yes, ${played.duration} s` : `no (${played.error})`,
+      played.ok ? 'good' : 'bad',
+    );
 
     return {
-      ok: true, via2d, setupMs: Math.round(setupMs), totalMs: Math.round(totalMs), realtimeFactor: +realtime.toFixed(2),
-      bytes: blob.size, drawMs: stats(drawMs), encodeAddMs: stats(addMs), config: enc.config ?? null,
-      features: backend.features ?? null, playback: played,
+      ok: true,
+      via2d,
+      setupMs: Math.round(setupMs),
+      totalMs: Math.round(totalMs),
+      realtimeFactor: +realtime.toFixed(2),
+      bytes: blob.size,
+      drawMs: stats(drawMs),
+      encodeAddMs: stats(addMs),
+      config: enc.config ?? null,
+      features: backend.features ?? null,
+      playback: played,
     };
   } finally {
-    try { backend.dispose(); } catch { /* ignore */ }
+    try {
+      backend.dispose();
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -116,10 +146,18 @@ export async function run({ panel, device, base, all }) {
       const { createBackend } = await import('../shared/canvaskit.js');
       // Use the antialiasing the CanvasKit test found faster here; WebKit is faster without it.
       const picked = all?.canvaskit?.features?.msaaTrial?.picked;
-      const msaa = picked ? picked === 'on' : !/AppleWebKit/.test(navigator.userAgent) || /Chrome|CriOS|Firefox|FxiOS/.test(navigator.userAgent);
-      const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|CriOS|Firefox|FxiOS|Android/.test(navigator.userAgent);
+      const msaa = picked
+        ? picked === 'on'
+        : !/AppleWebKit/.test(navigator.userAgent) || /Chrome|CriOS|Firefox|FxiOS/.test(navigator.userAgent);
+      const webkit =
+        /AppleWebKit/.test(navigator.userAgent) && !/Chrome|CriOS|Firefox|FxiOS|Android/.test(navigator.userAgent);
       const isIOS = /iPhone|iPad/.test(navigator.userAgent);
-      results.canvaskit = await exportWith('canvaskit', () => createBackend({ width: WIDTH, height: HEIGHT, base, msaa }), panel, { via2d: webkit || isIOS });
+      results.canvaskit = await exportWith(
+        'canvaskit',
+        () => createBackend({ width: WIDTH, height: HEIGHT, base, msaa }),
+        panel,
+        { via2d: webkit || isIOS },
+      );
       results.canvaskit.msaa = msaa;
     } catch (e) {
       results.canvaskit = { ok: false, error: String(e?.message ?? e) };

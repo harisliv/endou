@@ -227,22 +227,49 @@ export function sceneAt(frame, { stress = 1 } = {}) {
   // Background gradient that slowly drifts.
   const drift = Math.sin((frame / FRAMES) * Math.PI * 2) * 200;
   nodes.push({
-    type: 'rect', x: 0, y: 0, w: WIDTH, h: HEIGHT,
-    fill: { linear: [0, drift, WIDTH, HEIGHT - drift], stops: [[0, '#0b1426'], [0.55, '#10263a'], [1, '#062a2a']] },
+    type: 'rect',
+    x: 0,
+    y: 0,
+    w: WIDTH,
+    h: HEIGHT,
+    fill: {
+      linear: [0, drift, WIDTH, HEIGHT - drift],
+      stops: [
+        [0, '#0b1426'],
+        [0.55, '#10263a'],
+        [1, '#062a2a'],
+      ],
+    },
   });
 
   // Soft moving blob: blur + opacity on a layer.
   const bx = WIDTH / 2 + Math.cos(frame / 60) * 260;
   const by = 900 + Math.sin(frame / 45) * 300;
   nodes.push({
-    type: 'group', blur: 120, opacity: 0.55,
-    children: [{ type: 'path', d: circle(bx, by, 320), fill: { radial: [bx, by, 320], stops: [[0, '#2f7cff'], [1, '#2f7cff00']] } }],
+    type: 'group',
+    blur: 120,
+    opacity: 0.55,
+    children: [
+      {
+        type: 'path',
+        d: circle(bx, by, 320),
+        fill: {
+          radial: [bx, by, 320],
+          stops: [
+            [0, '#2f7cff'],
+            [1, '#2f7cff00'],
+          ],
+        },
+      },
+    ],
   });
 
   // Title, rising in with tracking.
   const tIn = enter(frame, 0, 20);
   nodes.push({
-    type: 'group', y: lerp(40, 0, tIn), opacity: tIn,
+    type: 'group',
+    y: lerp(40, 0, tIn),
+    opacity: tIn,
     children: [
       { type: 'text', text: 'SUNDAY LONG RUN', x: 80, y: 190, size: 104, weight: 700, fill: INK, tracking: 0.04 },
       { type: 'text', text: 'Thessaloniki waterfront · 30 Nov 2026', x: 80, y: 252, size: 40, weight: 400, fill: DIM },
@@ -259,25 +286,52 @@ export function sceneAt(frame, { stress = 1 } = {}) {
     { type: 'rect', x: MAP.x, y: MAP.y, w: MAP.w, h: MAP.h, fill: '#0d1d2e' },
     { type: 'path', d: data.water, fill: '#123a55' },
     ...data.streets.map((s) => ({
-      type: 'path', d: s.d, stroke: s.major ? '#ffffff38' : '#ffffff1c', width: s.major ? 6 : 3, cap: 'round', join: 'round',
+      type: 'path',
+      d: s.d,
+      stroke: s.major ? '#ffffff38' : '#ffffff1c',
+      width: s.major ? 6 : 3,
+      cap: 'round',
+      join: 'round',
     })),
   ];
   // Route glow: a blurred, screen-blended copy under the crisp line.
   const drawn = routeUpTo(data, progress);
   if (progress > 0) {
     mapChildren.push({
-      type: 'group', blur: 28, blend: 'screen',
+      type: 'group',
+      blur: 28,
+      blend: 'screen',
       children: [{ type: 'path', d: drawn.d, stroke: ACCENT, width: 22, cap: 'round', join: 'round' }],
     });
     mapChildren.push({
-      type: 'path', d: drawn.d, width: 9, cap: 'round', join: 'round',
-      stroke: { linear: [MAP.x, MAP.y, MAP.x + MAP.w, MAP.y + MAP.h], stops: [[0, ACCENT], [1, HOT]] },
+      type: 'path',
+      d: drawn.d,
+      width: 9,
+      cap: 'round',
+      join: 'round',
+      stroke: {
+        linear: [MAP.x, MAP.y, MAP.x + MAP.w, MAP.y + MAP.h],
+        stops: [
+          [0, ACCENT],
+          [1, HOT],
+        ],
+      },
     });
     mapChildren.push({ type: 'path', d: circle(drawn.head[0], drawn.head[1], 16), fill: INK });
   }
   nodes.push({
-    type: 'group', opacity: mapIn, clip: { rect: [MAP.x, MAP.y, MAP.w, MAP.h, MAP.r] },
-    children: [{ type: 'group', x: cx, y: cy, scale: zoom, children: [{ type: 'group', x: -cx, y: -cy, children: mapChildren }] }],
+    type: 'group',
+    opacity: mapIn,
+    clip: { rect: [MAP.x, MAP.y, MAP.w, MAP.h, MAP.r] },
+    children: [
+      {
+        type: 'group',
+        x: cx,
+        y: cy,
+        scale: zoom,
+        children: [{ type: 'group', x: -cx, y: -cy, children: mapChildren }],
+      },
+    ],
   });
 
   // Split badges: each slides in from alternating sides once the line passes its km.
@@ -291,22 +345,45 @@ export function sceneAt(frame, { stress = 1 } = {}) {
     const side = k % 2 === 0 ? 1 : -1;
     const bxk = px + side * 70 - (side < 0 ? 200 : 0);
     nodes.push({
-      type: 'group', x: lerp(side * 160, 0, t) + side * exit * 300, opacity: t * (1 - exit),
+      type: 'group',
+      x: lerp(side * 160, 0, t) + side * exit * 300,
+      opacity: t * (1 - exit),
       children: [
         { type: 'rect', x: bxk, y: py - 44, w: 200, h: 84, r: 20, fill: '#0b1426d9' },
-        { type: 'text', text: `KM ${(k + 1) * 4}`, x: bxk + 20, y: py - 8, size: 34, weight: 700, fill: ACCENT, tracking: 0.05 },
+        {
+          type: 'text',
+          text: `KM ${(k + 1) * 4}`,
+          x: bxk + 20,
+          y: py - 8,
+          size: 34,
+          weight: 700,
+          fill: ACCENT,
+          tracking: 0.05,
+        },
         { type: 'text', text: `${PACES[k]} /km`, x: bxk + 20, y: py + 28, size: 28, weight: 400, fill: INK },
       ],
     });
   }
 
   // Live clock under the map: new text every frame.
-  nodes.push({ type: 'text', text: clock(frame), x: WIDTH / 2, y: 1500, size: 120, weight: 700, fill: INK, align: 'center', tracking: 0.02 });
+  nodes.push({
+    type: 'text',
+    text: clock(frame),
+    x: WIDTH / 2,
+    y: 1500,
+    size: 120,
+    weight: 700,
+    fill: INK,
+    align: 'center',
+    tracking: 0.02,
+  });
 
   // Photo with a rounded clip, fading out when the card arrives.
   const photoOut = enter(frame, CARD_START - 20, 20);
   nodes.push({
-    type: 'group', opacity: enter(frame, 60, 20) * (1 - photoOut), rotate: -3,
+    type: 'group',
+    opacity: enter(frame, 60, 20) * (1 - photoOut),
+    rotate: -3,
     clip: { rect: [80, 1560, 360, 240, 28] },
     children: [{ type: 'image', id: IMAGE.id, x: 80, y: 1560, w: 360, h: 240 }],
   });
@@ -316,21 +393,64 @@ export function sceneAt(frame, { stress = 1 } = {}) {
   if (cIn > 0) {
     const s = lerp(0.85, 1, cIn) + Math.sin(cIn * Math.PI) * 0.04;
     nodes.push({
-      type: 'group', x: WIDTH / 2, y: 1220, scale: s, opacity: cIn,
+      type: 'group',
+      x: WIDTH / 2,
+      y: 1220,
+      scale: s,
+      opacity: cIn,
       children: [
         { type: 'rect', x: -440, y: -330, w: 880, h: 640, r: 44, fill: '#0b1426e6' },
         { type: 'text', text: '42.20', x: 0, y: -60, size: 240, weight: 700, fill: INK, align: 'center' },
-        { type: 'text', text: 'KILOMETRES', x: 0, y: 10, size: 40, weight: 400, fill: DIM, align: 'center', tracking: 0.3 },
+        {
+          type: 'text',
+          text: 'KILOMETRES',
+          x: 0,
+          y: 10,
+          size: 40,
+          weight: 400,
+          fill: DIM,
+          align: 'center',
+          tracking: 0.3,
+        },
         { type: 'text', text: '3:12:45', x: -200, y: 170, size: 96, weight: 700, fill: ACCENT, align: 'center' },
         { type: 'text', text: '4:33 /km', x: 200, y: 170, size: 96, weight: 700, fill: HOT, align: 'center' },
-        { type: 'text', text: 'TIME', x: -200, y: 225, size: 30, weight: 400, fill: DIM, align: 'center', tracking: 0.3 },
-        { type: 'text', text: 'PACE', x: 200, y: 225, size: 30, weight: 400, fill: DIM, align: 'center', tracking: 0.3 },
+        {
+          type: 'text',
+          text: 'TIME',
+          x: -200,
+          y: 225,
+          size: 30,
+          weight: 400,
+          fill: DIM,
+          align: 'center',
+          tracking: 0.3,
+        },
+        {
+          type: 'text',
+          text: 'PACE',
+          x: 200,
+          y: 225,
+          size: 30,
+          weight: 400,
+          fill: DIM,
+          align: 'center',
+          tracking: 0.3,
+        },
       ],
     });
   }
 
   // Credits: static, every frame.
-  nodes.push({ type: 'text', text: 'Made with endou · Powered by Strava', x: WIDTH / 2, y: 1860, size: 30, weight: 400, fill: DIM, align: 'center' });
+  nodes.push({
+    type: 'text',
+    text: 'Made with endou · Powered by Strava',
+    x: WIDTH / 2,
+    y: 1860,
+    size: 30,
+    weight: 400,
+    fill: DIM,
+    align: 'center',
+  });
 
   return nodes;
 }

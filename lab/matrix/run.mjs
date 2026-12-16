@@ -30,7 +30,15 @@ const url = `http://${host}:${port}/index.html?auto=1&label=${encodeURIComponent
 function rssMB(pattern) {
   try {
     if (process.platform === 'win32') {
-      const out = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Process | Where-Object { $_.ProcessName -match '${pattern}' } | Measure-Object WorkingSet64 -Sum).Sum`], { encoding: 'utf8' });
+      const out = execFileSync(
+        'powershell',
+        [
+          '-NoProfile',
+          '-Command',
+          `(Get-Process | Where-Object { $_.ProcessName -match '${pattern}' } | Measure-Object WorkingSet64 -Sum).Sum`,
+        ],
+        { encoding: 'utf8' },
+      );
       return Math.round(Number(out.trim() || 0) / 1048576);
     }
     const out = execFileSync('ps', ['-axo', 'rss=,comm='], { encoding: 'utf8', maxBuffer: 16 * 1048576 });
@@ -48,7 +56,10 @@ function rssMB(pattern) {
 
 function adbRssMB(pattern) {
   try {
-    const out = execFileSync('adb', ['shell', 'ps', '-A', '-o', 'RSS,NAME'], { encoding: 'utf8', maxBuffer: 16 * 1048576 });
+    const out = execFileSync('adb', ['shell', 'ps', '-A', '-o', 'RSS,NAME'], {
+      encoding: 'utf8',
+      maxBuffer: 16 * 1048576,
+    });
     const re = new RegExp(pattern, 'i');
     let kb = 0;
     for (const line of out.split('\n')) {
@@ -64,18 +75,30 @@ function adbRssMB(pattern) {
 function finished() {
   const file = join(OUT, 'results.jsonl');
   if (!existsSync(file)) return false;
-  return readFileSync(file, 'utf8').split('\n').some((l) => l.includes('"id":"done"') && l.includes(`"label":${JSON.stringify(label)}`));
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .some((l) => l.includes('"id":"done"') && l.includes(`"label":${JSON.stringify(label)}`));
 }
 
 console.log(`[${label}] ${url}`);
-const child = command.length ? spawn(command[0], command.slice(1).map((a) => a.replaceAll('{url}', url)), { stdio: 'inherit', detached: false }) : null;
+const child = command.length
+  ? spawn(
+      command[0],
+      command.slice(1).map((a) => a.replaceAll('{url}', url)),
+      { stdio: 'inherit', detached: false },
+    )
+  : null;
 child?.on('error', (e) => console.error(`[${label}] could not start: ${e.message}`));
 
 const start = Date.now();
 let ok = false;
 while (Date.now() - start < timeoutMs) {
   await new Promise((r) => setTimeout(r, 1000));
-  if (match || adbMatch) appendFileSync(join(OUT, `memory-${label}.jsonl`), JSON.stringify({ t: Date.now(), rssMB: adbMatch ? adbRssMB(adbMatch) : rssMB(match) }) + '\n');
+  if (match || adbMatch)
+    appendFileSync(
+      join(OUT, `memory-${label}.jsonl`),
+      JSON.stringify({ t: Date.now(), rssMB: adbMatch ? adbRssMB(adbMatch) : rssMB(match) }) + '\n',
+    );
   if (finished()) {
     ok = true;
     break;

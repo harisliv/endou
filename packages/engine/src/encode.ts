@@ -92,7 +92,11 @@ function watchdog<T>(promise: Promise<T>, ms: number, what: string): Promise<T> 
       last = now;
       if (waited >= ms) {
         clearInterval(tick);
-        reject(new EncoderStallError(`The encoder stopped responding while ${what} (no progress for ${Math.round(ms / 1000)} s).`));
+        reject(
+          new EncoderStallError(
+            `The encoder stopped responding while ${what} (no progress for ${Math.round(ms / 1000)} s).`,
+          ),
+        );
       }
     }, 250);
     promise.then(
@@ -116,7 +120,17 @@ export type EncoderStats = { frames: number; packets: number; keyFrames: number;
  * Call `addCanvas` right after drawing, in the same task. Await every add before drawing the next frame;
  * that is the backpressure. Frame `i` is stamped `i / fps` s; a keyframe every 2 s.
  */
-export async function createMp4Encoder({ width, height, fps, stallMs = STALL_MS }: { width: number; height: number; fps: number; stallMs?: number }) {
+export async function createMp4Encoder({
+  width,
+  height,
+  fps,
+  stallMs = STALL_MS,
+}: {
+  width: number;
+  height: number;
+  fps: number;
+  stallMs?: number;
+}) {
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
     throw new Error('This browser has no WebCodecs VideoEncoder, so it cannot make videos.');
   }
@@ -188,9 +202,13 @@ export async function createMp4Encoder({ width, height, fps, stallMs = STALL_MS 
     async addCanvas(canvas: HTMLCanvasElement | OffscreenCanvas, frameIndex: number) {
       if (state === 'failed') throw failure;
       if (state !== 'open') throw new Error(`The encoder is ${state}.`);
-      if (!(frameIndex > lastIndex)) throw new Error(`Frames must come in order: got ${frameIndex} after ${lastIndex}.`);
+      if (!(frameIndex > lastIndex))
+        throw new Error(`Frames must come in order: got ${frameIndex} after ${lastIndex}.`);
       // Before any await: the canvas must be read in the caller's task.
-      const frame = new VideoFrame(canvas, { timestamp: Math.round((frameIndex * 1e6) / fps), duration: Math.round(1e6 / fps) });
+      const frame = new VideoFrame(canvas, {
+        timestamp: Math.round((frameIndex * 1e6) / fps),
+        duration: Math.round(1e6 / fps),
+      });
       lastIndex = frameIndex;
       const sample = new VideoSample(frame, { timestamp: frameIndex / fps, duration: 1 / fps });
       stats.frames++;

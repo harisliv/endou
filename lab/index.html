@@ -1,7 +1,10 @@
 <title>endou Engine Lab</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+/>
 <style>
   /* Layout: one column of test cards, phone first; each card opens into its own live stage and numbers. */
   :root {
@@ -20,77 +23,274 @@
     --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0b1218; --surface: #121c24; --ink: #e8eef2; --muted: #8fa0ad; --line: #22313c;
-      --accent: #4de1c1; --accent-ink: #062a2a; --good: #4ad49b; --warn: #f0b04a; --bad: #ff7a6e;
+    :root:not([data-theme='light']) {
+      --bg: #0b1218;
+      --surface: #121c24;
+      --ink: #e8eef2;
+      --muted: #8fa0ad;
+      --line: #22313c;
+      --accent: #4de1c1;
+      --accent-ink: #062a2a;
+      --good: #4ad49b;
+      --warn: #f0b04a;
+      --bad: #ff7a6e;
       color-scheme: dark;
     }
   }
-  :root[data-theme="dark"] {
-    --bg: #0b1218; --surface: #121c24; --ink: #e8eef2; --muted: #8fa0ad; --line: #22313c;
-    --accent: #4de1c1; --accent-ink: #062a2a; --good: #4ad49b; --warn: #f0b04a; --bad: #ff7a6e;
+  :root[data-theme='dark'] {
+    --bg: #0b1218;
+    --surface: #121c24;
+    --ink: #e8eef2;
+    --muted: #8fa0ad;
+    --line: #22313c;
+    --accent: #4de1c1;
+    --accent-ink: #062a2a;
+    --good: #4ad49b;
+    --warn: #f0b04a;
+    --bad: #ff7a6e;
     color-scheme: dark;
   }
-  * { box-sizing: border-box; }
+  * {
+    box-sizing: border-box;
+  }
   body {
-    background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body);
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 var(--body);
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
     padding-block: 20px 48px;
   }
-  main { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-  h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
-  h1 { font-size: 40px; line-height: 1; }
-  h2 { font-size: 26px; line-height: 1.1; }
-  p { margin: 0; }
-  .lede { color: var(--muted); max-width: 60ch; }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .card-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
-  .card-head > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .blurb { color: var(--muted); font-size: 14px; }
-  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  button {
-    font: 600 15px/1 var(--body); border-radius: 999px; border: 0; padding: 12px 18px; min-height: 44px;
-    background: var(--accent); color: var(--accent-ink); cursor: pointer; white-space: nowrap;
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
-  button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-  button:disabled { opacity: 0.5; cursor: default; }
-  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font: 500 12px/1 var(--mono); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); }
-  .chip[data-on="true"] { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
-  .chip[data-on="false"] { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
-  .device-name { font: 600 17px/1.3 var(--body); }
-  .panel-status { font: 600 14px/1.4 var(--body); }
-  .panel-status[data-state="running"] { color: var(--warn); }
-  .panel-status[data-state="done"] { color: var(--good); }
-  .panel-status[data-state="failed"] { color: var(--bad); }
-  .panel-status:empty { display: none; }
-  .panel-metrics { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; margin: 0; }
-  .panel-metrics:empty { display: none; }
-  .panel-metrics dt { color: var(--muted); font-size: 14px; min-width: 0; }
-  .panel-metrics dd { margin: 0; font: 500 14px/1.4 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
-  .panel-metrics dd[data-tone="good"] { color: var(--good); }
-  .panel-metrics dd[data-tone="warn"] { color: var(--warn); }
-  .panel-metrics dd[data-tone="bad"] { color: var(--bad); }
-  .panel-stage { display: flex; flex-wrap: wrap; gap: 12px; }
-  .panel-stage:empty { display: none; }
-  .panel-stage canvas, .panel-stage video, .panel-stage img { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: #000; }
-  .panel-log { font: 12px/1.5 var(--mono); color: var(--muted); background: var(--bg); border-radius: 10px; padding: 10px; margin: 0; max-height: 180px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
-  .panel-log:empty { display: none; }
-  .runs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .runs li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-top: 1px solid var(--line); padding-top: 8px; }
-  .runs li span:last-child { color: var(--muted); font-family: var(--mono); font-size: 12px; white-space: nowrap; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .note { font-size: 13px; color: var(--muted); }
-  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+  h1,
+  h2 {
+    font-family: var(--display);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: 40px;
+    line-height: 1;
+  }
+  h2 {
+    font-size: 26px;
+    line-height: 1.1;
+  }
+  p {
+    margin: 0;
+  }
+  .lede {
+    color: var(--muted);
+    max-width: 60ch;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .card-head {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .card-head > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .blurb {
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .eyebrow {
+    font: 500 12px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  button {
+    font: 600 15px/1 var(--body);
+    border-radius: 999px;
+    border: 0;
+    padding: 12px 18px;
+    min-height: 44px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    font: 500 12px/1 var(--mono);
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+  .chip[data-on='true'] {
+    color: var(--good);
+    border-color: color-mix(in srgb, var(--good) 40%, transparent);
+  }
+  .chip[data-on='false'] {
+    color: var(--bad);
+    border-color: color-mix(in srgb, var(--bad) 40%, transparent);
+  }
+  .device-name {
+    font: 600 17px/1.3 var(--body);
+  }
+  .panel-status {
+    font: 600 14px/1.4 var(--body);
+  }
+  .panel-status[data-state='running'] {
+    color: var(--warn);
+  }
+  .panel-status[data-state='done'] {
+    color: var(--good);
+  }
+  .panel-status[data-state='failed'] {
+    color: var(--bad);
+  }
+  .panel-status:empty {
+    display: none;
+  }
+  .panel-metrics {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    margin: 0;
+  }
+  .panel-metrics:empty {
+    display: none;
+  }
+  .panel-metrics dt {
+    color: var(--muted);
+    font-size: 14px;
+    min-width: 0;
+  }
+  .panel-metrics dd {
+    margin: 0;
+    font: 500 14px/1.4 var(--mono);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .panel-metrics dd[data-tone='good'] {
+    color: var(--good);
+  }
+  .panel-metrics dd[data-tone='warn'] {
+    color: var(--warn);
+  }
+  .panel-metrics dd[data-tone='bad'] {
+    color: var(--bad);
+  }
+  .panel-stage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .panel-stage:empty {
+    display: none;
+  }
+  .panel-stage canvas,
+  .panel-stage video,
+  .panel-stage img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #000;
+  }
+  .panel-log {
+    font: 12px/1.5 var(--mono);
+    color: var(--muted);
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 10px;
+    margin: 0;
+    max-height: 180px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .panel-log:empty {
+    display: none;
+  }
+  .runs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .runs li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  .runs li span:last-child {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .note {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      scroll-behavior: auto !important;
+    }
+  }
 </style>
 
 <main>
-  <header style="display:flex;flex-direction:column;gap:8px;padding-block:4px 0">
+  <header style="display: flex; flex-direction: column; gap: 8px; padding-block: 4px 0">
     <span class="eyebrow">endou · engine lab</span>
     <h1>Engine Lab</h1>
-    <p class="lede">Runs the new story engine's tests on this phone: drawing a 1080×1920 story frame, and encoding 30 seconds of it to MP4. Each run is saved so the results from every device can be compared.</p>
+    <p class="lede">
+      Runs the new story engine's tests on this phone: drawing a 1080×1920 story frame, and encoding 30 seconds of it to
+      MP4. Each run is saved so the results from every device can be compared.
+    </p>
   </header>
 
   <section class="card" aria-labelledby="device-h">
@@ -108,11 +308,13 @@
     <p class="note" id="save-note">Results stay on this screen until the page connects to its database.</p>
   </section>
 
-  <div id="tests" style="display:flex;flex-direction:column;gap:16px"></div>
+  <div id="tests" style="display: flex; flex-direction: column; gap: 16px"></div>
 
   <section class="card" aria-labelledby="runs-h">
     <span class="eyebrow" id="runs-h">Recent runs, all devices</span>
-    <ul class="runs" id="runs"><li><span>No runs saved yet. Run a test above and it shows up here.</span><span></span></li></ul>
+    <ul class="runs" id="runs">
+      <li><span>No runs saved yet. Run a test above and it shows up here.</span><span></span></li>
+    </ul>
   </section>
 </main>
 
@@ -129,7 +331,11 @@
     if (!AUTO) return;
     const native = window.webkit?.messageHandlers?.report;
     if (native) {
-      try { native.postMessage(JSON.stringify(body)); } catch { /* ignore */ }
+      try {
+        native.postMessage(JSON.stringify(body));
+      } catch {
+        /* ignore */
+      }
       return;
     }
     fetch('./report', { method: 'POST', body: JSON.stringify(body) }).catch(() => {});
@@ -138,21 +344,29 @@
   let device = null;
 
   const chipNames = {
-    videoEncoder: 'WebCodecs', webgl2: 'WebGL 2', wasm: 'WebAssembly', offscreenCanvas: 'OffscreenCanvas',
-    canvasFilterProperty: 'canvas filter', canvasLetterSpacing: 'canvas letterSpacing', webgpu: 'WebGPU', share: 'Share',
+    videoEncoder: 'WebCodecs',
+    webgl2: 'WebGL 2',
+    wasm: 'WebAssembly',
+    offscreenCanvas: 'OffscreenCanvas',
+    canvasFilterProperty: 'canvas filter',
+    canvasLetterSpacing: 'canvas letterSpacing',
+    webgpu: 'WebGPU',
+    share: 'Share',
   };
 
   async function showDevice() {
     device = await deviceInfo();
     document.getElementById('device-name').textContent = deviceLabel(device);
     const chips = document.getElementById('device-chips');
-    chips.replaceChildren(...Object.entries(chipNames).map(([k, label]) => {
-      const c = document.createElement('span');
-      c.className = 'chip';
-      c.dataset.on = String(!!device.features[k]);
-      c.textContent = `${device.features[k] ? '✓' : '✗'} ${label}`;
-      return c;
-    }));
+    chips.replaceChildren(
+      ...Object.entries(chipNames).map(([k, label]) => {
+        const c = document.createElement('span');
+        c.className = 'chip';
+        c.dataset.on = String(!!device.features[k]);
+        c.textContent = `${device.features[k] ? '✓' : '✗'} ${label}`;
+        return c;
+      }),
+    );
   }
 
   function card(id) {
@@ -237,22 +451,36 @@
   async function watchRuns() {
     const db = await getDb();
     if (!db) return;
-    document.getElementById('save-note').textContent = 'Every run is saved to this page, so results from each device can be compared.';
+    document.getElementById('save-note').textContent =
+      'Every run is saved to this page, so results from each device can be compared.';
     const list = document.getElementById('runs');
-    db.collection('runs').orderBy('at', 'desc').limit(30).onSnapshot((snap) => {
-      if (!snap.docs.length) return;
-      list.replaceChildren(...snap.docs.map((d) => {
-        const r = d.data();
-        const li = document.createElement('li');
-        const a = document.createElement('span');
-        const ok = r.results && !r.results.error;
-        a.textContent = `${ok ? '✓' : '✗'} ${r.test} · ${r.device}`;
-        const b = document.createElement('span');
-        b.textContent = new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-        li.append(a, b);
-        return li;
-      }));
-    }, () => {});
+    db.collection('runs')
+      .orderBy('at', 'desc')
+      .limit(30)
+      .onSnapshot(
+        (snap) => {
+          if (!snap.docs.length) return;
+          list.replaceChildren(
+            ...snap.docs.map((d) => {
+              const r = d.data();
+              const li = document.createElement('li');
+              const a = document.createElement('span');
+              const ok = r.results && !r.results.error;
+              a.textContent = `${ok ? '✓' : '✗'} ${r.test} · ${r.device}`;
+              const b = document.createElement('span');
+              b.textContent = new Date(r.at).toLocaleString([], {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+              li.append(a, b);
+              return li;
+            }),
+          );
+        },
+        () => {},
+      );
   }
 
   setup().then(async () => {

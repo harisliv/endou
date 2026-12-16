@@ -97,7 +97,10 @@ export function loadMetrics(ids: readonly string[]): Promise<void> {
 export function face(id: string): Face {
   const f = FACES.get(id);
   if (f) return f;
-  if (FACE_FAMILY[id]) throw new Error(`Font face "${id}" is bundled but its metrics are not loaded: await loadMetrics([...]) with it first`);
+  if (FACE_FAMILY[id])
+    throw new Error(
+      `Font face "${id}" is bundled but its metrics are not loaded: await loadMetrics([...]) with it first`,
+    );
   throw new Error(`No bundled font face "${id}"`);
 }
 
@@ -132,7 +135,12 @@ export function measure(f: Face, text: string, size: number, tracking = 0): numb
 }
 
 /** Where each glyph starts, from the line's left edge, and the line's width. */
-export function glyphRun(f: Face, text: string, size: number, tracking = 0): { glyphs: string[]; xs: Float64Array; width: number } {
+export function glyphRun(
+  f: Face,
+  text: string,
+  size: number,
+  tracking = 0,
+): { glyphs: string[]; xs: Float64Array; width: number } {
   const glyphs = Array.from(text);
   const xs = new Float64Array(glyphs.length);
   let x = 0;
@@ -221,12 +229,21 @@ export type Run = { text: string; face: string; size: number; fill: Paint; track
  */
 export function lineOfRuns(
   runs: Run[],
-  { left, right, y, align = 'left', minScale = 0.6 }: { left: number; right: number; y: number; align?: 'left' | 'right' | 'center'; minScale?: number },
+  {
+    left,
+    right,
+    y,
+    align = 'left',
+    minScale = 0.6,
+  }: { left: number; right: number; y: number; align?: 'left' | 'right' | 'center'; minScale?: number },
 ): { nodes: Text[]; width: number; left: number } {
   const room = (right - left) * (1 - BOX_MARGIN);
   const texts = runs.map((r) => clean(face(r.face), r.text));
   const total = (scale: number) =>
-    runs.reduce((w, r, i) => w + (i ? (r.gap ?? 0) * scale : 0) + measure(face(r.face), texts[i], r.size * scale, r.tracking), 0);
+    runs.reduce(
+      (w, r, i) => w + (i ? (r.gap ?? 0) * scale : 0) + measure(face(r.face), texts[i], r.size * scale, r.tracking),
+      0,
+    );
   let scale = 1;
   let width = total(scale);
   while (width > room && scale > minScale) {
@@ -236,10 +253,16 @@ export function lineOfRuns(
   if (width > room && runs.length) {
     const last = runs.length - 1;
     const others = width - measure(face(runs[last].face), texts[last], runs[last].size * scale, runs[last].tracking);
-    texts[last] = fitLine(face(runs[last].face), texts[last], runs[last].size * scale, (room - others) / (1 - BOX_MARGIN), {
-      minSize: runs[last].size * scale,
-      tracking: runs[last].tracking,
-    }).text;
+    texts[last] = fitLine(
+      face(runs[last].face),
+      texts[last],
+      runs[last].size * scale,
+      (room - others) / (1 - BOX_MARGIN),
+      {
+        minSize: runs[last].size * scale,
+        tracking: runs[last].tracking,
+      },
+    ).text;
     width = total(scale);
   }
   let x = align === 'right' ? right - width : align === 'center' ? (left + right - width) / 2 : left;
@@ -248,7 +271,18 @@ export function lineOfRuns(
   runs.forEach((r, i) => {
     if (i) x += (r.gap ?? 0) * scale;
     const size = r.size * scale;
-    if (texts[i]) nodes.push({ type: 'text', text: texts[i], x, y, size, face: r.face, fill: r.fill, tracking: r.tracking, box: [left, right] });
+    if (texts[i])
+      nodes.push({
+        type: 'text',
+        text: texts[i],
+        x,
+        y,
+        size,
+        face: r.face,
+        fill: r.fill,
+        tracking: r.tracking,
+        box: [left, right],
+      });
     x += measure(face(r.face), texts[i], size, r.tracking);
   });
   return { nodes, width, left: start };
@@ -257,11 +291,33 @@ export function lineOfRuns(
 /** One fitted line as a text node, aligned inside its box. */
 export function textBox(
   text: string,
-  o: { face: string; size: number; fill: Paint; left: number; right: number; y: number; align?: 'left' | 'right' | 'center'; tracking?: number; minSize?: number },
+  o: {
+    face: string;
+    size: number;
+    fill: Paint;
+    left: number;
+    right: number;
+    y: number;
+    align?: 'left' | 'right' | 'center';
+    tracking?: number;
+    minSize?: number;
+  },
 ): Text & { width: number } {
   const fit = fitLine(face(o.face), text, o.size, o.right - o.left, { tracking: o.tracking, minSize: o.minSize });
-  const x = o.align === 'right' ? o.right - fit.width : o.align === 'center' ? (o.left + o.right - fit.width) / 2 : o.left;
-  return { type: 'text', text: fit.text, x, y: o.y, size: fit.size, face: o.face, fill: o.fill, tracking: o.tracking, box: [o.left, o.right], width: fit.width };
+  const x =
+    o.align === 'right' ? o.right - fit.width : o.align === 'center' ? (o.left + o.right - fit.width) / 2 : o.left;
+  return {
+    type: 'text',
+    text: fit.text,
+    x,
+    y: o.y,
+    size: fit.size,
+    face: o.face,
+    fill: o.fill,
+    tracking: o.tracking,
+    box: [o.left, o.right],
+    width: fit.width,
+  };
 }
 
 /** Tops of `count` rows of `rowHeight` with `gap` between them, from `top`; rows past `bottom` are left out. */

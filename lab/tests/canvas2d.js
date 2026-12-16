@@ -14,7 +14,8 @@ import { createBackend } from '../shared/canvas2d.js';
 export const meta = {
   id: 'canvas2d',
   title: 'Drawing with Canvas 2D',
-  blurb: 'Draws all 900 frames of a 30-second story with the browser’s built-in canvas, then plays it live, to see if this phone can draw a story faster than it plays.',
+  blurb:
+    'Draws all 900 frames of a 30-second story with the browser’s built-in canvas, then plays it live, to see if this phone can draw a story faster than it plays.',
 };
 
 const STRESS_FROM = 300; // frames 300–449: route drawing, badges, glow; the busiest stretch
@@ -32,7 +33,10 @@ function makeCapture(canvas) {
   if (typeof VideoFrame !== 'undefined') {
     try {
       new VideoFrame(canvas, { timestamp: 0 }).close();
-      return { method: 'VideoFrame', capture: (frame) => new VideoFrame(canvas, { timestamp: Math.round((frame * 1e6) / FPS) }).close() };
+      return {
+        method: 'VideoFrame',
+        capture: (frame) => new VideoFrame(canvas, { timestamp: Math.round((frame * 1e6) / FPS) }).close(),
+      };
     } catch {
       // fall through
     }
@@ -149,11 +153,21 @@ export async function run({ panel, base, all }) {
   const f = backend.features;
   results.features = f;
   panel.metric('Start-up (fonts, checks)', `${results.initMs} ms`);
-  panel.metric('Blur', f.blur === 'filter' ? 'canvas filter' : 'box blur fallback', f.blur === 'filter' ? 'good' : 'warn');
-  panel.metric('Letter spacing', f.letterSpacing === 'native' ? 'native' : 'glyph by glyph', f.letterSpacing === 'native' ? 'good' : 'warn');
+  panel.metric(
+    'Blur',
+    f.blur === 'filter' ? 'canvas filter' : 'box blur fallback',
+    f.blur === 'filter' ? 'good' : 'warn',
+  );
+  panel.metric(
+    'Letter spacing',
+    f.letterSpacing === 'native' ? 'native' : 'glyph by glyph',
+    f.letterSpacing === 'native' ? 'good' : 'warn',
+  );
   panel.log('features', f);
   // blurFilterFollowsTransform is a quirk the backend corrects for, not a missing feature.
-  const broken = Object.entries(f).filter(([k, v]) => v === false && k !== 'blurFilterFollowsTransform').map(([k]) => k);
+  const broken = Object.entries(f)
+    .filter(([k, v]) => v === false && k !== 'blurFilterFollowsTransform')
+    .map(([k]) => k);
   if (broken.length) panel.log('not working here:', broken.join(', '));
 
   try {
@@ -176,11 +190,17 @@ export async function run({ panel, base, all }) {
     results.syncMs = r1(main.syncMs);
     results.yieldMs = Math.round(main.yieldMs);
     results.captureMethod = main.captureMethod;
-    results.realtimeFactor = +((FRAMES / FPS) * 1000 / main.totalMs).toFixed(2);
+    results.realtimeFactor = +(((FRAMES / FPS) * 1000) / main.totalMs).toFixed(2);
     panel.metric('Draw per frame, p50 / p95', pair(results.drawMs), drawTone(results.drawMs.p95));
     panel.metric('Scene + draw, p50 / p95', pair(results.frameMs), drawTone(results.frameMs.p95));
-    panel.metric('30 s story drawn in (× real time)', `${(results.totalMs / 1000).toFixed(1)} s · ${results.realtimeFactor}×`, rtTone(results.realtimeFactor));
-    panel.log(`draw = draw() ${pair(results.drawCallMs)} + ${main.captureMethod} capture ${pair(results.captureMs)}; scene ${pair(results.sceneMs)}; first frame ${results.firstDrawMs} ms; final sync ${results.syncMs} ms; yields ${results.yieldMs} ms`);
+    panel.metric(
+      '30 s story drawn in (× real time)',
+      `${(results.totalMs / 1000).toFixed(1)} s · ${results.realtimeFactor}×`,
+      rtTone(results.realtimeFactor),
+    );
+    panel.log(
+      `draw = draw() ${pair(results.drawCallMs)} + ${main.captureMethod} capture ${pair(results.captureMs)}; scene ${pair(results.sceneMs)}; first frame ${results.firstDrawMs} ms; final sync ${results.syncMs} ms; yields ${results.yieldMs} ms`,
+    );
 
     // 3. Three times the streets, same stretch of frames.
     panel.status('Drawing a busier map (3× the streets)…');

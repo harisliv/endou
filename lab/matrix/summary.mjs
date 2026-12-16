@@ -30,15 +30,29 @@ const walk = (dir, hit, out = []) => {
   }
   return out;
 };
-const lines = (file) => readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
-const safe = (s) => String(s).replace(/[^\w.-]+/g, '_').slice(0, 120);
+const lines = (file) =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .flatMap((l) => {
+      try {
+        return [JSON.parse(l)];
+      } catch {
+        return [];
+      }
+    });
+const safe = (s) =>
+  String(s)
+    .replace(/[^\w.-]+/g, '_')
+    .slice(0, 120);
 
 // ---------- load ----------
 
 /** label → { device, shell, messages[], frames: { 'ours-still-020': path }, memory[] } */
 const targets = new Map();
 const target = (label) => {
-  if (!targets.has(label)) targets.set(label, { label, device: null, shell: null, messages: [], frames: {}, memory: [] });
+  if (!targets.has(label))
+    targets.set(label, { label, device: null, shell: null, messages: [], frames: {}, memory: [] });
   return targets.get(label);
 };
 
@@ -108,14 +122,35 @@ function engineSummary(t, engine) {
     load: result('load'),
     startup: st && { ok: st.ok, reason: st.reason ?? null, ms: st.ms },
     export: exp && {
-      ok: exp.ok, error: exp.error ?? null, seconds: exp.ms ? +(exp.ms / 1000).toFixed(2) : null, realtime: exp.realtime ?? null,
-      MB: exp.bytes ? +(exp.bytes / 1e6).toFixed(2) : null, file: exp.file ?? null,
-      encoder: exp.detail?.config?.hardwareAcceleration ?? null, drawMs: exp.detail?.drawMs ?? null, encodeMs: exp.detail?.encodeMs ?? null,
-      textOverflows: exp.detail?.textOverflows ?? null, checks: exp.detail?.checks ?? null,
+      ok: exp.ok,
+      error: exp.error ?? null,
+      seconds: exp.ms ? +(exp.ms / 1000).toFixed(2) : null,
+      realtime: exp.realtime ?? null,
+      MB: exp.bytes ? +(exp.bytes / 1e6).toFixed(2) : null,
+      file: exp.file ?? null,
+      encoder: exp.detail?.config?.hardwareAcceleration ?? null,
+      drawMs: exp.detail?.drawMs ?? null,
+      encodeMs: exp.detail?.encodeMs ?? null,
+      textOverflows: exp.detail?.textOverflows ?? null,
+      checks: exp.detail?.checks ?? null,
     },
-    playback: result('playback') && { ok: result('playback').ok, error: result('playback').error ?? null, duration: result('playback').duration ?? null },
-    stills: result('stills') && { ok: result('stills').ok, ms: result('stills').ms, error: result('stills').error ?? null },
-    preview: pre && { ok: pre.ok, error: pre.error ?? null, fps: pre.fps ?? null, screen: pre.screen ?? null, detail: pre.detail ?? null },
+    playback: result('playback') && {
+      ok: result('playback').ok,
+      error: result('playback').error ?? null,
+      duration: result('playback').duration ?? null,
+    },
+    stills: result('stills') && {
+      ok: result('stills').ok,
+      ms: result('stills').ms,
+      error: result('stills').error ?? null,
+    },
+    preview: pre && {
+      ok: pre.ok,
+      error: pre.error ?? null,
+      fps: pre.fps ?? null,
+      screen: pre.screen ?? null,
+      detail: pre.detail ?? null,
+    },
     downloads: downloads && {
       files: downloads.length,
       ownBytes: own.reduce((a, d) => a + d.bytes, 0),
@@ -138,7 +173,8 @@ function compare(aPath, bPath, sidePath) {
   try {
     const a = decodePng(readFileSync(aPath));
     const b = decodePng(readFileSync(bPath));
-    if (a.width !== b.width || a.height !== b.height) return { error: `sizes differ: ${a.width}×${a.height} and ${b.width}×${b.height}` };
+    if (a.width !== b.width || a.height !== b.height)
+      return { error: `sizes differ: ${a.width}×${a.height} and ${b.width}×${b.height}` };
     const d = difference(a, b);
     if (sidePath) writeFileSync(sidePath, encodePng(sideBySide(a, b)));
     return d;
@@ -149,7 +185,12 @@ function compare(aPath, bPath, sidePath) {
 const worst = (ds) => {
   const ok = ds.filter((d) => d && !d.error);
   if (!ok.length) return ds.length ? { error: ds[0].error } : null;
-  return { frames: ok.length, pixels: +(Math.max(...ok.map((d) => d.pixels)) * 100).toFixed(2), areas: +(Math.max(...ok.map((d) => d.areas)) * 100).toFixed(2), mean: Math.max(...ok.map((d) => d.mean)) };
+  return {
+    frames: ok.length,
+    pixels: +(Math.max(...ok.map((d) => d.pixels)) * 100).toFixed(2),
+    areas: +(Math.max(...ok.map((d) => d.areas)) * 100).toFixed(2),
+    mean: Math.max(...ok.map((d) => d.mean)),
+  };
 };
 
 const ref = REF && targets.has(REF) ? targets.get(REF) : null;
@@ -157,20 +198,43 @@ const summary = [];
 for (const t of [...targets.values()].sort((a, b) => a.label.localeCompare(b.label))) {
   const side = join(OUT, 'look', safe(t.label));
   mkdirSync(side, { recursive: true });
-  const stills = Object.keys(t.frames).filter((k) => k.startsWith('remotion-still-')).map((k) => k.replace('remotion-', ''));
+  const stills = Object.keys(t.frames)
+    .filter((k) => k.startsWith('remotion-still-'))
+    .map((k) => k.replace('remotion-', ''));
   const row = {
-    label: t.label, device: t.device, shell: t.shell,
+    label: t.label,
+    device: t.device,
+    shell: t.shell,
     done: t.messages.some((m) => m.id === 'done'),
     encoders: t.messages.find((m) => m.test === 'encoders')?.encoders ?? null,
-    pageErrors: t.messages.filter((m) => m.id === 'page-error').map((m) => m.message).slice(0, 5),
+    pageErrors: t.messages
+      .filter((m) => m.id === 'page-error')
+      .map((m) => m.message)
+      .slice(0, 5),
     engines: Object.fromEntries(ENGINES.map((e) => [e, engineSummary(t, e)])),
     look: {
       // Today's look against the port, on this same browser.
-      remotionVsOurs: worst(stills.filter((k) => t.frames[`ours-${k}`]).map((k) => compare(t.frames[`remotion-${k}`], t.frames[`ours-${k}`], join(side, `remotion-vs-ours-${k}.png`)))),
+      remotionVsOurs: worst(
+        stills
+          .filter((k) => t.frames[`ours-${k}`])
+          .map((k) =>
+            compare(t.frames[`remotion-${k}`], t.frames[`ours-${k}`], join(side, `remotion-vs-ours-${k}.png`)),
+          ),
+      ),
       // The same engine on this browser against the reference browser: how far the look drifts between them.
-      vsRef: ref && ref !== t
-        ? Object.fromEntries(ENGINES.map((e) => [e, worst(Object.keys(t.frames).filter((k) => k.startsWith(`${e}-still-`) && ref.frames[k]).map((k) => compare(ref.frames[k], t.frames[k], join(side, `ref-vs-here-${k}.png`))))]))
-        : null,
+      vsRef:
+        ref && ref !== t
+          ? Object.fromEntries(
+              ENGINES.map((e) => [
+                e,
+                worst(
+                  Object.keys(t.frames)
+                    .filter((k) => k.startsWith(`${e}-still-`) && ref.frames[k])
+                    .map((k) => compare(ref.frames[k], t.frames[k], join(side, `ref-vs-here-${k}.png`))),
+                ),
+              ]),
+            )
+          : null,
     },
   };
   summary.push(row);
@@ -201,10 +265,19 @@ md += '\n';
 md += '| target | H.264 Baseline | Main | High |\n|---|---|---|---|\n';
 const enc = (r, name) => {
   const e = r.encoders?.find((x) => x.name === name);
-  return !e ? '–' : e.works ? 'works' : !e.supported ? 'not offered' : e.error ? `error: ${e.error}` : `offered, ${e.packets ?? 0} of 30 frames came out`;
+  return !e
+    ? '–'
+    : e.works
+      ? 'works'
+      : !e.supported
+        ? 'not offered'
+        : e.error
+          ? `error: ${e.error}`
+          : `offered, ${e.packets ?? 0} of 30 frames came out`;
 };
 for (const r of summary) md += `| ${r.label} | ${enc(r, 'baseline')} | ${enc(r, 'main')} | ${enc(r, 'high')} |\n`;
 md += '\n';
-for (const r of summary) md += `- **${r.label}**: ${r.shell ? `${r.shell.kind ?? r.shell} ${r.shell.model ?? ''} ${r.shell.soc ?? ''} Android ${r.shell.android ?? ''} ${r.shell.webview ?? ''} · ` : ''}${r.device?.userAgent ?? 'no device report'}${r.done ? '' : ' · **did not finish**'}\n`;
+for (const r of summary)
+  md += `- **${r.label}**: ${r.shell ? `${r.shell.kind ?? r.shell} ${r.shell.model ?? ''} ${r.shell.soc ?? ''} Android ${r.shell.android ?? ''} ${r.shell.webview ?? ''} · ` : ''}${r.device?.userAgent ?? 'no device report'}${r.done ? '' : ' · **did not finish**'}\n`;
 writeFileSync(join(OUT, 'summary.md'), md);
 console.log(md);

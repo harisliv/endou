@@ -21,7 +21,13 @@ export async function storyInput(): Promise<StoryInput> {
   const summary = activities.find((a) => a.name === DEMO);
   if (!summary) throw new Error(`No demo activity "${DEMO}"`);
   const activity = buildActivity([{ summary, streams: await demoStreams(summary.id) }]);
-  return { activity, theme: themeFor('track', undefined), maxHr: Math.max(DEFAULT_MAX_HR, activity.maxHr ?? 0), showHr: true, length: LENGTH };
+  return {
+    activity,
+    theme: themeFor('track', undefined),
+    maxHr: Math.max(DEFAULT_MAX_HR, activity.maxHr ?? 0),
+    showHr: true,
+    length: LENGTH,
+  };
 }
 
 /** What each engine has to do for the bench. */
@@ -32,5 +38,8 @@ export type EngineRunner = {
   /** One frame as a PNG, through the same painter the export uses. */
   still(frame: number): Promise<Blob>;
   /** Plays the preview from the start for `seconds` and counts the frames it showed. */
-  preview(host: HTMLElement, seconds: number): Promise<{ fps: number; shown: number; seconds: number; detail?: unknown }>;
+  preview(
+    host: HTMLElement,
+    seconds: number,
+  ): Promise<{ fps: number; shown: number; seconds: number; detail?: unknown }>;
 };

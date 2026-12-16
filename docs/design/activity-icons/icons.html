@@ -1,229 +1,606 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sport icons</title>
-<style>
-  :root { --bg: #0b0f17; --fg: #e8ecf3; --muted: #8a93a6; --card: #131a26; --line: rgba(255,255,255,.1); --run: #a78bfa; --bike: #fbbf24; --swim: #38bdf8; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, sans-serif; padding: 28px 16px 72px; }
-  main { max-width: 960px; margin: 0 auto; }
-  h1 { font-size: 24px; margin: 0; letter-spacing: -.01em; }
-  h2 { font-size: 17px; margin: 0; }
-  p { color: var(--muted); margin: 6px 0 0; max-width: 70ch; }
-  section { margin-top: 36px; }
-  .set { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-  .set figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .set figcaption { font-size: 12px; color: var(--muted); text-align: center; }
-  .set svg { width: 100%; max-width: 88px; aspect-ratio: 1; }
-  .small { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; align-items: center; }
-  .small svg { width: 44px; height: 44px; }
-  .small span { font-size: 12px; color: var(--muted); width: 64px; }
-  .tabs { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
-  .tabs button { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 99px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
-  .tabs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
-  .tabs button:focus-visible { outline: 2px solid var(--swim); outline-offset: 2px; }
-  .duo { display: grid; grid-template-columns: minmax(0, 390px) minmax(0, 1fr); gap: 24px; margin-top: 14px; align-items: start; }
-  .phone { border-radius: 24px; padding: 14px 12px; background: radial-gradient(120% 80% at 20% 0%, #2c2350, #0e1a2c 60%, #1d1a10); }
-  .day { font-size: 13px; color: var(--muted); margin: 12px 6px 6px; }
-  .day:first-child { margin-top: 0; }
-  .group { background: rgba(14,18,27,.62); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-  .item { display: flex; align-items: center; gap: 12px; padding: 9px 12px; }
-  .item + .item { border-top: 1px solid var(--line); }
-  .item svg { width: 44px; height: 44px; flex: none; }
-  .item b { display: block; font-weight: 600; font-size: 15px; }
-  .item small { color: var(--muted); font-size: 13px; }
-  .stage { border-radius: 20px; aspect-ratio: 9 / 16; max-height: 560px; display: flex; align-items: center; justify-content: center; }
-  .stage svg { width: 78%; }
-  .stages { display: flex; gap: 12px; flex-wrap: wrap; }
-  .stages > div { flex: 1 1 200px; }
-  @media (max-width: 720px) {
-    .set { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 16px; }
-    .duo { grid-template-columns: 1fr; }
-  }
-  @media (prefers-reduced-motion: reduce) { .stage { animation: none; } }
-</style>
-</head>
-<body>
-<main>
-  <h1>Sport icons</h1>
-  <p>One family for every sport: Phosphor's figures (MIT), with the same strokes, round ends and grid. Each indoor or venue icon is the outdoor figure plus one mark drawn to the same rules: a track, a trainer, a lane rope.</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sport icons</title>
+    <style>
+      :root {
+        --bg: #0b0f17;
+        --fg: #e8ecf3;
+        --muted: #8a93a6;
+        --card: #131a26;
+        --line: rgba(255, 255, 255, 0.1);
+        --run: #a78bfa;
+        --bike: #fbbf24;
+        --swim: #38bdf8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.5 system-ui,
+          -apple-system,
+          sans-serif;
+        padding: 28px 16px 72px;
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0;
+      }
+      p {
+        color: var(--muted);
+        margin: 6px 0 0;
+        max-width: 70ch;
+      }
+      section {
+        margin-top: 36px;
+      }
+      .set {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 14px;
+      }
+      .set figure {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .set figcaption {
+        font-size: 12px;
+        color: var(--muted);
+        text-align: center;
+      }
+      .set svg {
+        width: 100%;
+        max-width: 88px;
+        aspect-ratio: 1;
+      }
+      .small {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 12px;
+        align-items: center;
+      }
+      .small svg {
+        width: 44px;
+        height: 44px;
+      }
+      .small span {
+        font-size: 12px;
+        color: var(--muted);
+        width: 64px;
+      }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+      }
+      .tabs button {
+        background: transparent;
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 6px 14px;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .tabs button[aria-pressed='true'] {
+        background: var(--fg);
+        color: var(--bg);
+      }
+      .tabs button:focus-visible {
+        outline: 2px solid var(--swim);
+        outline-offset: 2px;
+      }
+      .duo {
+        display: grid;
+        grid-template-columns: minmax(0, 390px) minmax(0, 1fr);
+        gap: 24px;
+        margin-top: 14px;
+        align-items: start;
+      }
+      .phone {
+        border-radius: 24px;
+        padding: 14px 12px;
+        background: radial-gradient(120% 80% at 20% 0%, #2c2350, #0e1a2c 60%, #1d1a10);
+      }
+      .day {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 12px 6px 6px;
+      }
+      .day:first-child {
+        margin-top: 0;
+      }
+      .group {
+        background: rgba(14, 18, 27, 0.62);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 12px;
+      }
+      .item + .item {
+        border-top: 1px solid var(--line);
+      }
+      .item svg {
+        width: 44px;
+        height: 44px;
+        flex: none;
+      }
+      .item b {
+        display: block;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .item small {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .stage {
+        border-radius: 20px;
+        aspect-ratio: 9 / 16;
+        max-height: 560px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .stage svg {
+        width: 78%;
+      }
+      .stages {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .stages > div {
+        flex: 1 1 200px;
+      }
+      @media (max-width: 720px) {
+        .set {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          row-gap: 16px;
+        }
+        .duo {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .stage {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sport icons</h1>
+      <p>
+        One family for every sport: Phosphor's figures (MIT), with the same strokes, round ends and grid. Each indoor or
+        venue icon is the outdoor figure plus one mark drawn to the same rules: a track, a trainer, a lane rope.
+      </p>
 
-  <div class="tabs" id="weights" role="group" aria-label="Weight"></div>
+      <div class="tabs" id="weights" role="group" aria-label="Weight"></div>
 
-  <section>
-    <h2>The set</h2>
-    <div class="set" id="set"></div>
-    <div class="small" id="small"></div>
-  </section>
+      <section>
+        <h2>The set</h2>
+        <div class="set" id="set"></div>
+        <div class="small" id="small"></div>
+      </section>
 
-  <section>
-    <h2>In the activity list</h2>
-    <div class="duo">
-      <div class="phone" id="phone"></div>
-      <div>
-        <p>Compare with today's icons:</p>
-        <div class="tabs" id="compare" role="group" aria-label="Compare"></div>
-      </div>
-    </div>
-  </section>
+      <section>
+        <h2>In the activity list</h2>
+        <div class="duo">
+          <div class="phone" id="phone"></div>
+          <div>
+            <p>Compare with today's icons:</p>
+            <div class="tabs" id="compare" role="group" aria-label="Compare"></div>
+          </div>
+        </div>
+      </section>
 
-  <section>
-    <h2>The indoor ride animation</h2>
-    <p>The indoor-ride icon at story size, drawn from the same centrelines. Only the crank turns; the knee follows it. On the left it uses the app's colours, on the right a story theme's ink and accent.</p>
-    <div class="stages">
-      <div class="stage" style="background:#0e1422"><svg id="anim1" viewBox="0 0 256 256"></svg></div>
-      <div class="stage" style="background:#1f3cff"><svg id="anim2" viewBox="0 0 256 256"></svg></div>
-    </div>
-  </section>
-</main>
-<script>
-const DATA = {"W":{"regular":16,"fill":16,"bold":24},"RIDER":{"regular":{"hand":[192,112],"elbow":[152,112],"shoulder":[120,80],"hip":[88,112],"bb":[128,176],"crank":24,"head":[164,52,20],"rear":[56,176,32],"front":[200,176,32]},"bold":{"hand":[188,116],"elbow":[152,116],"shoulder":[120,84],"hip":[92,116],"bb":[128,180],"crank":24,"head":[168,52,20],"rear":[54,178,30],"front":[204,180,28]},"fill":{"hand":[192,112],"elbow":[152,112],"shoulder":[120,80],"hip":[88,112],"bb":[128,176],"crank":24,"head":[164,52,20],"rear":[56,176,32],"front":[200,176,32]}},"LEGS":{"regular":{"thigh":56.568542494923804,"shin":48},"bold":{"thigh":50.91168824543143,"shin":52},"fill":{"thigh":56.568542494923804,"shin":48}},"PATHS":{"regular":{"run":"M152,88a32,32,0,1,0-32-32A32,32,0,0,0,152,88Zm0-48a16,16,0,1,1-16,16A16,16,0,0,1,152,40Zm67.31,100.68c-.61.28-7.49,3.28-19.67,3.28-13.85,0-34.55-3.88-60.69-20a169.31,169.31,0,0,1-15.41,32.34,104.29,104.29,0,0,1,31.31,15.81C173.92,186.65,184,207.35,184,232a8,8,0,0,1-16,0c0-41.7-34.69-56.71-54.14-61.85-.55.7-1.12,1.41-1.69,2.1-19.64,23.8-44.25,36.18-71.63,36.18A92.29,92.29,0,0,1,31.2,208,8,8,0,0,1,32.8,192c25.92,2.58,48.47-7.49,67-30,12.49-15.14,21-33.61,25.25-47C86.13,92.35,61.27,111.63,61,111.84A8,8,0,1,1,51,99.36c1.5-1.2,37.22-29,89.51,6.57,45.47,30.91,71.93,20.31,72.18,20.19a8,8,0,1,1,6.63,14.56Z","bike":"M164,80a28,28,0,1,0-28-28A28,28,0,0,0,164,80Zm0-40a12,12,0,1,1-12,12A12,12,0,0,1,164,40Zm36,96a40,40,0,1,0,40,40A40,40,0,0,0,200,136Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,200,200ZM56,136a40,40,0,1,0,40,40A40,40,0,0,0,56,136Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,56,200Zm136-80H152a8,8,0,0,1-5.66-2.34L120,91.31,99.31,112l34.35,34.34A8,8,0,0,1,136,152v48a8,8,0,0,1-16,0V155.31L82.34,117.66a8,8,0,0,1,0-11.32l32-32a8,8,0,0,1,11.32,0L155.31,104H192a8,8,0,0,1,0,16Z","swim":"M176,104a32,32,0,1,0-32-32A32,32,0,0,0,176,104Zm0-48a16,16,0,1,1-16,16A16,16,0,0,1,176,56Zm46.16,129.24a8,8,0,0,1-1,11.26c-17.36,14.39-32.86,19.5-47,19.5-18.58,0-34.82-8.82-49.93-17-25.35-13.76-47.24-25.65-79.07.74a8,8,0,1,1-10.22-12.31c40.17-33.29,70.32-16.93,96.93-2.49,25.35,13.77,47.24,25.65,79.07-.74A8,8,0,0,1,222.16,185.24ZM34.89,147.42a8,8,0,1,0,10.22,12.31c31.83-26.38,53.72-14.5,79.07-.74,15.11,8.2,31.35,17,49.93,17,14.14,0,29.64-5.11,47-19.5a8,8,0,1,0-10.22-12.31,75.79,75.79,0,0,1-19.28,12.06l-53.84-53.82A103.34,103.34,0,0,0,64.24,72H40a8,8,0,0,0,0,16H64.24a87.66,87.66,0,0,1,41.88,10.56L76.49,128.17C63.82,129.35,50.07,134.84,34.89,147.42Zm91.57-33.67,46.13,46.12c-14-.43-26.88-7.39-40.77-14.93-10.75-5.84-22.09-12-34.42-15.05l22.26-22.26A87.14,87.14,0,0,1,126.46,113.75Z"},"fill":{"run":"M120,56a32,32,0,1,1,32,32A32,32,0,0,1,120,56Zm103.28,74.08a8,8,0,0,0-10.6-4c-.25.12-26.71,10.72-72.18-20.19-52.29-35.54-88-7.77-89.51-6.57a8,8,0,1,0,10,12.48c.26-.21,25.12-19.5,64.07,3.27-4.25,13.35-12.76,31.82-25.25,47-18.56,22.48-41.11,32.56-67,30A8,8,0,0,0,31.2,208a92.29,92.29,0,0,0,9.34.47c27.38,0,52-12.38,71.63-36.18.57-.69,1.14-1.4,1.69-2.1C133.31,175.29,168,190.3,168,232a8,8,0,0,0,16,0c0-24.65-10.08-45.35-29.15-59.86a104.29,104.29,0,0,0-31.31-15.81A169.31,169.31,0,0,0,139,124c26.14,16.09,46.84,20,60.69,20,12.18,0,19.06-3,19.67-3.28A8,8,0,0,0,223.28,130.08Z","bike":"M136,52a28,28,0,1,1,28,28A28,28,0,0,1,136,52ZM240,176a40,40,0,1,1-40-40A40,40,0,0,1,240,176Zm-16,0a24,24,0,1,0-24,24A24,24,0,0,0,224,176Zm-24-64a8,8,0,0,0-8-8H155.31L125.66,74.34a8,8,0,0,0-11.32,0l-32,32a8,8,0,0,0,0,11.32L120,155.31V200a8,8,0,0,0,16,0V152a8,8,0,0,0-2.34-5.66L99.31,112,120,91.31l26.34,26.35A8,8,0,0,0,152,120h40A8,8,0,0,0,200,112ZM96,176a40,40,0,1,1-40-40A40,40,0,0,1,96,176Zm-16,0a24,24,0,1,0-24,24A24,24,0,0,0,80,176Z","swim":"M144,72a32,32,0,1,1,32,32A32,32,0,0,1,144,72Zm66.89,112.19c-31.83,26.39-53.72,14.51-79.07.74-26.61-14.44-56.76-30.81-96.93,2.49a8,8,0,1,0,10.22,12.31c31.83-26.39,53.72-14.5,79.07-.74,15.11,8.2,31.35,17,49.93,17,14.14,0,29.64-5.11,47-19.5a8,8,0,0,0-10.22-12.32Zm-176-36.76a8,8,0,1,0,10.22,12.31c31.83-26.38,53.72-14.5,79.07-.74,15.11,8.2,31.35,17,49.93,17,14.14,0,29.64-5.11,47-19.5a8,8,0,1,0-10.22-12.31,75.79,75.79,0,0,1-19.28,12.06l-53.84-53.82A103.34,103.34,0,0,0,64.24,72H40a8,8,0,0,0,0,16H64.24a87.66,87.66,0,0,1,41.88,10.56L76.49,128.17C63.82,129.36,50.07,134.84,34.89,147.42Z"},"bold":{"run":"M152,92a36,36,0,1,0-36-36A36,36,0,0,0,152,92Zm0-48a12,12,0,1,1-12,12A12,12,0,0,1,152,44Zm76,93.4a12,12,0,0,1-7,10.91,66,66,0,0,1-21.47,3.78c-14,0-34.25-3.82-59.77-19a177,177,0,0,1-10.27,21C153.12,162.83,188,183.8,188,232a12,12,0,0,1-24,0c0-18.69-6.95-33.06-21.26-43.94-9.16-7-19.55-11-27.43-13.34-.81,1-1.64,2-2.5,2.95-20,22.87-44.82,34.76-72.25,34.76a97.33,97.33,0,0,1-9.75-.49,12,12,0,1,1,2.39-23.88c52.3,5.22,77.48-45.92,85.79-67.75C84.8,102.46,63.74,118.78,63.51,119a12,12,0,0,1-15-18.72C50.08,99,88,69.44,142.75,106.62c43.1,29.31,68.1,19.92,68.5,19.76a12,12,0,0,1,16.75,11Z","bike":"M168,84a32,32,0,1,0-32-32A32,32,0,0,0,168,84Zm0-40a8,8,0,1,1-8,8A8,8,0,0,1,168,44Zm36,96a40,40,0,1,0,40,40A40,40,0,0,0,204,140Zm0,56a16,16,0,1,1,16-16A16,16,0,0,1,204,196ZM54,136a42,42,0,1,0,42,42A42,42,0,0,0,54,136Zm0,60a18,18,0,1,1,18-18A18,18,0,0,1,54,196Zm134-68H152a12,12,0,0,1-8.49-3.51L120,101l-15,15,31.52,31.51A12,12,0,0,1,140,156v48a12,12,0,0,1-24,0V161L79.51,124.49a12,12,0,0,1,0-17l32-32a12,12,0,0,1,17,0L157,104h31a12,12,0,0,1,0,24Z","swim":"M90.44,108.6l6.24-6.24A83.54,83.54,0,0,0,56.24,92H40a12,12,0,0,1,0-24H56.24A107.28,107.28,0,0,1,132.6,99.64l40.25,40.25c10.74.27,22.11-3.64,35.49-14.73a12,12,0,1,1,15.32,18.47C205.49,158.7,189.06,164,174.15,164c-19.76,0-36.86-9.29-51.88-17.45-25.06-13.61-44.86-24.36-74.61.31a12,12,0,1,1-15.32-18.48C54.07,110.36,73.3,106.32,90.44,108.6ZM140,72a36,36,0,1,1,36,36A36,36,0,0,1,140,72Zm24,0a12,12,0,1,0,12-12A12,12,0,0,0,164,72Zm44.34,109.16c-29.75,24.67-49.55,13.92-74.61.3-26.35-14.3-59.14-32.11-101.39,2.93a12,12,0,1,0,15.32,18.47c29.75-24.66,49.55-13.92,74.61-.3,15,8.15,32.12,17.44,51.88,17.44,14.91,0,31.34-5.29,49.51-20.36a12,12,0,0,0-15.32-18.48Z"}}};
-const fmt = (n) => +n.toFixed(2);
+      <section>
+        <h2>The indoor ride animation</h2>
+        <p>
+          The indoor-ride icon at story size, drawn from the same centrelines. Only the crank turns; the knee follows
+          it. On the left it uses the app's colours, on the right a story theme's ink and accent.
+        </p>
+        <div class="stages">
+          <div class="stage" style="background: #0e1422"><svg id="anim1" viewBox="0 0 256 256"></svg></div>
+          <div class="stage" style="background: #1f3cff"><svg id="anim2" viewBox="0 0 256 256"></svg></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const DATA = {
+        W: { regular: 16, fill: 16, bold: 24 },
+        RIDER: {
+          regular: {
+            hand: [192, 112],
+            elbow: [152, 112],
+            shoulder: [120, 80],
+            hip: [88, 112],
+            bb: [128, 176],
+            crank: 24,
+            head: [164, 52, 20],
+            rear: [56, 176, 32],
+            front: [200, 176, 32],
+          },
+          bold: {
+            hand: [188, 116],
+            elbow: [152, 116],
+            shoulder: [120, 84],
+            hip: [92, 116],
+            bb: [128, 180],
+            crank: 24,
+            head: [168, 52, 20],
+            rear: [54, 178, 30],
+            front: [204, 180, 28],
+          },
+          fill: {
+            hand: [192, 112],
+            elbow: [152, 112],
+            shoulder: [120, 80],
+            hip: [88, 112],
+            bb: [128, 176],
+            crank: 24,
+            head: [164, 52, 20],
+            rear: [56, 176, 32],
+            front: [200, 176, 32],
+          },
+        },
+        LEGS: {
+          regular: { thigh: 56.568542494923804, shin: 48 },
+          bold: { thigh: 50.91168824543143, shin: 52 },
+          fill: { thigh: 56.568542494923804, shin: 48 },
+        },
+        PATHS: {
+          regular: {
+            run: 'M152,88a32,32,0,1,0-32-32A32,32,0,0,0,152,88Zm0-48a16,16,0,1,1-16,16A16,16,0,0,1,152,40Zm67.31,100.68c-.61.28-7.49,3.28-19.67,3.28-13.85,0-34.55-3.88-60.69-20a169.31,169.31,0,0,1-15.41,32.34,104.29,104.29,0,0,1,31.31,15.81C173.92,186.65,184,207.35,184,232a8,8,0,0,1-16,0c0-41.7-34.69-56.71-54.14-61.85-.55.7-1.12,1.41-1.69,2.1-19.64,23.8-44.25,36.18-71.63,36.18A92.29,92.29,0,0,1,31.2,208,8,8,0,0,1,32.8,192c25.92,2.58,48.47-7.49,67-30,12.49-15.14,21-33.61,25.25-47C86.13,92.35,61.27,111.63,61,111.84A8,8,0,1,1,51,99.36c1.5-1.2,37.22-29,89.51,6.57,45.47,30.91,71.93,20.31,72.18,20.19a8,8,0,1,1,6.63,14.56Z',
+            bike: 'M164,80a28,28,0,1,0-28-28A28,28,0,0,0,164,80Zm0-40a12,12,0,1,1-12,12A12,12,0,0,1,164,40Zm36,96a40,40,0,1,0,40,40A40,40,0,0,0,200,136Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,200,200ZM56,136a40,40,0,1,0,40,40A40,40,0,0,0,56,136Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,56,200Zm136-80H152a8,8,0,0,1-5.66-2.34L120,91.31,99.31,112l34.35,34.34A8,8,0,0,1,136,152v48a8,8,0,0,1-16,0V155.31L82.34,117.66a8,8,0,0,1,0-11.32l32-32a8,8,0,0,1,11.32,0L155.31,104H192a8,8,0,0,1,0,16Z',
+            swim: 'M176,104a32,32,0,1,0-32-32A32,32,0,0,0,176,104Zm0-48a16,16,0,1,1-16,16A16,16,0,0,1,176,56Zm46.16,129.24a8,8,0,0,1-1,11.26c-17.36,14.39-32.86,19.5-47,19.5-18.58,0-34.82-8.82-49.93-17-25.35-13.76-47.24-25.65-79.07.74a8,8,0,1,1-10.22-12.31c40.17-33.29,70.32-16.93,96.93-2.49,25.35,13.77,47.24,25.65,79.07-.74A8,8,0,0,1,222.16,185.24ZM34.89,147.42a8,8,0,1,0,10.22,12.31c31.83-26.38,53.72-14.5,79.07-.74,15.11,8.2,31.35,17,49.93,17,14.14,0,29.64-5.11,47-19.5a8,8,0,1,0-10.22-12.31,75.79,75.79,0,0,1-19.28,12.06l-53.84-53.82A103.34,103.34,0,0,0,64.24,72H40a8,8,0,0,0,0,16H64.24a87.66,87.66,0,0,1,41.88,10.56L76.49,128.17C63.82,129.35,50.07,134.84,34.89,147.42Zm91.57-33.67,46.13,46.12c-14-.43-26.88-7.39-40.77-14.93-10.75-5.84-22.09-12-34.42-15.05l22.26-22.26A87.14,87.14,0,0,1,126.46,113.75Z',
+          },
+          fill: {
+            run: 'M120,56a32,32,0,1,1,32,32A32,32,0,0,1,120,56Zm103.28,74.08a8,8,0,0,0-10.6-4c-.25.12-26.71,10.72-72.18-20.19-52.29-35.54-88-7.77-89.51-6.57a8,8,0,1,0,10,12.48c.26-.21,25.12-19.5,64.07,3.27-4.25,13.35-12.76,31.82-25.25,47-18.56,22.48-41.11,32.56-67,30A8,8,0,0,0,31.2,208a92.29,92.29,0,0,0,9.34.47c27.38,0,52-12.38,71.63-36.18.57-.69,1.14-1.4,1.69-2.1C133.31,175.29,168,190.3,168,232a8,8,0,0,0,16,0c0-24.65-10.08-45.35-29.15-59.86a104.29,104.29,0,0,0-31.31-15.81A169.31,169.31,0,0,0,139,124c26.14,16.09,46.84,20,60.69,20,12.18,0,19.06-3,19.67-3.28A8,8,0,0,0,223.28,130.08Z',
+            bike: 'M136,52a28,28,0,1,1,28,28A28,28,0,0,1,136,52ZM240,176a40,40,0,1,1-40-40A40,40,0,0,1,240,176Zm-16,0a24,24,0,1,0-24,24A24,24,0,0,0,224,176Zm-24-64a8,8,0,0,0-8-8H155.31L125.66,74.34a8,8,0,0,0-11.32,0l-32,32a8,8,0,0,0,0,11.32L120,155.31V200a8,8,0,0,0,16,0V152a8,8,0,0,0-2.34-5.66L99.31,112,120,91.31l26.34,26.35A8,8,0,0,0,152,120h40A8,8,0,0,0,200,112ZM96,176a40,40,0,1,1-40-40A40,40,0,0,1,96,176Zm-16,0a24,24,0,1,0-24,24A24,24,0,0,0,80,176Z',
+            swim: 'M144,72a32,32,0,1,1,32,32A32,32,0,0,1,144,72Zm66.89,112.19c-31.83,26.39-53.72,14.51-79.07.74-26.61-14.44-56.76-30.81-96.93,2.49a8,8,0,1,0,10.22,12.31c31.83-26.39,53.72-14.5,79.07-.74,15.11,8.2,31.35,17,49.93,17,14.14,0,29.64-5.11,47-19.5a8,8,0,0,0-10.22-12.32Zm-176-36.76a8,8,0,1,0,10.22,12.31c31.83-26.38,53.72-14.5,79.07-.74,15.11,8.2,31.35,17,49.93,17,14.14,0,29.64-5.11,47-19.5a8,8,0,1,0-10.22-12.31,75.79,75.79,0,0,1-19.28,12.06l-53.84-53.82A103.34,103.34,0,0,0,64.24,72H40a8,8,0,0,0,0,16H64.24a87.66,87.66,0,0,1,41.88,10.56L76.49,128.17C63.82,129.36,50.07,134.84,34.89,147.42Z',
+          },
+          bold: {
+            run: 'M152,92a36,36,0,1,0-36-36A36,36,0,0,0,152,92Zm0-48a12,12,0,1,1-12,12A12,12,0,0,1,152,44Zm76,93.4a12,12,0,0,1-7,10.91,66,66,0,0,1-21.47,3.78c-14,0-34.25-3.82-59.77-19a177,177,0,0,1-10.27,21C153.12,162.83,188,183.8,188,232a12,12,0,0,1-24,0c0-18.69-6.95-33.06-21.26-43.94-9.16-7-19.55-11-27.43-13.34-.81,1-1.64,2-2.5,2.95-20,22.87-44.82,34.76-72.25,34.76a97.33,97.33,0,0,1-9.75-.49,12,12,0,1,1,2.39-23.88c52.3,5.22,77.48-45.92,85.79-67.75C84.8,102.46,63.74,118.78,63.51,119a12,12,0,0,1-15-18.72C50.08,99,88,69.44,142.75,106.62c43.1,29.31,68.1,19.92,68.5,19.76a12,12,0,0,1,16.75,11Z',
+            bike: 'M168,84a32,32,0,1,0-32-32A32,32,0,0,0,168,84Zm0-40a8,8,0,1,1-8,8A8,8,0,0,1,168,44Zm36,96a40,40,0,1,0,40,40A40,40,0,0,0,204,140Zm0,56a16,16,0,1,1,16-16A16,16,0,0,1,204,196ZM54,136a42,42,0,1,0,42,42A42,42,0,0,0,54,136Zm0,60a18,18,0,1,1,18-18A18,18,0,0,1,54,196Zm134-68H152a12,12,0,0,1-8.49-3.51L120,101l-15,15,31.52,31.51A12,12,0,0,1,140,156v48a12,12,0,0,1-24,0V161L79.51,124.49a12,12,0,0,1,0-17l32-32a12,12,0,0,1,17,0L157,104h31a12,12,0,0,1,0,24Z',
+            swim: 'M90.44,108.6l6.24-6.24A83.54,83.54,0,0,0,56.24,92H40a12,12,0,0,1,0-24H56.24A107.28,107.28,0,0,1,132.6,99.64l40.25,40.25c10.74.27,22.11-3.64,35.49-14.73a12,12,0,1,1,15.32,18.47C205.49,158.7,189.06,164,174.15,164c-19.76,0-36.86-9.29-51.88-17.45-25.06-13.61-44.86-24.36-74.61.31a12,12,0,1,1-15.32-18.48C54.07,110.36,73.3,106.32,90.44,108.6ZM140,72a36,36,0,1,1,36,36A36,36,0,0,1,140,72Zm24,0a12,12,0,1,0,12-12A12,12,0,0,0,164,72Zm44.34,109.16c-29.75,24.67-49.55,13.92-74.61.3-26.35-14.3-59.14-32.11-101.39,2.93a12,12,0,1,0,15.32,18.47c29.75-24.66,49.55-13.92,74.61-.3,15,8.15,32.12,17.44,51.88,17.44,14.91,0,31.34-5.29,49.51-20.36a12,12,0,0,0-15.32-18.48Z',
+          },
+        },
+      };
+      const fmt = (n) => +n.toFixed(2);
 
-// ---- Rider geometry ----
-function joint(a, b, l1, l2) {
-  const dx = b[0] - a[0], dy = b[1] - a[1];
-  const d = Math.min(Math.hypot(dx, dy), (l1 + l2) * 0.995);
-  const base = Math.atan2(dy, dx);
-  const bend = Math.acos(Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
-  return [a[0] + l1 * Math.cos(base - bend), a[1] + l1 * Math.sin(base - bend)];
-}
-/** The rider as stroke paths; angle is the crank angle (π/2 = the icon's pose, foot at the bottom). */
-function rider(weight, angle = Math.PI / 2) {
-  const r = DATA.RIDER[weight], L = DATA.LEGS[weight];
-  const foot = [r.bb[0] + r.crank * Math.cos(angle), r.bb[1] + r.crank * Math.sin(angle)];
-  const knee = joint(r.hip, foot, L.thigh, L.shin);
-  const pts = [r.hand, r.elbow, r.shoulder, r.hip, knee, foot];
-  const head = weight === 'fill'
-    ? { c: [r.head[0], r.head[1], r.head[2] + DATA.W[weight] / 2], solid: true }
-    : { c: r.head };
-  return {
-    lines: ['M' + pts.map((p) => fmt(p[0]) + ' ' + fmt(p[1])).join('L')],
-    rings: [r.rear, r.front, ...(head.solid ? [] : [head.c])],
-    dots: head.solid ? [head.c] : [],
-  };
-}
+      // ---- Rider geometry ----
+      function joint(a, b, l1, l2) {
+        const dx = b[0] - a[0],
+          dy = b[1] - a[1];
+        const d = Math.min(Math.hypot(dx, dy), (l1 + l2) * 0.995);
+        const base = Math.atan2(dy, dx);
+        const bend = Math.acos(Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+        return [a[0] + l1 * Math.cos(base - bend), a[1] + l1 * Math.sin(base - bend)];
+      }
+      /** The rider as stroke paths; angle is the crank angle (π/2 = the icon's pose, foot at the bottom). */
+      function rider(weight, angle = Math.PI / 2) {
+        const r = DATA.RIDER[weight],
+          L = DATA.LEGS[weight];
+        const foot = [r.bb[0] + r.crank * Math.cos(angle), r.bb[1] + r.crank * Math.sin(angle)];
+        const knee = joint(r.hip, foot, L.thigh, L.shin);
+        const pts = [r.hand, r.elbow, r.shoulder, r.hip, knee, foot];
+        const head =
+          weight === 'fill'
+            ? { c: [r.head[0], r.head[1], r.head[2] + DATA.W[weight] / 2], solid: true }
+            : { c: r.head };
+        return {
+          lines: ['M' + pts.map((p) => fmt(p[0]) + ' ' + fmt(p[1])).join('L')],
+          rings: [r.rear, r.front, ...(head.solid ? [] : [head.c])],
+          dots: head.solid ? [head.c] : [],
+        };
+      }
 
-// ---- Venue marks, in each base glyph's own coordinates ----
-// The trainer, as in the story: a post from the rear hub down to a foot, and a block under the front wheel.
-const floorOf = (weight) => { const r = DATA.RIDER[weight]; return r.rear[1] + r.rear[2] + DATA.W[weight] / 2 + 32; };
-function trainer(weight) {
-  const r = DATA.RIDER[weight], w = DATA.W[weight], F = floorOf(weight);
-  const [fx, fy, fr] = r.front;
-  const top = fy + fr + w;
-  return [
-    'M' + r.rear[0] + ' ' + r.rear[1] + 'V' + F + 'M' + (r.rear[0] - 28) + ' ' + F + 'H' + (r.rear[0] + 28),
-    'M' + (fx - 22) + ' ' + F + 'V' + top + 'H' + (fx + 22) + 'V' + F + 'Z',
-  ];
-}
-const TRACK = 'M56 264H200A20 20 0 0 1 200 304H56A20 20 0 0 1 56 264Z';
-const ROPE = 'M44 244H212';
+      // ---- Venue marks, in each base glyph's own coordinates ----
+      // The trainer, as in the story: a post from the rear hub down to a foot, and a block under the front wheel.
+      const floorOf = (weight) => {
+        const r = DATA.RIDER[weight];
+        return r.rear[1] + r.rear[2] + DATA.W[weight] / 2 + 32;
+      };
+      function trainer(weight) {
+        const r = DATA.RIDER[weight],
+          w = DATA.W[weight],
+          F = floorOf(weight);
+        const [fx, fy, fr] = r.front;
+        const top = fy + fr + w;
+        return [
+          'M' + r.rear[0] + ' ' + r.rear[1] + 'V' + F + 'M' + (r.rear[0] - 28) + ' ' + F + 'H' + (r.rear[0] + 28),
+          'M' + (fx - 22) + ' ' + F + 'V' + top + 'H' + (fx + 22) + 'V' + F + 'Z',
+        ];
+      }
+      const TRACK = 'M56 264H200A20 20 0 0 1 200 304H56A20 20 0 0 1 56 264Z';
+      const ROPE = 'M44 244H212';
 
-// ---- Rendering ----
-const SPORT = { run: 'run', 'track-run': 'run', bike: 'bike', 'bike-indoor': 'bike', swim: 'swim', 'pool-swim': 'swim' };
-const NAMES = ['run', 'track-run', 'bike', 'bike-indoor', 'swim', 'pool-swim', 'duathlon', 'triathlon'];
-const LABEL = { run: 'Run', 'track-run': 'Track or treadmill', bike: 'Ride', 'bike-indoor': 'Indoor ride', swim: 'Open water', 'pool-swim': 'Pool', duathlon: 'Duathlon', triathlon: 'Triathlon' };
+      // ---- Rendering ----
+      const SPORT = {
+        run: 'run',
+        'track-run': 'run',
+        bike: 'bike',
+        'bike-indoor': 'bike',
+        swim: 'swim',
+        'pool-swim': 'swim',
+      };
+      const NAMES = ['run', 'track-run', 'bike', 'bike-indoor', 'swim', 'pool-swim', 'duathlon', 'triathlon'];
+      const LABEL = {
+        run: 'Run',
+        'track-run': 'Track or treadmill',
+        bike: 'Ride',
+        'bike-indoor': 'Indoor ride',
+        swim: 'Open water',
+        'pool-swim': 'Pool',
+        duathlon: 'Duathlon',
+        triathlon: 'Triathlon',
+      };
 
-/**
- * One icon on the 256 grid. A venue icon shrinks its figure to make room; strokes are widened by the
- * same factor so every icon keeps the weight's stroke. Phosphor's outlines are widened by stroking
- * them in their own colour.
- */
-function icon(name, weight, color) {
-  const w = DATA.W[weight];
-  const c = color ?? (SPORT[name] ? 'var(--' + SPORT[name] + ')' : 'currentColor');
-  const line = (d, sw, extra = '') => '<path d="' + d + '" fill="none" stroke="' + c + '" stroke-width="' + fmt(sw) + '" stroke-linecap="round" stroke-linejoin="round"' + extra + '/>';
-  const ring = (x, y, r, sw, col = c) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="' + fmt(sw) + '"/>';
-  // Place content with local bbox [x0, y0, x1, y1] into the 16..240 live area.
-  const place = (box, inner) => {
-    const s = Math.min(1, 224 / Math.max(box[2] - box[0], box[3] - box[1]));
-    const tx = 128 - ((box[0] + box[2]) / 2) * s, ty = 128 - ((box[1] + box[3]) / 2) * s;
-    return { s, open: '<g transform="translate(' + fmt(tx) + ' ' + fmt(ty) + ') scale(' + fmt(s) + ')">' };
-  };
-  const outline = (d, s) => '<path d="' + d + '" fill="' + c + '"' + (s < 1 ? ' stroke="' + c + '" stroke-width="' + fmt(w / s - w) + '" stroke-linejoin="round"' : '') + '/>';
-  const P = DATA.PATHS[weight];
-  let body = '';
-  if (name === 'run' || name === 'swim' || name === 'bike') {
-    body = '<path d="' + P[name] + '" fill="' + c + '"/>';
-  } else if (name === 'track-run') {
-    const { s, open } = place([24, 24, 232, 312]);
-    body = open + outline(P.run, s) + line(TRACK, w / s) + '</g>';
-  } else if (name === 'pool-swim') {
-    const { s, open } = place([32, 40, 224, 252]);
-    body = open + outline(P.swim, s) + line(ROPE, w / s, ' stroke-dasharray="0 ' + fmt(168 / 5) + '"') + '</g>';
-  } else if (name === 'bike-indoor') {
-    const r = DATA.RIDER[weight];
-    const floor = floorOf(weight);
-    const { s, open } = place([r.rear[0] - r.rear[2] - w / 2, r.head[1] - r.head[2] - w / 2, r.front[0] + r.front[2] + w / 2, floor + w / 2]);
-    const fig = rider(weight);
-    body = open + trainer(weight).map((d, i) => i ? line(d, w / s).replace('fill="none"', 'fill="' + c + '"') : line(d, w / s)).join('') + fig.lines.map((d) => line(d, w / s)).join('') +
-      fig.rings.map((q) => ring(q[0], q[1], q[2], w / s)).join('') +
-      fig.dots.map((q) => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + fmt(q[2]) + '" fill="' + c + '"/>').join('') + '</g>';
-  } else if (name === 'duathlon') {
-    body = ring(98, 128, 66, w, 'var(--run)') + ring(158, 128, 66, w, 'var(--bike)');
-  } else if (name === 'triathlon') {
-    body = ring(128, 90, 54, w, 'var(--swim)') + ring(93, 150, 54, w, 'var(--bike)') + ring(163, 150, 54, w, 'var(--run)');
-  }
-  return '<svg viewBox="0 0 256 256" role="img" aria-label="' + LABEL[name] + '">' + body + '</svg>';
-}
+      /**
+       * One icon on the 256 grid. A venue icon shrinks its figure to make room; strokes are widened by the
+       * same factor so every icon keeps the weight's stroke. Phosphor's outlines are widened by stroking
+       * them in their own colour.
+       */
+      function icon(name, weight, color) {
+        const w = DATA.W[weight];
+        const c = color ?? (SPORT[name] ? 'var(--' + SPORT[name] + ')' : 'currentColor');
+        const line = (d, sw, extra = '') =>
+          '<path d="' +
+          d +
+          '" fill="none" stroke="' +
+          c +
+          '" stroke-width="' +
+          fmt(sw) +
+          '" stroke-linecap="round" stroke-linejoin="round"' +
+          extra +
+          '/>';
+        const ring = (x, y, r, sw, col = c) =>
+          '<circle cx="' +
+          x +
+          '" cy="' +
+          y +
+          '" r="' +
+          r +
+          '" fill="none" stroke="' +
+          col +
+          '" stroke-width="' +
+          fmt(sw) +
+          '"/>';
+        // Place content with local bbox [x0, y0, x1, y1] into the 16..240 live area.
+        const place = (box, inner) => {
+          const s = Math.min(1, 224 / Math.max(box[2] - box[0], box[3] - box[1]));
+          const tx = 128 - ((box[0] + box[2]) / 2) * s,
+            ty = 128 - ((box[1] + box[3]) / 2) * s;
+          return { s, open: '<g transform="translate(' + fmt(tx) + ' ' + fmt(ty) + ') scale(' + fmt(s) + ')">' };
+        };
+        const outline = (d, s) =>
+          '<path d="' +
+          d +
+          '" fill="' +
+          c +
+          '"' +
+          (s < 1 ? ' stroke="' + c + '" stroke-width="' + fmt(w / s - w) + '" stroke-linejoin="round"' : '') +
+          '/>';
+        const P = DATA.PATHS[weight];
+        let body = '';
+        if (name === 'run' || name === 'swim' || name === 'bike') {
+          body = '<path d="' + P[name] + '" fill="' + c + '"/>';
+        } else if (name === 'track-run') {
+          const { s, open } = place([24, 24, 232, 312]);
+          body = open + outline(P.run, s) + line(TRACK, w / s) + '</g>';
+        } else if (name === 'pool-swim') {
+          const { s, open } = place([32, 40, 224, 252]);
+          body = open + outline(P.swim, s) + line(ROPE, w / s, ' stroke-dasharray="0 ' + fmt(168 / 5) + '"') + '</g>';
+        } else if (name === 'bike-indoor') {
+          const r = DATA.RIDER[weight];
+          const floor = floorOf(weight);
+          const { s, open } = place([
+            r.rear[0] - r.rear[2] - w / 2,
+            r.head[1] - r.head[2] - w / 2,
+            r.front[0] + r.front[2] + w / 2,
+            floor + w / 2,
+          ]);
+          const fig = rider(weight);
+          body =
+            open +
+            trainer(weight)
+              .map((d, i) => (i ? line(d, w / s).replace('fill="none"', 'fill="' + c + '"') : line(d, w / s)))
+              .join('') +
+            fig.lines.map((d) => line(d, w / s)).join('') +
+            fig.rings.map((q) => ring(q[0], q[1], q[2], w / s)).join('') +
+            fig.dots
+              .map((q) => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + fmt(q[2]) + '" fill="' + c + '"/>')
+              .join('') +
+            '</g>';
+        } else if (name === 'duathlon') {
+          body = ring(98, 128, 66, w, 'var(--run)') + ring(158, 128, 66, w, 'var(--bike)');
+        } else if (name === 'triathlon') {
+          body =
+            ring(128, 90, 54, w, 'var(--swim)') +
+            ring(93, 150, 54, w, 'var(--bike)') +
+            ring(163, 150, 54, w, 'var(--run)');
+        }
+        return '<svg viewBox="0 0 256 256" role="img" aria-label="' + LABEL[name] + '">' + body + '</svg>';
+      }
 
-// ---- Today's glyphs (apps/web/src/app/SportIcon.tsx), for comparison ----
-const TODAY = "{\"run\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><path d=\\\"M2.8 8.3H7.5M1.6 11.6H7M3.2 14.9H6.2\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\" opacity=\\\"0.6\\\"/><path d=\\\"M14 11.2L16.1 6.9\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.9\\\"/><path d=\\\"M13.8 11.6L18.7 11.6M13.8 11.6L11.4 15.8\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.5\\\"/><path d=\\\"M18.7 11.6L17.2 16.1M11.4 15.8L7.6 18.8\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.1\\\"/><path d=\\\"M16 7.1L18.2 9.4M16 7.1L12.9 7.8\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1\\\"/><path d=\\\"M18.2 9.4L20.1 7.1M12.9 7.8L11.8 10.5\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"0.85\\\"/><path d=\\\"M16.8 15.9L16.6 16.7L19.1 16.8L19.7 16.6L19 16.1L17.6 15.6ZM7.9 18.3L7.1 18.1L6.9 20.7L7.1 21.2L7.6 20.5L8.2 19.2Z\\\" fill=\\\"var(--run, currentColor)\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"0.3\\\"/><circle cx=\\\"17.9\\\" cy=\\\"4.2\\\" r=\\\"1.4\\\" fill=\\\"var(--run, currentColor)\\\"/></svg>\",\"track-run\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><path d=\\\"M8 6.5H16A5.5 5.5 0 0 1 16 17.5H8A5.5 5.5 0 0 1 8 6.5Z\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M8 9.5H16A2.5 2.5 0 0 1 16 14.5H8A2.5 2.5 0 0 1 8 9.5Z\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M8 8H16A4 4 0 0 1 16 16H8A4 4 0 0 1 8 8Z\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\" stroke-dasharray=\\\"0.6 1.6\\\" opacity=\\\"0.6\\\"/><path d=\\\"M14 14.5V17.5\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/></svg>\",\"bike\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><circle cx=\\\"5.3\\\" cy=\\\"15.5\\\" r=\\\"4.3\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><circle cx=\\\"18.7\\\" cy=\\\"15.5\\\" r=\\\"4.3\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M5.3 15.5L9.7 8.8M5.3 15.5H12L9.3 7.6M9.7 8.8L16.2 8.2M16.5 9.6L12 15.5M16.1 7.9L16.6 9.8Q17.5 13.2 18.7 15.5M7.8 7.5H10.8M16.1 7.9L19.2 7.4Q21.3 7.3 21.2 9Q21.1 10.3 19.9 10.1\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><circle cx=\\\"12\\\" cy=\\\"15.5\\\" r=\\\"1.3\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M12 15.5L13.1 17.6M12.4 17.6H13.8\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/></svg>\",\"bike-indoor\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><circle cx=\\\"18.7\\\" cy=\\\"14.5\\\" r=\\\"4.3\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M1.6 14.5A3.7 3.7 0 0 1 9 14.5V18.6A1.3 1.3 0 0 1 7.7 19.9H2.9A1.3 1.3 0 0 1 1.6 18.6Z\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><circle cx=\\\"5.3\\\" cy=\\\"14.5\\\" r=\\\"2\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><circle cx=\\\"5.3\\\" cy=\\\"14.5\\\" r=\\\"0.6\\\" fill=\\\"var(--bike, currentColor)\\\"/><path d=\\\"M12 13.2L5.3 12.5M12 15.8L5.3 16.5\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\" opacity=\\\"0.55\\\"/><path d=\\\"M5.3 14.5L9.7 7.8M5.3 14.5H12L9.3 6.6M9.7 7.8L16.2 7.2M16.5 8.6L12 14.5M16.1 6.9L16.6 8.8Q17.5 12.2 18.7 14.5M7.8 6.5H10.8M16.1 6.9L19.2 6.4Q21.3 6.3 21.2 8Q21.1 9.3 19.9 9.1\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><circle cx=\\\"12\\\" cy=\\\"14.5\\\" r=\\\"1.3\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M12 14.5L13.1 16.6M12.4 16.6H13.8\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/></svg>\",\"swim\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><circle cx=\\\"14.6\\\" cy=\\\"12.2\\\" r=\\\"1.5\\\" stroke=\\\"var(--swim, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M11.4 14.6L13.6 7.4L18.8 10.8Q20.1 11.2 20.4 12.7M11.4 14.6Q8.5 14.6 5.5 16\\\" stroke=\\\"var(--swim, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M2 16q2.5-2 5 0t5 0t5 0t5 0\\\" stroke=\\\"var(--swim, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M4.5 19.5q2.5-2 5 0t5 0t5 0\\\" stroke=\\\"var(--swim, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\" opacity=\\\"0.5\\\"/></svg>\",\"pool-swim\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><path d=\\\"M4.5 6.5H19.5A1.5 1.5 0 0 1 21 8V16A1.5 1.5 0 0 1 19.5 17.5H4.5A1.5 1.5 0 0 1 3 16V8A1.5 1.5 0 0 1 4.5 6.5Z\\\" stroke=\\\"var(--swim, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><path d=\\\"M3 8.7H21M3 10.9H21M3 13.1H21M3 15.3H21\\\" stroke=\\\"var(--swim, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\" stroke-dasharray=\\\"0.6 1.6\\\" opacity=\\\"0.6\\\"/></svg>\",\"duathlon\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><circle cx=\\\"9\\\" cy=\\\"12\\\" r=\\\"5.5\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><circle cx=\\\"15\\\" cy=\\\"12\\\" r=\\\"5.5\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/></svg>\",\"triathlon\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><circle cx=\\\"12\\\" cy=\\\"8.6\\\" r=\\\"5\\\" stroke=\\\"var(--swim, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><circle cx=\\\"8.9\\\" cy=\\\"14\\\" r=\\\"5\\\" stroke=\\\"var(--bike, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/><circle cx=\\\"15.1\\\" cy=\\\"14\\\" r=\\\"5\\\" stroke=\\\"var(--run, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/></svg>\",\"other\":\"<svg viewBox=\\\"1 1 22 22\\\" fill=\\\"none\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\" style=\\\"overflow:visible\\\"><path d=\\\"M3 12h4l3-7 4 14 3-7h4\\\" stroke=\\\"var(--undefined, currentColor)\\\" stroke-width=\\\"1.25\\\" vector-effect=\\\"non-scaling-stroke\\\"/></svg>\"}";
+      // ---- Today's glyphs (apps/web/src/app/SportIcon.tsx), for comparison ----
+      const TODAY =
+        '{"run":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><path d=\\"M2.8 8.3H7.5M1.6 11.6H7M3.2 14.9H6.2\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\" opacity=\\"0.6\\"/><path d=\\"M14 11.2L16.1 6.9\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.9\\"/><path d=\\"M13.8 11.6L18.7 11.6M13.8 11.6L11.4 15.8\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.5\\"/><path d=\\"M18.7 11.6L17.2 16.1M11.4 15.8L7.6 18.8\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.1\\"/><path d=\\"M16 7.1L18.2 9.4M16 7.1L12.9 7.8\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1\\"/><path d=\\"M18.2 9.4L20.1 7.1M12.9 7.8L11.8 10.5\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"0.85\\"/><path d=\\"M16.8 15.9L16.6 16.7L19.1 16.8L19.7 16.6L19 16.1L17.6 15.6ZM7.9 18.3L7.1 18.1L6.9 20.7L7.1 21.2L7.6 20.5L8.2 19.2Z\\" fill=\\"var(--run, currentColor)\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"0.3\\"/><circle cx=\\"17.9\\" cy=\\"4.2\\" r=\\"1.4\\" fill=\\"var(--run, currentColor)\\"/></svg>","track-run":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><path d=\\"M8 6.5H16A5.5 5.5 0 0 1 16 17.5H8A5.5 5.5 0 0 1 8 6.5Z\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M8 9.5H16A2.5 2.5 0 0 1 16 14.5H8A2.5 2.5 0 0 1 8 9.5Z\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M8 8H16A4 4 0 0 1 16 16H8A4 4 0 0 1 8 8Z\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\" stroke-dasharray=\\"0.6 1.6\\" opacity=\\"0.6\\"/><path d=\\"M14 14.5V17.5\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/></svg>","bike":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><circle cx=\\"5.3\\" cy=\\"15.5\\" r=\\"4.3\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><circle cx=\\"18.7\\" cy=\\"15.5\\" r=\\"4.3\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M5.3 15.5L9.7 8.8M5.3 15.5H12L9.3 7.6M9.7 8.8L16.2 8.2M16.5 9.6L12 15.5M16.1 7.9L16.6 9.8Q17.5 13.2 18.7 15.5M7.8 7.5H10.8M16.1 7.9L19.2 7.4Q21.3 7.3 21.2 9Q21.1 10.3 19.9 10.1\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><circle cx=\\"12\\" cy=\\"15.5\\" r=\\"1.3\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M12 15.5L13.1 17.6M12.4 17.6H13.8\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/></svg>","bike-indoor":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><circle cx=\\"18.7\\" cy=\\"14.5\\" r=\\"4.3\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M1.6 14.5A3.7 3.7 0 0 1 9 14.5V18.6A1.3 1.3 0 0 1 7.7 19.9H2.9A1.3 1.3 0 0 1 1.6 18.6Z\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><circle cx=\\"5.3\\" cy=\\"14.5\\" r=\\"2\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><circle cx=\\"5.3\\" cy=\\"14.5\\" r=\\"0.6\\" fill=\\"var(--bike, currentColor)\\"/><path d=\\"M12 13.2L5.3 12.5M12 15.8L5.3 16.5\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\" opacity=\\"0.55\\"/><path d=\\"M5.3 14.5L9.7 7.8M5.3 14.5H12L9.3 6.6M9.7 7.8L16.2 7.2M16.5 8.6L12 14.5M16.1 6.9L16.6 8.8Q17.5 12.2 18.7 14.5M7.8 6.5H10.8M16.1 6.9L19.2 6.4Q21.3 6.3 21.2 8Q21.1 9.3 19.9 9.1\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><circle cx=\\"12\\" cy=\\"14.5\\" r=\\"1.3\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M12 14.5L13.1 16.6M12.4 16.6H13.8\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/></svg>","swim":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><circle cx=\\"14.6\\" cy=\\"12.2\\" r=\\"1.5\\" stroke=\\"var(--swim, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M11.4 14.6L13.6 7.4L18.8 10.8Q20.1 11.2 20.4 12.7M11.4 14.6Q8.5 14.6 5.5 16\\" stroke=\\"var(--swim, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M2 16q2.5-2 5 0t5 0t5 0t5 0\\" stroke=\\"var(--swim, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M4.5 19.5q2.5-2 5 0t5 0t5 0\\" stroke=\\"var(--swim, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\" opacity=\\"0.5\\"/></svg>","pool-swim":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><path d=\\"M4.5 6.5H19.5A1.5 1.5 0 0 1 21 8V16A1.5 1.5 0 0 1 19.5 17.5H4.5A1.5 1.5 0 0 1 3 16V8A1.5 1.5 0 0 1 4.5 6.5Z\\" stroke=\\"var(--swim, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><path d=\\"M3 8.7H21M3 10.9H21M3 13.1H21M3 15.3H21\\" stroke=\\"var(--swim, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\" stroke-dasharray=\\"0.6 1.6\\" opacity=\\"0.6\\"/></svg>","duathlon":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><circle cx=\\"9\\" cy=\\"12\\" r=\\"5.5\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><circle cx=\\"15\\" cy=\\"12\\" r=\\"5.5\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/></svg>","triathlon":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><circle cx=\\"12\\" cy=\\"8.6\\" r=\\"5\\" stroke=\\"var(--swim, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><circle cx=\\"8.9\\" cy=\\"14\\" r=\\"5\\" stroke=\\"var(--bike, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/><circle cx=\\"15.1\\" cy=\\"14\\" r=\\"5\\" stroke=\\"var(--run, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/></svg>","other":"<svg viewBox=\\"1 1 22 22\\" fill=\\"none\\" stroke-linecap=\\"round\\" stroke-linejoin=\\"round\\" style=\\"overflow:visible\\"><path d=\\"M3 12h4l3-7 4 14 3-7h4\\" stroke=\\"var(--undefined, currentColor)\\" stroke-width=\\"1.25\\" vector-effect=\\"non-scaling-stroke\\"/></svg>"}';
 
-// ---- Page ----
-const state = { weight: 'fill', compare: 'new' };
-const FEED = [
-  ['Today', [['bike-indoor', 'Tempo intervals', '1:02:10 · 31.4 km'], ['run', 'Morning run', '52:08 · 10.2 km']]],
-  ['Yesterday', [['pool-swim', 'Pool swim', '41:30 · 2,400 m'], ['track-run', '6 × 800 m', '48:12 · 9.1 km']]],
-  ['Sunday', [['triathlon', 'Sprint triathlon', '1:18:44 · 3 legs'], ['bike', 'Long ride', '3:41:05 · 104 km'], ['swim', 'Lake swim', '32:10 · 1.6 km']]],
-];
-const today = JSON.parse(TODAY);
+      // ---- Page ----
+      const state = { weight: 'fill', compare: 'new' };
+      const FEED = [
+        [
+          'Today',
+          [
+            ['bike-indoor', 'Tempo intervals', '1:02:10 · 31.4 km'],
+            ['run', 'Morning run', '52:08 · 10.2 km'],
+          ],
+        ],
+        [
+          'Yesterday',
+          [
+            ['pool-swim', 'Pool swim', '41:30 · 2,400 m'],
+            ['track-run', '6 × 800 m', '48:12 · 9.1 km'],
+          ],
+        ],
+        [
+          'Sunday',
+          [
+            ['triathlon', 'Sprint triathlon', '1:18:44 · 3 legs'],
+            ['bike', 'Long ride', '3:41:05 · 104 km'],
+            ['swim', 'Lake swim', '32:10 · 1.6 km'],
+          ],
+        ],
+      ];
+      const today = JSON.parse(TODAY);
 
-function render() {
-  const wt = state.weight;
-  document.getElementById('set').innerHTML = NAMES.map((n) => '<figure>' + icon(n, wt) + '<figcaption>' + LABEL[n] + '</figcaption></figure>').join('');
-  document.getElementById('small').innerHTML = '<span>At 44 px</span>' + NAMES.map((n) => icon(n, wt)).join('');
-  const glyph = (n) => (state.compare === 'today' ? today[n] : icon(n, wt));
-  document.getElementById('phone').innerHTML = FEED.map(([day, rows]) =>
-    '<div class="day">' + day + '</div><div class="group">' + rows.map(([n, t, s]) =>
-      '<div class="item">' + glyph(n) + '<div><b>' + t + '</b><small>' + s + '</small></div></div>').join('') + '</div>').join('');
-  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', String(state[b.dataset.k] === b.dataset.v));
-}
-function tabs(id, k, opts) {
-  const el = document.getElementById(id);
-  el.innerHTML = opts.map(([v, l]) => '<button data-k="' + k + '" data-v="' + v + '">' + l + '</button>').join('');
-  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state[k] = b.dataset.v; render(); } });
-}
-tabs('weights', 'weight', [['fill', 'Fill'], ['regular', 'Regular'], ['bold', 'Bold']]);
-tabs('compare', 'compare', [['new', 'New'], ['today', 'Today']]);
-render();
+      function render() {
+        const wt = state.weight;
+        document.getElementById('set').innerHTML = NAMES.map(
+          (n) => '<figure>' + icon(n, wt) + '<figcaption>' + LABEL[n] + '</figcaption></figure>',
+        ).join('');
+        document.getElementById('small').innerHTML = '<span>At 44 px</span>' + NAMES.map((n) => icon(n, wt)).join('');
+        const glyph = (n) => (state.compare === 'today' ? today[n] : icon(n, wt));
+        document.getElementById('phone').innerHTML = FEED.map(
+          ([day, rows]) =>
+            '<div class="day">' +
+            day +
+            '</div><div class="group">' +
+            rows
+              .map(
+                ([n, t, s]) =>
+                  '<div class="item">' + glyph(n) + '<div><b>' + t + '</b><small>' + s + '</small></div></div>',
+              )
+              .join('') +
+            '</div>',
+        ).join('');
+        for (const b of document.querySelectorAll('.tabs button'))
+          b.setAttribute('aria-pressed', String(state[b.dataset.k] === b.dataset.v));
+      }
+      function tabs(id, k, opts) {
+        const el = document.getElementById(id);
+        el.innerHTML = opts
+          .map(([v, l]) => '<button data-k="' + k + '" data-v="' + v + '">' + l + '</button>')
+          .join('');
+        el.addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (b) {
+            state[k] = b.dataset.v;
+            render();
+          }
+        });
+      }
+      tabs('weights', 'weight', [
+        ['fill', 'Fill'],
+        ['regular', 'Regular'],
+        ['bold', 'Bold'],
+      ]);
+      tabs('compare', 'compare', [
+        ['new', 'New'],
+        ['today', 'Today'],
+      ]);
+      render();
 
-// ---- Animation: the indoor-ride icon, pedalling ----
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-function frame(t) {
-  const wt = state.weight, w = DATA.W[wt];
-  const a = Math.PI / 2 + (reduce ? 0 : t / 1000 * Math.PI * 2 * 1.4);
-  for (const [id, ink] of [['anim1', 'var(--bike)'], ['anim2', '#ffffff']]) {
-    const svg = document.getElementById(id);
-    // Same drawing as the icon, with the crank angle changed.
-    const r = DATA.RIDER[wt];
-    const fig = rider(wt, a);
-    const floor = floorOf(wt);
-    const box = [r.rear[0] - r.rear[2] - w / 2, r.head[1] - r.head[2] - w / 2, r.front[0] + r.front[2] + w / 2, floor + w / 2];
-    const s = Math.min(1, 224 / Math.max(box[2] - box[0], box[3] - box[1]));
-    const tx = 128 - ((box[0] + box[2]) / 2) * s, ty = 128 - ((box[1] + box[3]) / 2) * s;
-    const acc = id === 'anim2' ? '#ffe14d' : ink;
-    const ln = (d, col) => '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + fmt(w / s) + '" stroke-linecap="round" stroke-linejoin="round"/>';
-    svg.innerHTML = '<g transform="translate(' + fmt(tx) + ' ' + fmt(ty) + ') scale(' + fmt(s) + ')">' +
-      trainer(wt).map((d, i) => i ? ln(d, ink).replace('fill="none"', 'fill="' + ink + '"') : ln(d, ink)).join('') + fig.lines.map((d) => ln(d, ink)).join('') +
-      fig.rings.map((q, i) => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + q[2] + '" fill="none" stroke="' + (i < 2 ? acc : ink) + '" stroke-width="' + fmt(w / s) + '"/>').join('') +
-      fig.dots.map((q) => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + fmt(q[2]) + '" fill="' + ink + '"/>').join('') + '</g>';
-  }
-  if (!reduce) requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-</script>
-</body>
+      // ---- Animation: the indoor-ride icon, pedalling ----
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function frame(t) {
+        const wt = state.weight,
+          w = DATA.W[wt];
+        const a = Math.PI / 2 + (reduce ? 0 : (t / 1000) * Math.PI * 2 * 1.4);
+        for (const [id, ink] of [
+          ['anim1', 'var(--bike)'],
+          ['anim2', '#ffffff'],
+        ]) {
+          const svg = document.getElementById(id);
+          // Same drawing as the icon, with the crank angle changed.
+          const r = DATA.RIDER[wt];
+          const fig = rider(wt, a);
+          const floor = floorOf(wt);
+          const box = [
+            r.rear[0] - r.rear[2] - w / 2,
+            r.head[1] - r.head[2] - w / 2,
+            r.front[0] + r.front[2] + w / 2,
+            floor + w / 2,
+          ];
+          const s = Math.min(1, 224 / Math.max(box[2] - box[0], box[3] - box[1]));
+          const tx = 128 - ((box[0] + box[2]) / 2) * s,
+            ty = 128 - ((box[1] + box[3]) / 2) * s;
+          const acc = id === 'anim2' ? '#ffe14d' : ink;
+          const ln = (d, col) =>
+            '<path d="' +
+            d +
+            '" fill="none" stroke="' +
+            col +
+            '" stroke-width="' +
+            fmt(w / s) +
+            '" stroke-linecap="round" stroke-linejoin="round"/>';
+          svg.innerHTML =
+            '<g transform="translate(' +
+            fmt(tx) +
+            ' ' +
+            fmt(ty) +
+            ') scale(' +
+            fmt(s) +
+            ')">' +
+            trainer(wt)
+              .map((d, i) => (i ? ln(d, ink).replace('fill="none"', 'fill="' + ink + '"') : ln(d, ink)))
+              .join('') +
+            fig.lines.map((d) => ln(d, ink)).join('') +
+            fig.rings
+              .map(
+                (q, i) =>
+                  '<circle cx="' +
+                  q[0] +
+                  '" cy="' +
+                  q[1] +
+                  '" r="' +
+                  q[2] +
+                  '" fill="none" stroke="' +
+                  (i < 2 ? acc : ink) +
+                  '" stroke-width="' +
+                  fmt(w / s) +
+                  '"/>',
+              )
+              .join('') +
+            fig.dots
+              .map((q) => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + fmt(q[2]) + '" fill="' + ink + '"/>')
+              .join('') +
+            '</g>';
+        }
+        if (!reduce) requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    </script>
+  </body>
 </html>
