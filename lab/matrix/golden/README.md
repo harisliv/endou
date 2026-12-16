@@ -38,3 +38,14 @@ cp -R lab/matrix/golden/. <repo>/lab/matrix/golden/
 It needs the network (Remotion loads the themes' Google fonts, the tiles come from OpenFreeMap and are recorded).
 A new case needs a bench query the old bench understands. Then run `lab/matrix/compare.sh /tmp/cmp 8852` in the
 current tree and check every frame passes before committing.
+
+## When a story's look changes on purpose
+
+The golden set holds every story to the look it had under Remotion. After a look change the owner has approved,
+re-render only the cases it touches on our engine, in the current tree, and commit them with the change:
+
+```bash
+GOLDEN_ENGINE=ours lab/matrix/golden.sh /tmp/golden-out 8851 pieces piecesBike
+```
+
+The tiles stay as recorded. A new story gets its cases the same way, once its look is approved.

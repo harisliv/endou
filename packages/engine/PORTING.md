@@ -1,8 +1,9 @@
-# Porting a story to the engine
+# Stories on the engine
 
-How a Remotion story (`packages/story/src/story/*.tsx`) becomes an engine story (`packages/engine/src/stories/*.ts`),
-how to check it against Remotion, and the rules it must follow. `src/stories/lap.ts` (LapStory) is the reference: read
-it next to `LapStory.tsx`, and each venue in `src/stories/lap/` next to its scene in `scenes/`.
+How a story is built on the engine (`packages/engine/src/stories/*.ts`), how it is checked against its golden frames,
+and the rules it must follow. Every story was ported from the app's Remotion compositions, which were removed on
+2026-12-16 (their sources are at commit `5296159684`, `packages/story/src/story/`). `src/stories/lap.ts` (LapStory)
+is the reference story; `src/story.ts` is the one factory the app, the bench and the tests build stories through.
 
 ## The shape of a story
 
@@ -41,15 +42,15 @@ cannot move, fade or cover them:
 - the source credits ("Made with endou · Powered by Strava", plus Open-Meteo's when the weather shows) whenever
   the frame says `closing: true` (the totals card is up).
 
-While the totals card fades in over the header, Remotion still shows the header's credit under the card. Do
-the same: push `deviceCredit(kit, activity, head.credit)` into your nodes under the cover (`lap.ts` does), and
+While the totals card fades in over the header, the header's credit still shows under the card (as it did in
+the golden frames). Do that: push `deviceCredit(kit, activity, head.credit)` into your nodes under the cover (`lap.ts` does), and
 return the card's slot as `credit`.
 
 ## The shell (`src/shell.ts`, the engine's `ui.tsx`)
 
 | Module | What | ui.tsx counterpart |
 |---|---|---|
-| `shell/kit.ts` | `storyKit()`: theme, `display(weight)` and `body(weight)` face ids (CSS weight matching against what Remotion loads), `fs()`, `dim()`, `soft`, `hrColor()`, effects, weather. `kitFaces(theme)` | ThemeProvider, useTheme, useHrColor, fs, display |
+| `shell/kit.ts` | `storyKit()`: theme, `display(weight)` and `body(weight)` face ids (CSS weight matching, as the golden frames did), `fs()`, `dim()`, `soft`, `hrColor()`, effects, weather. `kitFaces(theme)` | ThemeProvider, useTheme, useHrColor, fs, display |
 | `shell/css.ts` | Where CSS puts a line: `baseline()` (Chrome's rounding), `valueLine()`, `column()`, `LEFT`, `RIGHT`, `SIDE` | line boxes, padding |
 | `shell/type.ts` | Text in fixed boxes: `caps()`, `displayText()`, `valueUnit()`, `titleBlock()` (two lines max, then smaller, then an ellipsis) | smallCaps, display, Stat's value line |
 | `shell/backdrop.ts` | `backdrop(theme, frame, {opacity, glowAt})`: colour, gradient, glow and all 15 patterns. `fadePanel()` | Backdrop, fade |
@@ -64,7 +65,7 @@ return the card's slot as `credit`.
 
 `shell/route.ts` has `RouteStroke` (the route styles: glow, outline, dashed, double, chunky, marker) as `routeStroke()`.
 
-`src/shapes.ts` has the geometry SVG elements give a Remotion scene for free, as absolute M/L/C/Q/Z paths:
+`src/shapes.ts` has the geometry SVG elements gave the Remotion scenes for free, as absolute M/L/C/Q/Z paths:
 `ellipsePath()` (and `circlePath()` in `drawlist.ts`) start at the rightmost point and run clockwise like Skia's, `arcPath()`,
 `rectPathD()`, `polylinePath()`, `flatten()`, and `dashPath(d, pattern, offset)`, which cuts a path with Skia's
 dash rules (phase, closed contours joining the first dash to the last), so a dashed SVG stroke lands on the
@@ -80,8 +81,7 @@ paints with an image missing. Keep a story to one 1080×1920-ish raster (8.3 MB 
 canvas memory of a page.
 
 **The street map** (`src/map.ts`). `loadStoryMap(activity, options, { timeoutMs })` builds the whole-route raster
-with the same `buildStoryMap` (OpenFreeMap tiles, `@endou/story/map/buildMap`) Remotion uses, once, before the
-story is made, and returns `{ map, image, tiles }`. It never throws for the network: when the tiles fail or take
+with `buildStoryMap` (OpenFreeMap tiles, `src/map/buildMap.ts`), once, before the story is made, and returns `{ map, image, tiles }`. It never throws for the network: when the tiles fail or take
 longer than 10 s it returns the route's projection alone (`routeOnlyMap`, no image), and the story draws the
 route on the theme background. Pass the map's attribution with `storyScene(kit, activity, { mapCredit: true })`:
 the shell draws "Map data from OpenStreetMap · © OpenMapTiles" on the closing card, entering with the story's
@@ -94,7 +94,7 @@ The draw list has no dashes: cut dashed lines into segments with shapes.ts `dash
 
 - **One code path on every device** (plan §0). No feature detection, no fallbacks inside a story.
 - **Pure `sceneAt`.** Same frame, same list (`JSON.stringify` equal). Precompute per-frame sums (core
-  `lapMotion()`) once in the scene, in the same 32-bit floats as the Remotion version if it uses them.
+  `lapMotion()`) once in the scene, in the same 32-bit floats the Remotion version used, if it did.
 - **Draw-list vocabulary only.** No `ctx.filter`, no canvas `letterSpacing`, no CSS: tracking is a `Text` field
   the backend paints glyph by glyph; blur is a group's `blur`; clips are rects or paths. Order is z-order.
 - **Group opacity costs a layer.** Put opacity on leaves (`alpha(colour, a)` or a group around one leaf) when
@@ -103,7 +103,7 @@ The draw list has no dashes: cut dashed lines into segments with shapes.ts `dash
   a browser. Give the right-hand item of a row its measured width (as the header does for the date and the
   clock) and the rest to the other; long text shrinks, then ends in an ellipsis. Never let text push a neighbour.
 - **Bundled fonts only.** Faces come from `kit.display()` / `kit.body()` (CSS font matching, so a weight lands
-  on the file Remotion paints with). All 30 theme families are bundled (`fonts/README.md`); Latin everywhere,
+  on the file the golden frames were painted with). All 30 theme families are bundled (`fonts/README.md`); Latin everywhere,
   Greek in Inter, JetBrains Mono, Press Start 2P and Syne. Every other character a face lacks (Greek in a
   Latin-only face, Polish or Czech letters, Orbitron's middle dot) is painted by the face's bundled fallback
   (`src/fallbacks.ts`: one Greek-capable face per style, scaled to the face's cap height), on every device; the
@@ -113,21 +113,21 @@ The draw list has no dashes: cut dashed lines into segments with shapes.ts `dash
   frame's text needs them (`prepare`, called by the player, the export and the still).
 - **Capitals through `upper()`** (shell/type.ts), never `toUpperCase()`: Greek capitals drop their accents, as
   Greek typesetting does ("Πρωινό τρέξιμο" → "ΠΡΩΙΝΟ ΤΡΕΞΙΜΟ"). `checkStory` flags capitals that kept them.
-- **SVG text sets `svg: true`.** Remotion paints an `<svg>` through Chrome's SVG image path, where a `<text>`
+- **SVG text sets `svg: true`.** Remotion painted an `<svg>` through Chrome's SVG image path, where a `<text>`
   baseline sits on a 1/64 px grid in the group's scaled space (y × scale, cut toward zero) before the group's
   translation. In a translated or scaled group it can land half a pixel off where a canvas rounds the same y
-  (the wire flags' .505 baselines). Text that is SVG in the Remotion story gets the flag (the pieces' `svgRuns`
+  (the wire flags' .505 baselines). Text that was SVG in the Remotion story gets the flag (the pieces' `svgRuns`
   sets it); HTML text never does.
 - **Colours from the theme.** `kit.t`, `kit.dim()`, `alpha`, `mix`, `casing`, `onColor`; heart rates always
-  through `kit.hrColor()` (Garmin zones). No hard-coded colours, except where the Remotion scene paints its own
+  through `kit.hrColor()` (Garmin zones). No hard-coded colours, except a scene's own
   fixed art (the classic track's tartan and grass, the pool water, the cartoon skin and props): keep those as
-  named constants copied from the scene, so the port matches it.
+  named constants (copied from the Remotion scenes, so the golden frames match).
 - **Boxes on whole pixels.** Chrome keeps CSS lengths in 1/64 px and paints a box's background with both edges
-  rounded to whole pixels; a rect a Remotion story lays out with flexbox (bars, chips) has crisp edges there.
+  rounded to whole pixels; a rect the Remotion stories laid out with flexbox (bars, chips) has crisp edges there.
   Snap such rects the same way (`lap.ts` strip), or high-contrast themes differ along every edge.
 - **Credits through `storyScene`.** Never draw "Powered by Strava" or the Garmin credit yourself, except the
   outgoing header credit under a cover (above).
-- **Demo data in tests.** `@endou/story/strava/demo` activities, `demoWeather` for the weather. Never Strava.
+- **Demo data in tests.** `@endou/core/strava/demo` activities, `demoWeather` for the weather. Never Strava.
 - **The Strava and Garmin rules in `CLAUDE.md`** still hold: no terrain, no follow cameras, credits static.
 
 ## Tests and checks
@@ -144,52 +144,50 @@ Run it for every length, every theme of the story's family, every totals effect,
 awkward data (a very long device name; `tests/lap.test.ts` is the template). Also check the closing card is the same
 at every length.
 
-## Comparing with Remotion
+## Comparing with the golden set
 
-Register the story in `apps/bench/src/stories.ts` (its theme family, default demo, how to build ours, how to
-mount Remotion's), then:
+The golden set (`lab/matrix/golden/`, its README says what it holds and how it was made) is Remotion's frames from
+before the switch: 71 story × length cases, a few frames each, with the map tiles they drew. Check the engine
+against it after any change to a story, the shell, text or the backend:
 
 ```bash
-LENGTHS=30,20,15,10,5 lab/matrix/compare.sh lapTrack out/compare-lapTrack 8841
-lab/matrix/compare.sh lapTrack out/cmp-night 8842 "theme=track-night&weather=1&effects=slide,stamp&frames=134,756,899"
-THEMES=all LENGTHS=30,5 lab/matrix/compare.sh lapPool out/cmp-pool 8843
+lab/matrix/compare.sh out/cmp 8841                 # every case
+SKIP_BUILD=1 lab/matrix/compare.sh out/cmp 8841 lapPool wire3d   # only these, reusing the build
 ```
 
-`THEMES` (a comma list, or `all` for the story's whole family) runs each length in each theme, labelled
-`<story>-<theme>-<length>s`, from one build; `SKIP_BUILD=1` reuses `<out dir>/dist`.
-
-It builds the bench, renders the frames on our engine and on Remotion in the local headless Chromium (the one
-`stills.sh` uses; Remotion needs the network for Google Fonts), runs the shell checks in the browser and writes
-`out/<dir>/compare/<story>-<length>s/side-NNN.png` (Remotion | ours | differences in red) and `compare.json`.
-Query keys: `theme`, `demo` (`+` joins activities into a race, `leg=N` picks its leg), `effects=<laps>,<totals>`,
-`weather=1`, `frames`, `tiles=off` (map stories without their map) (`apps/bench/src/story.ts`).
-
-**Remotion's web renderer draws an `<svg>`'s own `opacity` twice** (`turnSvgIntoDrawable` keeps the inline style
-in the serialized image and the renderer applies it again), so an exported SVG fade is squared while the Player
-fades it once. Put the opacity on a wrapping `div` in the Remotion story (SplitsStory does) before comparing.
+It builds the bench (`apps/bench`, where `src/stories.ts` lists the stories and builds each through `src/story.ts`),
+renders each case's frames on our engine in the local headless Chromium (the one `stills.sh` uses; `HEADLESS_SHELL`
+overrides it), replays the recorded tiles so it needs no network, runs the shell checks in the browser and writes
+`out/cmp/compare/<name>-<length>s/side-NNN.png` (golden | ours | differences in red) and `compare.json`. A case is a
+line of `lab/matrix/golden/cases.txt`: a name, its lengths and a bench query (`story`, `theme`, `demo` (`+` joins
+activities into a race, `leg=N` picks its leg), `effects=<laps>,<totals>`, `weather=1`, `3d=1`, `split=laps`,
+`draw=whole`, `tiles=off`; `apps/bench/src/story.ts`). A deliberate look change re-renders its cases on our engine
+once the owner has approved it (the golden README).
 
 Greek: the bench's `fonts` test (`apps/bench/src/fonts.ts`, on every CI target) checks that every face file and
 every fallback run paints within 3% of the layout's widths; `tests=fonts&specimens=<theme ids>` also sends one
 still per theme with a Greek title, place name and a mixed line.
 
-**The tolerance** (`lab/matrix/compare.mjs`). Layout differs by design (fixed boxes and font-file metrics vs
-flexbox and browser shaping), so pixel counts are not the test. Frames are compared in 8×8 averaged blocks; a
+**The tolerance** (`lab/matrix/compare.mjs`). Layout differs from the golden frames by design (fixed boxes and
+font-file metrics vs Remotion's flexbox and browser shaping), so pixel counts are not the test. Frames are compared in 8×8 averaged blocks; a
 block differs when a channel differs by more than 16/255. A frame fails when 8 or more touching blocks differ
 or 1% of all blocks do. The track lap story (14 themes × 5 lengths, weather, all effects) stays at 2 blocks or
 fewer; erasing the device credit gives 23, the closing credit 57, moving the 200 px clock 2 px gives 21. A
-failure means something moved or vanished: open the side-by-side image and fix the port, not the tolerance.
+failure means something moved or vanished: open the side-by-side image and fix the story, not the tolerance.
 
 The design directions harness is separate: `lab/matrix/stills.sh <direction> <out> <port>`.
 
 ## CI
 
-Add the story to `lab/matrix/ci/stories.txt` (`<name> <bench query>`). Every push to `engine/**`,
-`build/launch` or the engine branch runs the `compare` job (every story, every length, Linux Chrome) and
-uploads the side-by-side images. Commit tags add real browsers: `[win]`, `[android]`, `[mac]` (10× minutes; the
-orchestrator spends `[mac]`, `[phones]`, `[bs]`, `[all]`). Each target runs every story as `<target>~<name>`;
-the summary compares each with `mac-chrome~<name>` and Remotion vs ours with the same tolerance.
+Every push to `engine/**`, `build/launch` or the engine branch runs the `compare` job (`lab/matrix/compare.sh`
+over every golden case, Linux Chrome) and uploads the side-by-side images. Commit tags add real browsers: `[win]`,
+`[android]`, `[mac]` (10× minutes; the orchestrator spends `[mac]`, `[phones]`, `[bs]`, `[all]`). Each target runs
+every story in `lab/matrix/ci/stories.txt` (`<name> <bench query>`) as `<target>~<name>`: startup check, export,
+playback, preview, stills, fonts; the summary compares each target's stills with `mac-chrome~<name>`.
 
 ## Known differences by design
+
+Where the engine and the golden frames differ on purpose (the compare passes them):
 
 - Text sits in fixed boxes: a label too long for its box shrinks and gets an ellipsis where flexbox would
   overflow or wrap. The header's date and clock boxes are measured, so ordinary text lands where flexbox puts it.
@@ -197,9 +195,9 @@ the summary compares each with `mac-chrome~<name>` and Remotion vs ours with the
 - Glyphs a face lacks paint in our bundled fallback (above), where a browser would pick a system face; glyphs no
   bundled face has are dropped.
 - Contextual alternates (`calt`) are left out, like ligatures, and stay out: Caveat (the lap views' Chalk themes)
-  swaps in alternate letters in a browser (`LAP 1` paints `P.ss01`). The bench turns them off on Remotion's side
-  too (`apps/bench/src/remotion.tsx`: Caveat faces get `font-feature-settings "calt" 0`), so the reference shows
-  what the engine ships: steadier, less varied handwriting than today's Remotion export.
+  swaps in alternate letters in a browser (`LAP 1` paints `P.ss01`). The golden frames were rendered with them
+  off on Remotion's side too (Caveat faces got `font-feature-settings "calt" 0`), so the reference shows what the
+  engine ships: steadier, less varied handwriting than the Remotion export had.
 - A block fading in is one group, as CSS composites it: a badge's text stays white over its pill. Remotion's web
   renderer multiplies `globalAlpha` per element (`drawing/opacity.ts`), so mid-fade its pill shows through the
   text. Frames where that crosses the tolerance (the BEST badge under the pop and slide totals effects in

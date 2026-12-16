@@ -3,9 +3,12 @@
 # lab/matrix/golden/<name>-<length>s/<frame>.png, with the map tiles they used in lab/matrix/golden/tiles.
 #
 #   lab/matrix/golden.sh <out dir> <port> [name…]
+#   GOLDEN_ENGINE=ours lab/matrix/golden.sh <out dir> <port> <name…>
 #
-# Runs only where Remotion still is: on a commit before the switch to our engine (lab/matrix/golden/README.md names
-# it and says what to copy over). Remotion loads the themes' Google fonts and the tiles come from OpenFreeMap, so it
+# Remotion runs only where it still is: on a commit before the switch to our engine (lab/matrix/golden/README.md
+# names it and says what to copy over). GOLDEN_ENGINE=ours renders the named cases on our engine instead, on the
+# current tree: only for a look change the owner has approved, since the new frames become what every later check
+# holds the story to. Remotion loads the themes' Google fonts and the tiles come from OpenFreeMap, so it
 # needs the network; the tiles are recorded as they arrive (server.mjs --tiles --record-tiles) and replayed from then
 # on, so the golden frames and every later check draw the same streets. With names, only those cases are rendered.
 # It writes into lab/matrix/golden in the repository.
@@ -22,6 +25,7 @@ shift 2
 ONLY=" $* "
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 GOLDEN="$ROOT/lab/matrix/golden"
+ENGINE=${GOLDEN_ENGINE:-remotion}
 HS=${HEADLESS_SHELL:-"$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell"}
 [ -x "$HS" ] || { echo "No headless shell at $HS (set HEADLESS_SHELL)" >&2; exit 1; }
 
@@ -46,7 +50,7 @@ while read -r NAME LENGTHS QUERY; do
     rm -rf "$OUT/frames/$LABEL" "$GOLDEN/$LABEL"
     [ -f "$OUT/results.jsonl" ] && grep -v "\"label\":\"$LABEL\"" "$OUT/results.jsonl" > "$OUT/results.tmp" || true
     [ -f "$OUT/results.tmp" ] && mv "$OUT/results.tmp" "$OUT/results.jsonl"
-    Q="engines=remotion&tests=stills&length=$LENGTH&frames=$FRAMES&tilejson=http://localhost:$PORT/tiles/planet&${QUERY// /%20}"
+    Q="engines=$ENGINE&tests=stills&length=$LENGTH&frames=$FRAMES&tilejson=http://localhost:$PORT/tiles/planet&${QUERY// /%20}"
     node lab/matrix/run.mjs --label "$LABEL" --out "$OUT" --port "$PORT" --timeout 300 --query "$Q" -- \
       "$HS" ${HEADLESS_FLAGS:-} --user-data-dir="$OUT/browser-profile-$PORT" --remote-debugging-port=$((PORT + 10000)) \
       --hide-scrollbars --autoplay-policy=no-user-gesture-required "{url}" < /dev/null 2>&1 | grep -E "^\[$LABEL\]" || true
@@ -58,7 +62,7 @@ for (const m of lines.filter((m) => m.id === "page-error")) console.log("page er
 for (const m of lines.filter((m) => m.id === "result" && m.ok === false)) console.log(`${m.engine} ${m.test} FAILED:`, m.error ?? "");
 ' "$OUT/results.jsonl" "$LABEL"
     echo "== $LABEL"
-    node lab/matrix/golden.mjs pack "$OUT/frames/$LABEL" "$GOLDEN/$LABEL" || STATUS=1
+    node lab/matrix/golden.mjs pack "$OUT/frames/$LABEL" "$GOLDEN/$LABEL" "$ENGINE" || STATUS=1
   done
 done < "$GOLDEN/cases.txt"
 

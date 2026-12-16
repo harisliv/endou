@@ -2,7 +2,9 @@
 // them, and the check of our engine against them (lab/matrix/compare.sh).
 //
 //   node lab/matrix/golden.mjs frames <length>                 the frames a golden label keeps, comma-separated
-//   node lab/matrix/golden.mjs pack <frames dir> <golden dir>  Remotion's stills (remotion-still-NNN.png) → golden
+//   node lab/matrix/golden.mjs pack <frames dir> <golden dir> [engine]
+//                                                              an engine's stills (<engine>-still-NNN.png, default
+//                                                              remotion) → golden
 //   node lab/matrix/golden.mjs check <golden dir> <frames dir> <out dir> [--json <file>]
 //                                                              our stills (ours-still-NNN.png) against the golden
 //
@@ -86,12 +88,12 @@ function blockClusters(A, B) {
   return { blocks: differing / (w * h), largest: best.size, box: best.box };
 }
 
-/** Remotion's stills in `dir` → golden frames in `out`. Returns how many and their bytes. */
-export function pack(dir, out) {
+/** An engine's stills in `dir` (Remotion's, or ours after an approved look change) → golden frames in `out`. */
+export function pack(dir, out, engine = 'remotion') {
   mkdirSync(out, { recursive: true });
   let count = 0;
   let bytes = 0;
-  for (const file of readdirSync(dir).filter((f) => /^remotion-still-\d+\.png$/.test(f))) {
+  for (const file of readdirSync(dir).filter((f) => f.startsWith(`${engine}-still-`) && /-\d+\.png$/.test(f))) {
     const frame = /(\d+)\.png$/.exec(file)[1];
     const png = encodePng(downscale(decodePng(readFileSync(join(dir, file))), GOLDEN_SCALE));
     writeFileSync(join(out, `${frame}.png`), png);
@@ -141,7 +143,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (!frames) throw new Error(`no golden frames for length ${a}`);
     console.log(frames.join(','));
   } else if (cmd === 'pack') {
-    const r = pack(a, b);
+    const r = pack(a, b, c);
     console.log(`${r.count} golden frames, ${(r.bytes / 1e3).toFixed(0)} kB → ${b}`);
     if (!r.count) process.exit(1);
   } else if (cmd === 'check') {
@@ -161,7 +163,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(rows.every((r) => r.ok) ? 0 : 1);
   } else {
     console.error(
-      'usage: node lab/matrix/golden.mjs frames <length> | pack <frames> <golden> | check <golden> <frames> <out>',
+      'usage: node lab/matrix/golden.mjs frames <length> | pack <frames> <golden> [engine] | check <golden> <frames> <out>',
     );
     process.exit(2);
   }
