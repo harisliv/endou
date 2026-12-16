@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { LegalPage } from '../app/LegalPage';
+import { SITE_DOMAIN } from '../lib/site';
 
 export const Route = createFileRoute('/privacy')({
   head: () => ({ meta: [{ title: 'Privacy policy · endou' }] }),
@@ -10,15 +11,20 @@ const MAIL = <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.co
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy policy" effective="11 November 2026">
+    <LegalPage title="Privacy policy" effective="16 December 2026">
+      {/* TODO(owner) P1: set the effective date to the day this version goes live. */}
       <p>
-        endou turns your own workout into a short video. This policy explains what data that involves, where it goes and
-        what you can do about it. It does not modify or replace{' '}
-        <a href="https://www.strava.com/legal/privacy">Strava&apos;s Privacy Policy</a>, which governs your Strava
-        account and prevails over this policy wherever the two conflict.
+        endou turns your own workout into a short video. This policy explains what data that involves on the website (
+        {SITE_DOMAIN}) and in the endou apps for iPhone and Android, where it goes and what you can do about it. It does
+        not modify or replace <a href="https://www.strava.com/legal/privacy">Strava&apos;s Privacy Policy</a>, which
+        governs your Strava account and prevails over this policy wherever the two conflict.
       </p>
 
       <h2>Who is responsible</h2>
+      {/* TODO(owner) P2: confirm you sell and operate endou as an individual under this name. If you register as a
+          freelancer or a company, add the registered name, address and tax number. */}
+      {/* TODO(owner) P3: add the postal address to publish (GDPR Art. 13 asks for the controller's contact details;
+          the stores will show one for an EU trader anyway), and switch the email if you want one on endou.app. */}
       <p>
         endou is operated by Haris Livieratos, the data controller for the processing described here. Contact: {MAIL}.
       </p>
@@ -39,10 +45,23 @@ function Privacy() {
         <li>
           <b>What we store</b>: your account (email, name), your Strava connection (Strava athlete id, name, profile
           picture link and the access tokens that let endou read your Strava data, encrypted), and your story
-          preferences (the themes you pick, the story length, whether stories show the weather and, if you enter it,
-          your max heart rate, used only to colour heart-rate zones). Signed out, preferences stay in your
-          browser&apos;s local storage instead. For an activity whose laps you check, we store the Strava activity id
-          and the lap types you set (warm-up, main, rest, cool-down), nothing else about the activity.
+          preferences (the themes and animations you pick, looks you save and the names you give them, the story length,
+          which place names a map shows, whether stories show the weather and, if you enter it, your max heart rate,
+          used only to colour heart-rate zones). Signed out, preferences stay on your device (in the browser&apos;s or
+          the app&apos;s local storage) instead. For an activity whose laps you check, we store the Strava activity id,
+          the lap types you set (warm-up, main, rest, cool-down) and which reps you group together, nothing else about
+          the activity.
+        </li>
+        <li>
+          <b>Staying signed in</b>: a cookie or token kept on your device. We use no advertising or tracking cookies.
+        </li>
+        {/* TODO(owner) P4: Premium is not built yet. Before it goes on sale, check this item against what the
+            integration really sends and stores (docs/launch/checklist.md). Remove it if you launch without Premium. */}
+        <li>
+          <b>If you buy Premium</b>: Apple, Google or Paddle takes the payment, and we never see your card or bank
+          details. We and RevenueCat process your endou user id, what you bought, when, in which store, the transaction
+          id and whether it was refunded, so that Premium works on all your devices. We store on your account that you
+          have Premium.
         </li>
         <li>
           <b>What we never store</b>: your activities, activity lists, GPS tracks, laps or any other workout data. They
@@ -62,7 +81,8 @@ function Privacy() {
       <h2>Why, and on what legal basis</h2>
       <ul>
         <li>
-          To run your account and make the video you ask for (performance of our service to you, GDPR Art. 6(1)(b)).
+          To run your account, make the video you ask for and give you the Premium you bought (performance of our
+          service to you, GDPR Art. 6(1)(b)).
         </li>
         <li>
           To read your Strava data, which you authorise on Strava&apos;s own consent screen (consent, Art. 6(1)(a)). You
@@ -76,6 +96,8 @@ function Privacy() {
       </p>
 
       <h2>Who else is involved</h2>
+      {/* TODO(owner) P5: confirm each provider's company name and role, and that you have accepted its data processing
+          agreement where it processes data for us (WorkOS, Convex, Vercel, RevenueCat). */}
       <ul>
         <li>
           <b>Strava</b> is the source of your Strava data and an independent controller. Strava may monitor and collect
@@ -91,19 +113,40 @@ function Privacy() {
           store&quot; and relays your requests to Strava without storing activity data.
         </li>
         <li>
-          <b>Vercel Inc.</b> hosts the endou website.
+          <b>Vercel Inc.</b> hosts the endou website. It sees standard request data, such as your IP address.
         </li>
+        <li>
+          <b>RevenueCat, Inc.</b> keeps the record of who has Premium, whichever store they bought it in. It receives
+          your endou user id, your purchases and technical data such as your device type, app version and IP address. It
+          receives no Strava data.
+        </li>
+        <li>
+          <b>Paddle</b> sells Premium on our website as the merchant of record. You give it your email address, payment
+          details and billing country or address; it processes them as an independent controller under{' '}
+          <a href="https://www.paddle.com/legal/privacy">Paddle&apos;s privacy policy</a>. It receives no Strava data.
+        </li>
+        <li>
+          <b>Apple</b> (App Store) and <b>Google</b> (Google Play) distribute the apps and sell Premium inside them.
+          They process your download and payment as independent controllers under their own privacy policies, and tell
+          RevenueCat about the purchase. They receive no Strava data from us.
+        </li>
+        {/* TODO(owner) P6: confirm the region of the production Convex deployment (this page says the US) and that each
+            US provider relies on Standard Contractual Clauses or the EU-US Data Privacy Framework for you. */}
         <li>Transfers to the US rely on the EU Standard Contractual Clauses.</li>
         <li>
           <b>OpenFreeMap</b> supplies map images. Your browser requests the map tiles for the area of your route, which
           shares your IP address and that area with them.
         </li>
         <li>
+          {/* TODO(owner) P7: this is true while the browser calls Open-Meteo directly. With the paid plan the key moves
+              to our server, and this item must change in the same release. */}
           <b>Open-Meteo</b> supplies the weather shown on stories of outdoor activities. Your browser sends them the
           activity&apos;s date and a point from the middle of the route rounded to about 1 km, which shares your IP
           address and that place with them. Turn off <b>Show weather</b> in the story options and nothing is sent.
         </li>
         <li>
+          {/* TODO(owner) P8: Google Fonts and Remotion are true today. Drop both items (here and in the terms) in the
+              release that moves stories to our own engine, which bundles its fonts. */}
           <b>Google Fonts</b> supplies the typefaces used in videos; your browser downloads them from Google, which sees
           your IP address.
         </li>
@@ -122,18 +165,25 @@ function Privacy() {
       <p>
         Activity data lives only in your browser while you make a video and is gone when you close the page. Your Strava
         connection, and the lap types you set, are kept until you disconnect, revoke endou on Strava or delete your
-        account; deleting an activity on Strava also deletes its lap types here. Your account and preferences are kept
-        until you delete your account. Hosting logs are kept for the providers&apos; standard retention periods.
+        account; deleting an activity on Strava also deletes its lap types here. Your account, preferences and Premium
+        status are kept until you delete your account. Apple, Google, Paddle and RevenueCat keep purchase records for as
+        long as their own policies and tax law require. Hosting logs are kept for the providers&apos; standard retention
+        periods.
       </p>
 
       <h2>Disconnecting and deletion</h2>
+      {/* TODO(owner) P9: "Strava also notifies us" is true only once Strava's webhook subscription points at the
+          production Convex deployment. Confirm with the check in docs/launch/domain.md, step 8. */}
+      {/* TODO(owner) P10: Delete account does not reach RevenueCat today (there is no integration yet). Confirm the
+          last sentence once it does, or handle those requests by hand. */}
       <p>
         Press <b>Disconnect Strava</b> in the account menu, or remove endou under{' '}
         <a href="https://www.strava.com/settings/apps">My Apps on Strava</a>. Either revokes our access and deletes your
         Strava connection (athlete id, name and tokens) straight away; your endou account stays. Strava also notifies us
         when you revoke access or delete an activity or account. <b>Delete account</b> in the account menu deletes your
         account, Strava connection and preferences here and at WorkOS. To request deletion, or a copy of anything we
-        hold about you, email {MAIL}. We act within 30 days and confirm in writing.
+        hold about you, email {MAIL}. We act within 30 days and confirm in writing. If you bought Premium, that includes
+        asking RevenueCat to delete what it holds about you.
       </p>
 
       <h2>Your rights</h2>
