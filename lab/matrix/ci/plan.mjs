@@ -16,7 +16,8 @@ const list = (file) =>
 const stories = list('lab/matrix/ci/stories.txt').map((l) => l.split(/\s+/)[0]);
 
 // macOS minutes cost 10× and every job boots a simulator, so a job takes as many stories as fit comfortably
-// under its timeout (about 10 minutes a story in `macos`, 2 in `capacitor-ios`). Chunks are kept even.
+// under its timeout (about 10 minutes a story in `macos`; all 12 in one `capacitor-ios` job ran past an hour).
+// Chunks are kept even.
 const chunks = (max) => {
   const n = Math.ceil(stories.length / max);
   const size = Math.ceil(stories.length / n);
@@ -40,7 +41,7 @@ if (has('all', 'mac')) {
 }
 if (has('all', 'mac', 'cap-ios')) {
   // The app's own checks (demo, sign-in, Strava) run once, in the first shard.
-  out['capacitor-ios'] = chunks(12).map((c, i) => ({ shard: i + 1, stories: c.join(' '), app: i ? 0 : 1 }));
+  out['capacitor-ios'] = chunks(4).map((c, i) => ({ shard: i + 1, stories: c.join(' '), app: i ? 0 : 1 }));
   expect(['ios-capacitor']);
 }
 // [android-34] is the Android 14 jobs alone: the emulator whose failures are all in known-limits.txt.
