@@ -14,6 +14,7 @@ import {
   type PremiumKey,
   type StoryPicks,
 } from '@endou/core/story/premium';
+import { Capacitor } from '@capacitor/core';
 import { useAction, useConvexAuth, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -133,7 +134,7 @@ function PremiumSheet({
     if (!open || !signedIn || store !== undefined) return;
     const load = premiumTest
       ? import('../lib/purchases/test').then(({ createTestStore }) =>
-          createTestStore(native ? 'app_store' : 'web', native),
+          createTestStore(native ? (Capacitor.getPlatform() === 'ios' ? 'app_store' : 'play_store') : 'web', native),
         )
       : storeFor({ id: user!.id, email: user!.email });
     void load.then(setStore, () => setStore(null));
