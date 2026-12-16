@@ -9,6 +9,10 @@
 // the closing card is up (`closing`); `storyScene` then adds both texts last in the draw list, fully opaque
 // and untransformed, so no effect, cover or template can fade, move or paint over them.
 //
+// - The map credit ("Map data from OpenStreetMap · © OpenMapTiles", SplitsStory's end title): on the closing card
+//   of every story that draws the street map, as the OpenStreetMap (ODbL) and OpenMapTiles (CC-BY) licences
+//   require. It comes in with the card (the frame's `mapCreditPose`), and is fully in on the closing frame.
+//
 // The weather (ui.tsx WeatherBadge) shares the credit's row (ui.tsx CreditRow) but may animate, so the story
 // draws it, from the layout `creditRow()` works out once.
 
@@ -20,7 +24,7 @@ import type { Node, Scene, Text } from '../drawlist';
 import { pathAbs } from '../pathAbs';
 import { BOX_MARGIN, face, measure, textBox } from '../text';
 import { entrance, type Pose } from './entrance';
-import { baseline, LEFT, LINE, RIGHT } from './css';
+import { baseline, LEFT, LINE, RIGHT, valueLine } from './css';
 import type { Kit } from './kit';
 
 /** The credit's small caps: the body's strong weight at 24 px, tracked 0.12 em, ink at 65%. */
@@ -85,6 +89,36 @@ export function sourceCredits(kit: Kit, activity: Activity): Text {
     y: top + baseline(faceId, 24, SOURCE_LINE),
     align: 'center',
   });
+}
+
+/** The map credit's two lines (SplitsStory's end title): its bottom edge sits this far above the frame's. */
+const MAP_CREDIT_BOTTOM = 380;
+const MAP_CREDIT_LINE = 40;
+export const MAP_CREDIT = [
+  'Map data from OpenStreetMap · © OpenMapTiles',
+  'openstreetmap.org/copyright · openmaptiles.org',
+];
+
+/**
+ * The map credit: two centred lines in the body face, 26 px and then 22 px on 40 px lines, ending 380 px above
+ * the bottom edge (SplitsStory's end title). The second line's smaller span sits lower in its line, which makes
+ * that line a little taller than 40 px. Returns the texts and the block's top (its entrance origin).
+ */
+export function mapCredits(kit: Kit): { nodes: Text[]; top: number; height: number } {
+  const faceId = kit.body('regular');
+  const second = valueLine(faceId, 26, faceId, 22, MAP_CREDIT_LINE);
+  const height = MAP_CREDIT_LINE + second.height;
+  const top = HEIGHT - MAP_CREDIT_BOTTOM - height;
+  const line = (text: string, size: number, fill: string, y: number) =>
+    textBox(text, { face: faceId, size, fill, left: LEFT, right: RIGHT, y, align: 'center' });
+  return {
+    nodes: [
+      line(MAP_CREDIT[0], 26, kit.dim(0.6), top + baseline(faceId, 26, MAP_CREDIT_LINE)),
+      line(MAP_CREDIT[1], 22, kit.dim(0.45), top + MAP_CREDIT_LINE + second.baseline),
+    ],
+    top,
+    height,
+  };
 }
 
 const ICONS = new Map<string, string>();
@@ -167,7 +201,11 @@ export type StoryFrame = {
   credit: CreditSlot;
   /** The closing card is up, so the source credits show. */
   closing: boolean;
+  /** How the map credit comes in with the card (a story with `mapCredit`); fully in when left out. */
+  mapCreditPose?: Pose;
 };
+
+const STILL: Pose = { opacity: 1, x: 0, y: 0, scale: 1, scaleY: 1, rotate: 0 };
 
 /**
  * A story as the engine plays it: the story's own frame function, with the credits added last on every
@@ -176,18 +214,37 @@ export type StoryFrame = {
 export function storyScene(
   kit: Kit,
   activity: Activity,
-  { frames, frame, faces = kit.faces }: { frames: number; frame: (f: number) => StoryFrame; faces?: string[] },
-): Scene & { storyFrame: (f: number) => StoryFrame } {
+  {
+    frames,
+    frame,
+    faces = kit.faces,
+    images,
+    mapCredit = false,
+  }: {
+    frames: number;
+    frame: (f: number) => StoryFrame;
+    faces?: string[];
+    /** The scene's images (Scene.images), e.g. the street map. */
+    images?: Scene['images'];
+    /** The story draws the street map: its closing card carries the map credit. */
+    mapCredit?: boolean;
+  },
+): Scene & { storyFrame: (f: number) => StoryFrame; mapCredit: boolean } {
+  const map = mapCredit ? mapCredits(kit) : null;
   return {
     width: WIDTH,
     height: HEIGHT,
     fps: FPS,
     frames,
     faces,
+    images,
+    mapCredit,
     storyFrame: frame,
     sceneAt(f) {
       const out = frame(f);
       const nodes = out.nodes.slice();
+      if (map && out.closing)
+        nodes.push(entrance(out.mapCreditPose ?? STILL, map.nodes, { left: LEFT, top: map.top, height: map.height }));
       const credit = deviceCredit(kit, activity, out.credit);
       if (credit) nodes.push(credit);
       if (out.closing) nodes.push(sourceCredits(kit, activity));
