@@ -11,6 +11,9 @@
 #   bench query  optional: theme=, demo=, effects=, weather=1, frames= (apps/bench/src/story.ts)
 #
 # LENGTHS=30,20,15,10,5 runs each length (default 30); each is labelled <story>-<length>s.
+# THEMES=track-paper,track-stadium runs each length in each of these themes (theme= in the query), labelled
+# <story>-<theme>-<length>s; THEMES=all runs every theme of the story's family. One build serves them all.
+# SKIP_BUILD=1 reuses <out>/dist from an earlier run.
 # HEADLESS_SHELL overrides the browser (default: Playwright's chrome-headless-shell, as stills.sh); HEADLESS_FLAGS
 # adds flags to it (a full Chrome needs --headless=new, and --no-sandbox on CI).
 # Remotion's side loads the theme's Google fonts, so the machine needs the network.
@@ -31,7 +34,13 @@ HS=${HEADLESS_SHELL:-"$HOME/Library/Caches/ms-playwright/chromium_headless_shell
 [ -x "$HS" ] || { echo "No headless shell at $HS (set HEADLESS_SHELL)" >&2; exit 1; }
 
 cd "$ROOT"
-(cd apps/bench && pnpm exec vp build --outDir "$OUT/dist" --emptyOutDir --logLevel warn)
+[ -n "${SKIP_BUILD:-}" ] && [ -d "$OUT/dist" ] || (cd apps/bench && pnpm exec vp build --outDir "$OUT/dist" --emptyOutDir --logLevel warn)
+if [ "${THEMES:-}" = all ]; then
+  THEMES=$(node --experimental-strip-types --no-warnings -e '
+const { STORIES } = await import(process.argv[1] + "/apps/bench/src/stories.ts");
+const { THEMES } = await import(process.argv[1] + "/packages/core/src/story/themes.ts");
+console.log(THEMES[STORIES[process.argv[2]].family].map((t) => t.id).join(","));' "$ROOT" "$STORY")
+fi
 
 node lab/matrix/server.mjs --root "$OUT/dist" --out "$OUT" --port "$PORT" > "$OUT/server.log" 2>&1 &
 SERVER=$!
@@ -41,14 +50,18 @@ for _ in $(seq 1 50); do
   sleep 0.2
 done
 
+THEMES=${THEMES:-_}
 STATUS=0
+for THEME in ${THEMES//,/ }; do
 for LENGTH in ${LENGTHS//,/ }; do
   LABEL="$STORY-${LENGTH}s"
+  [ "$THEME" != _ ] && LABEL="$STORY-$THEME-${LENGTH}s"
   rm -rf "$OUT/frames/$LABEL" "$OUT/compare/$LABEL"
   # run.mjs stops at the first "done" for the label, so earlier results for it must go.
   [ -f "$OUT/results.jsonl" ] && grep -v "\"label\":\"$LABEL\"" "$OUT/results.jsonl" > "$OUT/results.tmp" || true
   [ -f "$OUT/results.tmp" ] && mv "$OUT/results.tmp" "$OUT/results.jsonl"
   QUERY="engines=ours,remotion&tests=checks,stills&story=$STORY&length=$LENGTH${EXTRA:+&$EXTRA}"
+  [ "$THEME" != _ ] && QUERY="$QUERY&theme=$THEME"
   node lab/matrix/run.mjs --label "$LABEL" --out "$OUT" --port "$PORT" --timeout 300 --query "$QUERY" -- \
     "$HS" ${HEADLESS_FLAGS:-} --user-data-dir="$OUT/browser-profile-$PORT" --remote-debugging-port=$((PORT + 10000)) \
     --hide-scrollbars --autoplay-policy=no-user-gesture-required "{url}" 2>&1 | grep -E "^\[$LABEL\]" || true
@@ -64,6 +77,7 @@ if (c) console.log(`shell checks: ${c.ok ? "ok" : "FAILED"}`);
 ' "$OUT/results.jsonl" "$LABEL"
   echo "== $LABEL"
   node lab/matrix/compare.mjs "$OUT/frames/$LABEL" "$OUT/compare/$LABEL" --json "$OUT/compare/$LABEL/compare.json" || STATUS=1
+done
 done
 
 kill $SERVER 2>/dev/null || true

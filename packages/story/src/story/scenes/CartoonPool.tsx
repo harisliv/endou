@@ -4,6 +4,7 @@
 import { useMemo } from 'react';
 import { mix, type PoolDecor } from '@endou/core/story/themes';
 import { WIDTH } from '@endou/core/story/timeline';
+import { cartoonSwimmer, seeded } from '@endou/core/story/venues';
 import { svgDisplay, useTheme } from '../ui';
 
 const X0 = 72;
@@ -19,41 +20,7 @@ const COPING = 22;
 const LANES = 5;
 const LANE_W = (PX1 - PX0) / LANES;
 const SWIM_LANE = 2;
-/** Head-to-wall gap at a turn, in pixels. */
-const WALL_GAP = 46;
-/** Metres either side of the wall the flip turn takes. */
-const TURN_M = 0.9;
 const STROKE_FRAMES = 22;
-
-function seeded(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
-
-const smooth = (u: number) => {
-  const x = Math.min(1, Math.max(0, u));
-  return x * x * (3 - 2 * x);
-};
-
-/** Where the swimmer is and which way they face after `dist` metres; 0° faces up the screen. */
-function swimmer(dist: number, length: number) {
-  const along = ((dist % (2 * length)) + 2 * length) % (2 * length);
-  const run = PY1 - PY0 - WALL_GAP * 2;
-  const y =
-    along <= length ? PY1 - WALL_GAP - (along / length) * run : PY0 + WALL_GAP + ((along - length) / length) * run;
-  // The turn starts a little before each wall and finishes a little after.
-  const a = along < TURN_M ? along + 2 * length : along;
-  let rot = 0;
-  if (a >= length - TURN_M && a <= length + TURN_M) rot = 180 * smooth((a - (length - TURN_M)) / (2 * TURN_M));
-  else if (a > length + TURN_M && a < 2 * length - TURN_M) rot = 180;
-  else if (a >= 2 * length - TURN_M) rot = 180 + 180 * smooth((a - (2 * length - TURN_M)) / (2 * TURN_M));
-  // 0 swimming straight, 1 mid-tumble.
-  const turning = Math.sin(((rot % 180) * Math.PI) / 180);
-  return { y, rot, turning };
-}
 
 export function CartoonPool({
   frame,
@@ -70,7 +37,7 @@ export function CartoonPool({
   const pool = th.pool!;
   const R = 44;
   const corners = `M0 0H${W}V${H}H0Z M${R} 0H${W - R}A${R} ${R} 0 0 1 ${W} ${R}V${H - R}A${R} ${R} 0 0 1 ${W - R} ${H}H${R}A${R} ${R} 0 0 1 0 ${H - R}V${R}A${R} ${R} 0 0 1 ${R} 0Z`;
-  const s = swimmer(dist, length);
+  const s = cartoonSwimmer(dist, length);
   const sx = PX0 + LANE_W * (SWIM_LANE + 0.5);
 
   return (

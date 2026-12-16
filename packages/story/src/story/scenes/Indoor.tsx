@@ -3,76 +3,22 @@
 
 import { useMemo } from 'react';
 import { Easing, interpolate } from 'remotion';
-import type { Activity, Lap } from '@endou/core/model';
+import type { Lap } from '@endou/core/model';
+import {
+  lapMetric,
+  METRIC_UNIT,
+  niceStep,
+  rideMetric,
+  rideSeries,
+  seriesAt,
+  type RideMetric,
+  type Series,
+} from '@endou/core/story/ride';
 import { dim } from '@endou/core/story/themes';
 import { display, useTheme } from '../ui';
 import type { SceneBox } from './Track';
 
-export type RideMetric = 'watts' | 'speed' | 'hr';
-
-/** Power when a meter recorded it, else speed, else heart rate. */
-export function rideMetric(activity: Activity): RideMetric | null {
-  if (activity.points.some((p) => (p.watts ?? 0) > 0)) return 'watts';
-  if (activity.points.some((p) => p.speed > 0.5)) return 'speed';
-  if (activity.points.some((p) => p.hr !== null)) return 'hr';
-  return null;
-}
-
-export const METRIC_UNIT: Record<RideMetric, string> = { watts: 'W', speed: 'km/h', hr: 'bpm' };
-
-export function lapMetric(lap: Lap, metric: RideMetric | null): number | null {
-  if (metric === 'watts') return lap.avgWatts;
-  if (metric === 'speed') return lap.avgSpeed > 0 ? lap.avgSpeed * 3.6 : null;
-  if (metric === 'hr') return lap.avgHr;
-  return null;
-}
-
-function pointMetric(p: Activity['points'][number], metric: RideMetric): number | null {
-  if (metric === 'watts') return p.watts;
-  if (metric === 'speed') return p.speed * 3.6;
-  return p.hr;
-}
-
-export type Series = { t: number; v: number }[];
-
-/** The metric resampled evenly over [t0, t1], each sample averaged over its neighbourhood. */
-export function rideSeries(activity: Activity, metric: RideMetric, t0: number, t1: number, n = 260): Series {
-  const pts = activity.points;
-  const half = Math.max(8, (t1 - t0) / n);
-  const out: Series = [];
-  let k = 0;
-  for (let s = 0; s <= n; s++) {
-    const t = t0 + ((t1 - t0) * s) / n;
-    while (k < pts.length && pts[k].t < t - half) k++;
-    let sum = 0;
-    let cnt = 0;
-    for (let j = k; j < pts.length && pts[j].t <= t + half; j++) {
-      const v = pointMetric(pts[j], metric);
-      if (v !== null) {
-        sum += v;
-        cnt++;
-      }
-    }
-    if (cnt) out.push({ t, v: sum / cnt });
-  }
-  return out;
-}
-
-export function seriesAt(series: Series, t: number): number | null {
-  if (!series.length) return null;
-  let i = 0;
-  while (i < series.length - 1 && series[i + 1].t <= t) i++;
-  const a = series[i];
-  const b = series[Math.min(i + 1, series.length - 1)];
-  const f = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
-  return a.v + (b.v - a.v) * f;
-}
-
-function niceStep(max: number) {
-  const raw = max / 4;
-  const p = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) ?? raw;
-}
+export { lapMetric, METRIC_UNIT, rideMetric, rideSeries, seriesAt, type RideMetric, type Series };
 
 export function IndoorScene({
   box,
