@@ -8,7 +8,7 @@
 //   credits.ts   device and source credits, the weather row, and storyScene, which adds the credits
 //   entrance.ts  the totals effects (cardEntrances, entrance)
 //   card.ts      the totals card's head and stats row (cardHead, statsRow)
-//   route.ts     a route line in the theme's route style, and dashes cut into segments (routeStroke, dashPath)
+//   route.ts     a route line in the theme's route style, dashed with shapes.ts dashPath (routeStroke, withAlpha)
 //   checks.ts    the per-frame checks every story must pass (checkStory)
 //
 // The rules a story follows are in packages/engine/PORTING.md.

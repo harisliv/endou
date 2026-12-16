@@ -19,6 +19,7 @@
 //   (close to a Gaussian, in premultiplied alpha) and scaled back up.
 // - Text: glyph by glyph at the positions text.ts computes from the font files, each glyph in the face that has it
 //   (the text's face or its fallback, at the fallback's scale). A glyph whose file is not loaded is not painted.
+//   A halo (an outline in round joins, under the fill) is stroked glyph by glyph first.
 // - Images: the scene's images (images.ts) are acquired, decoded, before the backend is ready, so frame 0 never
 //   waits on one, drawn by id with drawImage, and released on dispose (the last release frees the pixels).
 
@@ -47,6 +48,17 @@ function makeCanvas(w: number, h: number, opts?: CanvasRenderingContext2DSetting
   const ctx = canvas.getContext('2d', opts);
   if (!ctx) throw new Error('2D canvas unavailable');
   return { canvas, ctx };
+}
+
+/**
+ * An SVG text baseline `y` in a group scaled by `scale`, moved to where Chrome lays it out: Blink places SVG
+ * text in the scaled space (y × scale, the translation still to come) as a LayoutUnit, 1/64 px cut toward
+ * zero. Measured in headless Chromium: with translate(0 -300.77) scale(.9644) a device baseline of 100.5112
+ * draws as 100, 100.5116 as 101; a canvas rounds both up. The 1e-6 keeps a cut that lands on .5 from
+ * slipping under it on the way back through the scale.
+ */
+export function svgBaseline(y: number, scale: number): number {
+  return (Math.trunc(y * scale * 64) / 64 + 1e-6) / scale;
 }
 
 function roundRectInto(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
@@ -654,7 +666,15 @@ export async function createBackend({
       case 'text': {
         const run = runOf(n);
         const x0 = textLeft(n, run);
-        boxAddRect(b, s, x0 - 0.3 * n.size, n.y - 1.2 * n.size, x0 + run.width + 0.3 * n.size, n.y + 0.45 * n.size);
+        const h = (n.halo?.width ?? 0) / 2;
+        boxAddRect(
+          b,
+          s,
+          x0 - 0.3 * n.size - h,
+          n.y - 1.2 * n.size - h,
+          x0 + run.width + 0.3 * n.size + h,
+          n.y + 0.45 * n.size + h,
+        );
         break;
       }
       case 'group': {
@@ -735,24 +755,31 @@ export async function createBackend({
 
   // ----- drawing -----
   /** Leaves one draw can cover, so a group's opacity can go straight onto it. Glyphs of a line don't overlap. */
-  const singleDraw = (n: Node) => (n.type === 'path' ? !(n.fill && n.stroke) : n.type !== 'group');
+  const singleDraw = (n: Node) =>
+    n.type === 'path' ? !(n.fill && n.stroke) : n.type === 'text' ? !n.halo : n.type !== 'group';
 
-  function drawText(t: Target, n: Text) {
+  function drawText(t: Target, n: Text, s: number) {
     const run = runOf(n);
     const c = t.ctx;
     setFill(t, n.fill);
     const x0 = textLeft(n, run);
+    const y = n.svg ? svgBaseline(n.y, M[s * 6 + 3]) : n.y;
     // A character no bundled face has, or whose file is not loaded, is never painted: the browser would draw
-    // it in a system face.
-    for (let i = 0; i < run.glyphs.length; i++) {
-      const file = run.files[i];
-      if (!file || !fileLoaded(file)) continue;
-      const font = run.fonts[i];
-      if (t.st.font !== font) {
-        c.font = font;
-        t.st.font = font;
+    // it in a system face. The halo goes under every glyph first.
+    const passes = n.halo ? (['halo', 'fill'] as const) : (['fill'] as const);
+    for (const pass of passes) {
+      if (pass === 'halo') setStroke(t, n.halo!.paint, n.halo!.width, 'round', 'round');
+      for (let i = 0; i < run.glyphs.length; i++) {
+        const file = run.files[i];
+        if (!file || !fileLoaded(file) || run.glyphs[i] === ' ') continue;
+        const font = run.fonts[i];
+        if (t.st.font !== font) {
+          c.font = font;
+          t.st.font = font;
+        }
+        if (pass === 'halo') c.strokeText(run.glyphs[i], x0 + run.xs[i], y);
+        else c.fillText(run.glyphs[i], x0 + run.xs[i], y);
       }
-      c.fillText(run.glyphs[i], x0 + run.xs[i], n.y);
     }
   }
 
@@ -783,7 +810,7 @@ export async function createBackend({
         break;
       }
       case 'text':
-        drawText(t, n);
+        drawText(t, n, s);
         break;
       case 'image': {
         const img = images[n.id];

@@ -62,6 +62,17 @@ export type Text = {
   align?: 'left' | 'center' | 'right';
   tracking?: number;
   box?: [left: number, right: number];
+  /**
+   * An outline `width` px wide round every glyph, with round joins, painted before the fill: a halo in the
+   * background colour so text reads over the lines under it (SVG stroke on text).
+   */
+  halo?: { paint: Paint; width: number };
+  /**
+   * The baseline lands where Chrome puts an SVG `<text>` y: in the group's scaled space (y × scale, before
+   * the group's translation) on a 1/64 px grid, cut toward zero. Remotion draws SVG through Chrome's SVG
+   * image path, so an SVG label's baseline can round half a pixel off a plain canvas one.
+   */
+  svg?: boolean;
 };
 
 /**

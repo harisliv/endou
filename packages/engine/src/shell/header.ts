@@ -10,6 +10,7 @@ import type { Node, Paint } from '../drawlist';
 import { fadePanel } from './backdrop';
 import { BOX_MARGIN, face, measure } from '../text';
 import { creditRow, type CreditSlot } from './credits';
+import type { Pose } from './entrance';
 import { baseline, LEFT, RIGHT } from './css';
 import type { Kit } from './kit';
 import { caps, capsWidth, displayText } from './type';
@@ -47,6 +48,9 @@ export type HeaderOptions = {
    */
   clockSample: string;
 };
+
+/** A pose that is not moving: only its opacity changes. */
+const STILL: Pose = { opacity: 1, x: 0, y: 0, scale: 1, scaleY: 1, rotate: 0 };
 
 /** A box wide enough for `width` px of text, from text.ts's point of view (it keeps BOX_MARGIN free). */
 const room = (width: number) => width / (1 - BOX_MARGIN) + 1;
@@ -90,18 +94,32 @@ export function storyHeader(kit: Kit, activity: Activity, o: HeaderOptions) {
       label,
       labelFill = t.ink,
       labelIn = 1,
+      labelRise = 18,
       clock,
+      clockIn = 1,
+      captionIn = 1,
+      weatherIn = 1,
     }: {
       label: string;
       labelFill?: Paint;
+      /** How far the label has come in, 0..1: its opacity, and it rises `labelRise` px as it does. */
       labelIn?: number;
+      labelRise?: number;
       clock: string;
+      /** The clock's opacity. */
+      clockIn?: number;
+      /** The caption and date's opacity. */
+      captionIn?: number;
+      /** The weather's opacity; the credit beside it never fades. */
+      weatherIn?: number;
     }): { nodes: Node[]; credit: CreditSlot } {
+      const fadeIn = (n: Node, a: number): Node[] =>
+        a >= 1 ? [n] : a > 0 ? [{ type: 'group', opacity: a, children: [n] }] : [];
       const nodes: Node[] = [
-        ...still,
+        ...still.flatMap((n) => (n.type === 'text' ? fadeIn(n, captionIn) : [n])),
         {
           type: 'group',
-          y: (1 - labelIn) * 18,
+          y: (1 - labelIn) * labelRise,
           opacity: labelIn,
           children: [
             displayText(kit, label, {
@@ -114,16 +132,19 @@ export function storyHeader(kit: Kit, activity: Activity, o: HeaderOptions) {
             }),
           ],
         },
-        displayText(kit, clock, {
-          weight: 'bold',
-          px: HEADER.clockPx,
-          left: clockLeft,
-          right: RIGHT,
-          y: rowBase,
-          align: 'right',
-        }),
+        ...fadeIn(
+          displayText(kit, clock, {
+            weight: 'bold',
+            px: HEADER.clockPx,
+            left: clockLeft,
+            right: RIGHT,
+            y: rowBase,
+            align: 'right',
+          }),
+          clockIn,
+        ),
       ];
-      const credit = row.draw(HEADER.creditTop);
+      const credit = row.draw(HEADER.creditTop, weatherIn < 1 ? { ...STILL, opacity: weatherIn } : undefined);
       nodes.push(...credit.nodes);
       return { nodes, credit: credit.credit };
     },
