@@ -649,6 +649,8 @@ async function drawBasemap(
   ctx.lineJoin = 'round';
   ctx.fillStyle = colors.land;
   ctx.fillRect(0, 0, width, height);
+  // The land as painted, for a faded map's clear ground (landToAlpha).
+  const land = fade ? ctx.getImageData(0, 0, 1, 1).data : null;
   for (const [fill, path] of fills) {
     ctx.fillStyle = colors[fill];
     ctx.fill(path);
@@ -713,12 +715,44 @@ async function drawBasemap(
     }
   }
 
-  if (fade) applyFade(ctx, width, height, fade);
+  if (fade && land) {
+    landToAlpha(ctx, width, height, land);
+    applyFade(ctx, width, height, fade);
+  }
   // Only a faded map needs alpha; a JPEG of a full city map is a tenth of the PNG and decodes faster.
   const image = fade ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.9);
   // Give the pixels back now: WebKit caps the memory all canvases hold, and frees a dropped one only when it collects it.
   canvas.width = canvas.height = 0;
   return { image, water, features };
+}
+
+/**
+ * A faded map lies on the theme's own backdrop (its colour, gradient and pattern), never on a box of land colour:
+ * the land goes clear, and every other pixel becomes its colour over the land at the least opacity that paints it
+ * (each channel's step away from the land, out of the room that channel has). Over the land colour the map looks
+ * exactly as drawn, so a theme whose background is close to its map's land keeps its look; over an orange or a
+ * gradient the streets, water and parks keep their contrast instead of sitting in a dark rectangle.
+ */
+function landToAlpha(ctx: CanvasRenderingContext2D, width: number, height: number, land: Uint8ClampedArray) {
+  const image = ctx.getImageData(0, 0, width, height);
+  const d = image.data;
+  const [lr, lg, lb] = [land[0], land[1], land[2]];
+  const step = (c: number, l: number) => (c > l ? (c - l) / (255 - l) : c < l ? (l - c) / l : 0);
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    const a = Math.max(step(r, lr), step(g, lg), step(b, lb));
+    if (a < 1 / 255) {
+      d[i + 3] = 0;
+      continue;
+    }
+    d[i] = lr + (r - lr) / a;
+    d[i + 1] = lg + (g - lg) / a;
+    d[i + 2] = lb + (b - lb) / a;
+    d[i + 3] = a * d[i + 3];
+  }
+  ctx.putImageData(image, 0, 0);
 }
 
 /** Keeps the map opaque inside the box and fades it to transparent over `feather` pixels beyond it. */

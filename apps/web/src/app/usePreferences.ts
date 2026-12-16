@@ -3,6 +3,7 @@
 
 import { validEffects } from '@endou/core/story/effects';
 import { validMapNames } from '@endou/core/story/mapNames';
+import { validRunStory } from '@endou/core/story/splitRun';
 import { STORY_LENGTHS } from '@endou/core/story/timeline';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { useEffect, useRef, useState } from 'react';
@@ -38,6 +39,8 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
       weather: remote.weather ?? latest.current.weather,
       // And one saved before map names existed keeps the browser's.
       mapNames: remote.mapNames ? validMapNames(remote.mapNames) : latest.current.mapNames,
+      // And one saved before the run story choice existed keeps the browser's.
+      runStory: remote.runStory ? validRunStory(remote.runStory) : latest.current.runStory,
     };
     latest.current = next;
     setPrefsState(next);
@@ -58,6 +61,7 @@ export function usePreferences(enabled: boolean): [Preferences, SetPreferences] 
         effects: p.effects,
         weather: p.weather,
         mapNames: p.mapNames,
+        runStory: p.runStory,
       });
   };
   return [prefs, setPrefs];

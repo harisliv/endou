@@ -7,7 +7,7 @@
 name: app check
 on:
   push:
-    branches: [app/spa, build/launch, main]
+    branches: [app/spa, build/launch, main, 'story/**']
     paths:
       - 'apps/web/**'
       - 'packages/**'

@@ -11,7 +11,9 @@
 //   - a lap view (track, treadmill, pool, indoor): the lap story in the view's venue (stories/lap.ts);
 //   - a route with a `layout: 'map'` theme: the street-map splits story (stories/splits.ts);
 //   - any other route theme, or any route theme with the 3D switch on (the caller gives it `layout: 'wire'`):
-//     the route pieces or the wireframe (stories/pieces.ts).
+//     the route pieces or the wireframe (stories/pieces.ts);
+//   - a run's route with the Split by split story picked (`runStory`): that story, in any run theme, whatever
+//     its layout or the 3D switch (stories/splitBySplit.ts).
 // Without tiles (offline, or slower than map.ts's timeout) a route story draws on the theme's background, as the
 // ports do; the request needs nothing different.
 
@@ -20,6 +22,7 @@ import type { Activity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { StoryEffects } from '@endou/core/story/effects';
 import type { LapScene } from '@endou/core/story/lapTimeline';
+import type { RunStory } from '@endou/core/story/splitRun';
 import type { MapNames } from '@endou/core/story/mapNames';
 import { mapColors, type Theme } from '@endou/core/story/themes';
 import { endFrame, pacing, type StoryLength } from '@endou/core/story/timeline';
@@ -30,10 +33,11 @@ import type { LoadedMap, MapOptions } from './map';
 import { kitFaces } from './shell/kit';
 import { lapScene } from './stories/lap';
 import { piecesMapOptions, piecesScene, piecesTotalsStart, type RouteDraw } from './stories/pieces';
+import { splitBySplitMapOptions, splitBySplitScene, splitBySplitTotalsStart } from './stories/splitBySplit';
 import { splitsMapOptions, splitsScene } from './stories/splits';
 import { loadMetrics } from './text';
 
-export type { RouteDraw };
+export type { RouteDraw, RunStory };
 
 /** How much of the place a map story names: the city, the neighbourhood, or none. */
 export type AreaLevel = 'city' | 'neighbourhood' | 'hidden';
@@ -63,9 +67,11 @@ export type StoryRequest = {
   poolLength: number;
   areaLevel: AreaLevel;
   trimMeters: number;
+  /** A run's route story; today's pieces when left out. */
+  runStory?: RunStory;
 };
 
-export type StoryKind = 'laps' | 'splits' | 'pieces';
+export type StoryKind = 'laps' | 'splits' | 'pieces' | 'splitBySplit';
 
 export type Story = {
   scene: Scene;
@@ -79,8 +85,12 @@ export type Story = {
   map: LoadedMap | null;
 };
 
-export const storyKind = (r: Pick<StoryRequest, 'view' | 'theme'>): StoryKind =>
-  r.view !== 'route' ? 'laps' : r.theme.layout === 'map' ? 'splits' : 'pieces';
+/** Whether a request gets Split by split: picked, a run's route, a run theme. */
+export const splitBySplitStory = (r: Pick<StoryRequest, 'view' | 'theme' | 'activity' | 'runStory'>) =>
+  r.view === 'route' && r.runStory === 'splitBySplit' && r.theme.family === 'run' && r.activity.legs[0]?.kind === 'run';
+
+export const storyKind = (r: Pick<StoryRequest, 'view' | 'theme' | 'activity' | 'runStory'>): StoryKind =>
+  r.view !== 'route' ? 'laps' : splitBySplitStory(r) ? 'splitBySplit' : r.theme.layout === 'map' ? 'splits' : 'pieces';
 
 /** The route pieces of a workout split by lap: its groups of reps land, on a map fitted to its main laps. */
 export const workoutStory = (r: Pick<StoryRequest, 'activity' | 'theme' | 'splitBy' | 'routeDraw'>) =>
@@ -96,6 +106,8 @@ export function storyMapOptions(r: StoryRequest): MapOptions | null {
       return splitsMapOptions(r.theme, { areaLevel, trimMeters });
     case 'pieces':
       return piecesMapOptions(r.activity, r.theme, { areaLevel, trimMeters, splitBy: r.splitBy, draw: r.routeDraw });
+    case 'splitBySplit':
+      return splitBySplitMapOptions(r.theme, { areaLevel, trimMeters });
   }
 }
 
@@ -107,6 +119,7 @@ export function storyMapOptions(r: StoryRequest): MapOptions | null {
 export function mapKey(r: StoryRequest): string | null {
   const kind = storyKind(r);
   if (kind === 'laps') return null;
+  if (kind === 'splitBySplit') return JSON.stringify([kind, mapColors(r.theme), r.areaLevel, r.trimMeters]);
   return JSON.stringify([
     r.theme.layout,
     mapColors(r.theme),
@@ -147,6 +160,10 @@ export function makeStory(r: StoryRequest, map: LoadedMap | null): Story {
   if (kind === 'splits') {
     const scene = splitsScene({ ...common, map: map.map, mapImage: map.image, splitBy: r.splitBy });
     return { scene, kind, length: r.length, totalsFrame: Math.max(0, pacing(r.length).outroEnd), closingFrame, map };
+  }
+  if (kind === 'splitBySplit') {
+    const scene = splitBySplitScene({ ...common, map: map.map, mapImage: map.image, splitBy: r.splitBy });
+    return { scene, kind, length: r.length, totalsFrame: splitBySplitTotalsStart(r.length), closingFrame, map };
   }
   const props = { ...common, map: map.map, mapImage: map.image, splitBy: r.splitBy, draw: r.routeDraw };
   const scene = piecesScene({ ...props, mapNames: r.mapNames });

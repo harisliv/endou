@@ -9,6 +9,7 @@ import { legActivity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { EffectSection } from '@endou/core/story/effects';
 import { reachMeters, type MapNames } from '@endou/core/story/mapNames';
+import type { RunStory } from '@endou/core/story/splitRun';
 import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } from '@endou/core/story/favorites';
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
@@ -159,13 +160,26 @@ export function useStory(
       effects: prefs.effects,
       weather,
       mapNames: prefs.mapNames,
+      runStory: prefs.runStory,
       splitBy: options.splitBy,
       routeDraw: options.routeDraw,
       poolLength: options.poolLength,
       areaLevel: options.areaLevel,
       trimMeters: options.trimMeters,
     };
-  }, [activity, routeActivity, scene, theme, prefs.length, prefs.effects, prefs.mapNames, options, maxHr, weather]);
+  }, [
+    activity,
+    routeActivity,
+    scene,
+    theme,
+    prefs.length,
+    prefs.effects,
+    prefs.mapNames,
+    prefs.runStory,
+    options,
+    maxHr,
+    weather,
+  ]);
 
   // Only route stories need a map. Themes with the same layout and map colours share one, so a theme change often
   // needs no rebuild. The tiles never fail the story: without them it draws on the theme's background.
@@ -256,6 +270,9 @@ export function useStory(
     mapNames: prefs.mapNames,
     reachMeters: (reach: MapNames['reach']) => (routeActivity ? reachMeters(routeActivity.points, reach) : null),
     setMapNames: (change: Partial<MapNames>) => setPrefs((p) => ({ ...p, mapNames: { ...p.mapNames, ...change } })),
+    /** Which story a run's route plays as. */
+    runStory: prefs.runStory,
+    setRunStory: (runStory: RunStory) => setPrefs((p) => ({ ...p, runStory })),
 
     /** The favorites that fit this activity. */
     matches,
