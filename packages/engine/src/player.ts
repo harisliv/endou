@@ -17,6 +17,7 @@ export async function createPlayer(
     faces: scene.faces,
     canvas,
     resolution,
+    images: scene.images,
   });
   let frame = -1;
   let playing = false;

@@ -166,53 +166,56 @@ function Splits({ activity, map, splitBy, showHr, length }: Omit<SplitsStoryProp
         })}
       </AbsoluteFill>
 
-      <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, opacity: mapIn }}>
-        <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
-          <path d={basePath} {...routeStroke} stroke={badge} strokeOpacity={0.85} strokeWidth={14} />
-          <path d={basePath} {...routeStroke} stroke={t.ink} strokeOpacity={0.2} strokeWidth={5} />
-          {splitPaths.map((d, k) => {
-            if (!d) return null;
-            // In a steps story each split flashes as it lands.
-            const landing = p.beat === 'steps' && k === state.index && state.phase === 'draw';
-            const flash = landing
-              ? interpolate(state.sinceStart, [6, 18], [0.7, 0], {
-                  extrapolateLeft: 'clamp',
-                  extrapolateRight: 'clamp',
-                })
-              : 0;
-            return <RouteStroke key={`c${k}`} d={d} color={colors[k]} width={9} flash={flash} scaleFree />;
-          })}
-        </g>
-        {markers.map((m) =>
-          started && (m.split < state.index || finished) ? (
-            <g key={m.split}>
-              <circle
-                cx={m.x * view.s + view.tx}
-                cy={m.y * view.s + view.ty}
-                r={m.label.length > 2 ? 15 : 13}
-                fill={t.ink}
-                stroke={badge}
-                strokeWidth={2}
-              />
-              <text
-                x={m.x * view.s + view.tx}
-                y={m.y * view.s + view.ty + 6}
-                textAnchor="middle"
-                {...svgDisplay(t, 'bold', 17)}
-                fill={t.bg}
-              >
-                {m.label}
-              </text>
-            </g>
-          ) : null,
-        )}
-        {dot && started && !finished && p.beat === 'full' && (
-          <g>
-            <circle cx={dot[0]} cy={dot[1]} r={36} fill={colors[state.index]} opacity={0.18} />
-            <circle cx={dot[0]} cy={dot[1]} r={12} fill={colors[state.index]} stroke={t.ink} strokeWidth={4} />
+      {/* The opacity sits on a div: Remotion's web renderer draws an <svg>'s own inline opacity twice. */}
+      <AbsoluteFill style={{ opacity: mapIn }}>
+        <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
+          <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
+            <path d={basePath} {...routeStroke} stroke={badge} strokeOpacity={0.85} strokeWidth={14} />
+            <path d={basePath} {...routeStroke} stroke={t.ink} strokeOpacity={0.2} strokeWidth={5} />
+            {splitPaths.map((d, k) => {
+              if (!d) return null;
+              // In a steps story each split flashes as it lands.
+              const landing = p.beat === 'steps' && k === state.index && state.phase === 'draw';
+              const flash = landing
+                ? interpolate(state.sinceStart, [6, 18], [0.7, 0], {
+                    extrapolateLeft: 'clamp',
+                    extrapolateRight: 'clamp',
+                  })
+                : 0;
+              return <RouteStroke key={`c${k}`} d={d} color={colors[k]} width={9} flash={flash} scaleFree />;
+            })}
           </g>
-        )}
-      </svg>
+          {markers.map((m) =>
+            started && (m.split < state.index || finished) ? (
+              <g key={m.split}>
+                <circle
+                  cx={m.x * view.s + view.tx}
+                  cy={m.y * view.s + view.ty}
+                  r={m.label.length > 2 ? 15 : 13}
+                  fill={t.ink}
+                  stroke={badge}
+                  strokeWidth={2}
+                />
+                <text
+                  x={m.x * view.s + view.tx}
+                  y={m.y * view.s + view.ty + 6}
+                  textAnchor="middle"
+                  {...svgDisplay(t, 'bold', 17)}
+                  fill={t.bg}
+                >
+                  {m.label}
+                </text>
+              </g>
+            ) : null,
+          )}
+          {dot && started && !finished && p.beat === 'full' && (
+            <g>
+              <circle cx={dot[0]} cy={dot[1]} r={36} fill={colors[state.index]} opacity={0.18} />
+              <circle cx={dot[0]} cy={dot[1]} r={12} fill={colors[state.index]} stroke={t.ink} strokeWidth={4} />
+            </g>
+          )}
+        </svg>
+      </AbsoluteFill>
 
       <TopPanel
         activity={activity}
@@ -586,44 +589,46 @@ function Totals({
           {fastestPace.unit}
         </span>
       </div>
-      <svg width={chartW} height={head + chartH + 40} style={{ marginTop: 16, opacity: appear(22).opacity }}>
-        {splits.map((s, k) => {
-          const grow = countUp(22 + k * stagger);
-          const h = (relSpeeds[k] === null ? 0.12 : 0.3 + 0.7 * relSpeeds[k]!) * chartH * grow;
-          const bx = k * (barW + gap);
-          const top = head + chartH - h;
-          const pace = formatPace(kind, s.speed);
-          const labelIn = interpolate(grow, [0.6, 1], [0, 1], { extrapolateLeft: 'clamp' });
-          return (
-            <g key={k}>
-              <rect x={bx} y={top} width={barW} height={h} rx={Math.min(6, barW / 3)} fill={colors[k]} />
-              {!s.rest && (
-                <PaceLabel
-                  mode={paceLabels}
-                  pace={pace}
-                  unitInline={splits.length <= UNIT_INLINE_MAX}
-                  sidewaysSize={sidewaysSize}
-                  x={bx}
-                  width={barW}
-                  top={top}
-                  opacity={labelIn}
-                />
-              )}
-              {(k + 1) % labelEvery === 0 && (
-                <text
-                  x={bx + barW / 2}
-                  y={head + chartH + 32}
-                  textAnchor="middle"
-                  {...svgDisplay(t, 'medium', 24)}
-                  fill={dim(t, 0.55)}
-                >
-                  {s.rest ? 'R' : s.label.replace(/^(KM|LAP) /, '')}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+      <div style={{ marginTop: 16, opacity: appear(22).opacity }}>
+        <svg width={chartW} height={head + chartH + 40}>
+          {splits.map((s, k) => {
+            const grow = countUp(22 + k * stagger);
+            const h = (relSpeeds[k] === null ? 0.12 : 0.3 + 0.7 * relSpeeds[k]!) * chartH * grow;
+            const bx = k * (barW + gap);
+            const top = head + chartH - h;
+            const pace = formatPace(kind, s.speed);
+            const labelIn = interpolate(grow, [0.6, 1], [0, 1], { extrapolateLeft: 'clamp' });
+            return (
+              <g key={k}>
+                <rect x={bx} y={top} width={barW} height={h} rx={Math.min(6, barW / 3)} fill={colors[k]} />
+                {!s.rest && (
+                  <PaceLabel
+                    mode={paceLabels}
+                    pace={pace}
+                    unitInline={splits.length <= UNIT_INLINE_MAX}
+                    sidewaysSize={sidewaysSize}
+                    x={bx}
+                    width={barW}
+                    top={top}
+                    opacity={labelIn}
+                  />
+                )}
+                {(k + 1) % labelEvery === 0 && (
+                  <text
+                    x={bx + barW / 2}
+                    y={head + chartH + 32}
+                    textAnchor="middle"
+                    {...svgDisplay(t, 'medium', 24)}
+                    fill={dim(t, 0.55)}
+                  >
+                    {s.rest ? 'R' : s.label.replace(/^(KM|LAP) /, '')}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
 
       {/* End title crediting the map data and the tile schema, as the OpenStreetMap (ODbL) and OpenMapTiles (CC-BY) licences require. */}
       <div

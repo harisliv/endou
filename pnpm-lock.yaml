@@ -440,13 +440,13 @@ importers:
       '@endou/core':
         specifier: workspace:*
         version: link:../core
+      '@endou/story':
+        specifier: workspace:*
+        version: link:../story
       mediabunny:
         specifier: 1.56.1
         version: 1.56.1
     devDependencies:
-      '@endou/story':
-        specifier: workspace:*
-        version: link:../story
       fontkit:
         specifier: 'catalog:'
         version: 3.0.0

@@ -8,6 +8,7 @@
 //   credits.ts   device and source credits, the weather row, and storyScene, which adds the credits
 //   entrance.ts  the totals effects (cardEntrances, entrance)
 //   card.ts      the totals card's head and stats row (cardHead, statsRow)
+//   route.ts     a route line in the theme's route style, and dashes cut into segments (routeStroke, dashPath)
 //   checks.ts    the per-frame checks every story must pass (checkStory)
 //
 // The rules a story follows are in packages/engine/PORTING.md.
@@ -22,6 +23,7 @@ export * from './shell/header';
 export * from './shell/credits';
 export * from './shell/entrance';
 export * from './shell/card';
+export * from './shell/route';
 export * from './shell/checks';
 
 /** The frame Image export renders: the closing card, the same at every length (core timeline endFrame). */

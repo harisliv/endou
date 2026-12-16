@@ -3,14 +3,18 @@
 //
 //   story=lapTrack            a key of STORIES (stories.ts); default lapTrack
 //   theme=track-paper         a theme id in the story's family; default the family's first theme
-//   demo=Track Tuesday 8×400  a demo activity's name; default the story's own
+//   demo=Track Tuesday 8×400  a demo activity's name; default the story's own. Names joined with + make one
+//                             activity of them (a race: demo=Triathlon swim+Triathlon ride+Triathlon run)
+//   leg=2                     a race's leg, cut out with legActivity (the route stories draw one leg)
+//   theme=run-street-map      as above
+//   tiles=off                 the map stories: no tiles, as with no network (the story without its map)
 //   length=30                 30, 20, 15, 10 or 5
 //   effects=slide,rise        the laps and totals effects (packages/core/src/story/effects.ts)
 //   weather=1                 the demo weather under the title (outdoor stories)
 //   frames=20,150,899         the frames the stills test renders; default checkFrames(length)
 
 import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
-import type { Activity } from '@endou/core/model';
+import { legActivity, type Activity } from '@endou/core/model';
 import { DEFAULT_EFFECTS, validEffects, type StoryEffects } from '@endou/core/story/effects';
 import { THEMES, themeFor, type Theme } from '@endou/core/story/themes';
 import { pacing, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
@@ -68,10 +72,17 @@ export async function storyInput(): Promise<StoryInput> {
   if (!entry) throw new Error(`No story "${STORY_KEY}"; there are: ${STORY_KEYS.join(', ')}`);
   const demo = params.get('demo') ?? entry.demo;
   const { activities } = await demoActivities();
-  const summary = activities.find((a) => a.name === demo);
-  if (!summary) throw new Error(`No demo activity "${demo}"`);
-  const activity = buildActivity([{ summary, streams: await demoStreams(summary.id) }]);
-  const themeId = params.get('theme');
+  const parts = await Promise.all(
+    demo.split('+').map(async (name) => {
+      const summary = activities.find((a) => a.name === name);
+      if (!summary) throw new Error(`No demo activity "${name}"`);
+      return { summary, streams: await demoStreams(summary.id) };
+    }),
+  );
+  const grouped = buildActivity(parts);
+  const leg = params.get('leg');
+  const activity = leg === null ? grouped : legActivity(grouped, Number(leg));
+  const themeId = params.get('theme') ?? entry.theme ?? null;
   if (themeId && !THEMES[entry.family].some((t) => t.id === themeId))
     throw new Error(`No theme "${themeId}" in the ${entry.family} family`);
   const [laps, totals] = (params.get('effects') ?? '').split(',');
@@ -103,6 +114,8 @@ export type EngineRunner = {
     host: HTMLElement,
     seconds: number,
   ): Promise<{ fps: number; shown: number; seconds: number; detail?: unknown }>;
+  /** What building the story found, for the report (how its map came, its raster's size). */
+  detail?: Record<string, unknown>;
   /** Ours only: the shell's per-frame checks (text in its box, credits on every frame). */
   checks?(): { ok: boolean; problems: string[]; examples: string[] };
   /** Ours only: every face file and fallback run paints at the layout's widths here (fonts.ts). */

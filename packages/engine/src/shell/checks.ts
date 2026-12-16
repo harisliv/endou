@@ -5,9 +5,9 @@
 
 import type { Activity } from '@endou/core/model';
 import { HEIGHT, WIDTH } from '@endou/core/story/timeline';
-import { textNodes, type Node, type Scene, type Text } from '../drawlist';
+import { textNodes, type Image, type Node, type Scene, type Text } from '../drawlist';
 import { textExtent } from '../text';
-import { deviceCreditText } from './credits';
+import { deviceCreditText, MAP_CREDIT } from './credits';
 
 /** How many numbers in a draw list are NaN or infinite (a bad division never reaches a canvas). */
 export function nonFinite(nodes: Node[]): number {
@@ -20,6 +20,15 @@ export function nonFinite(nodes: Node[]): number {
   };
   walk(nodes);
   return bad;
+}
+
+/** Every image node in a list, with groups walked. */
+export function imageNodes(nodes: Node[], out: Image[] = []): Image[] {
+  for (const n of nodes) {
+    if (n.type === 'image') out.push(n);
+    else if (n.type === 'group') imageNodes(n.children, out);
+  }
+  return out;
 }
 
 /** Texts that leave the box their layout promised (half a pixel of rounding allowed). */
@@ -90,6 +99,9 @@ export function checkStory(
       if (accentedCaps(n.text))
         note('capitals keep Greek accents (use upper())', `frame ${f}: "${n.text}" is in capitals with accents`);
     }
+    for (const n of imageNodes(nodes))
+      if (!scene.images?.[n.id])
+        note('images the scene does not list', `frame ${f}: image "${n.id}" is not in scene.images`);
     for (const n of overflows(nodes)) {
       const [x0, x1] = textExtent(n);
       note(
@@ -104,6 +116,19 @@ export function checkStory(
       if (!found) note('frames miss the device credit', `frame ${f}: no "${credit}" at the end of the draw list`);
       else if (!inFrame(found)) note('frames put the device credit off screen', `frame ${f}: the credit is off screen`);
     }
+  }
+  if (closing >= 0 && (scene as { mapCredit?: boolean }).mapCredit) {
+    // The map credit, whole and at full strength: no faded group on the way to either line.
+    const lines: string[] = [];
+    const walk = (ns: Node[]) => {
+      for (const n of ns) {
+        if (n.type === 'text') lines.push(n.text);
+        else if (n.type === 'group' && (n.opacity ?? 1) >= 1) walk(n.children);
+      }
+    };
+    walk(scene.sceneAt(closing));
+    if (!MAP_CREDIT.every((t) => lines.includes(t)))
+      note('closing cards miss the map credit', `frame ${closing}: no "${MAP_CREDIT[0]}" at full strength`);
   }
   if (closing >= 0) {
     const last = scene.sceneAt(closing).at(-1);

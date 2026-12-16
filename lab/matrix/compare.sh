@@ -15,7 +15,8 @@
 # <story>-<theme>-<length>s; THEMES=all runs every theme of the story's family. One build serves them all.
 # SKIP_BUILD=1 reuses <out>/dist from an earlier run.
 # HEADLESS_SHELL overrides the browser (default: Playwright's chrome-headless-shell, as stills.sh); HEADLESS_FLAGS
-# adds flags to it (a full Chrome needs --headless=new, and --no-sandbox on CI).
+# adds flags to it (a full Chrome needs --headless=new, and --no-sandbox on CI), split on spaces, so a flag whose
+# value has spaces (--host-resolver-rules) cannot go through it: call lab/matrix/run.mjs directly for that.
 # Remotion's side loads the theme's Google fonts, so the machine needs the network.
 set -euo pipefail
 
