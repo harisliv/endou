@@ -1,8 +1,9 @@
-# Runs one story on Remotion and on our engine across the browsers and devices in
+# Runs every story on Remotion and on our engine across the browsers and devices in
 # docs/plans/2026-11-video-engine.md §8. Free runners only. The repository is private, so macOS minutes
 # cost 10× and Windows 2×: the expensive jobs run only when the commit message asks for them.
 #
 #   [win] [mac] [android]   one platform      [all]  those three
+#   [android-34]            only the Android 14 emulator jobs (the bare targets and the Capacitor app)
 #   [models]                lists Firebase Test Lab's phones (free)
 #   [phones-virtual]        Test Lab virtual devices in lab/matrix/ci/phones-virtual.txt (10 runs a day)
 #   [phones]                Test Lab real phones in lab/matrix/ci/phones.txt (5 runs a day)
@@ -13,13 +14,17 @@
 #   [phones-cap]            Test Lab real phones in lab/matrix/ci/phones.txt with the Capacitor bench APK
 #                           (cap-bench-testlab.apk) instead of the bare shell; counts against the 5 runs a day
 #
-# Every target runs every story in lab/matrix/ci/stories.txt (labels <target>~<story>). The compare job runs
-# on every push: each story at every length on our engine and on Remotion in headless Chrome, diffed by
-# lab/matrix/compare.mjs, with the side-by-side PNGs as an artifact.
+# Every target runs every story in lab/matrix/ci/stories.txt (labels <target>~<story>), split into jobs by
+# lab/matrix/ci/plan.mjs: one job per story on Windows and on each emulator, a few stories per job on macOS
+# (10× minutes, and a simulator boots in every job), and one session per real device with the whole list.
+# The gate job at the end posts the target × story table and fails the run when a test of ours failed or
+# never reported, except what lab/matrix/ci/known-limits.txt allows. Remotion is the reference and is not judged.
+# The compare job runs on every push: each story at every length on our engine and on Remotion in headless
+# Chrome, diffed by lab/matrix/compare.mjs, with the side-by-side PNGs as an artifact.
 name: engine matrix
 on:
   push:
-    branches: [feat/html-css-video-engine, 'engine/**', build/launch, app/capacitor]
+    branches: [feat/html-css-video-engine, 'engine/**', 'ci/**', build/launch, app/capacitor]
     paths:
       - 'apps/bench/**'
       - 'apps/mobile/**'
@@ -44,11 +49,29 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      windows: ${{ steps.plan.outputs.windows }}
+      macos: ${{ steps.plan.outputs.macos }}
+      android: ${{ steps.plan.outputs.android }}
+      capacitor-ios: ${{ steps.plan.outputs.capacitor-ios }}
+      capacitor-android: ${{ steps.plan.outputs.capacitor-android }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: What this run tests
+        id: plan
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          node lab/matrix/ci/plan.mjs expected.json > plan.txt
+          tee -a "$GITHUB_OUTPUT" < plan.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: expected.json
+          retention-days: 7
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -75,7 +98,7 @@ jobs:
           mkdir -p build/bench-emulator build/bench-testlab
           cp -R apps/bench/dist/. build/bench-emulator/ && cp -R apps/bench/dist/. build/bench-testlab/
           node lab/capacitor/run-json.mjs "auto=1&label=android{android}-capacitor&server=http://localhost:8799&tests=$TESTS&preview=8" > build/bench-emulator/run.json
-          node lab/capacitor/run-json.mjs "auto=1&label=phone-{model}-capacitor&file=1&exit=1&tests=$TESTS&preview=8" > build/bench-testlab/run.json
+          node lab/capacitor/run-json.mjs "auto=1&label=phone-{model}-capacitor&file=1&exit=1&engines=ours&tests=$TESTS&preview=4&limit=120" > build/bench-testlab/run.json
           lab/capacitor/build-android.sh ../../build/bench-emulator cap-bench.apk
           lab/capacitor/build-android.sh ../../build/bench-testlab cap-bench-testlab.apk testlab
       - uses: actions/upload-artifact@v4
@@ -138,9 +161,13 @@ jobs:
 
   windows:
     needs: build
-    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[win]')
+    if: needs.build.outputs.windows != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.windows) }}
     runs-on: windows-latest
-    timeout-minutes: 55
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -149,19 +176,25 @@ jobs:
           path: dist
       - name: Chrome, Edge, Firefox
         shell: bash
+        env:
+          STORIES: ${{ matrix.story }}
         run: bash lab/matrix/ci/windows.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-windows
+          name: results-windows-${{ matrix.story }}
           path: out
           retention-days: 3
 
   macos:
     needs: build
-    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[mac]')
+    if: needs.build.outputs.macos != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.macos) }}
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -169,23 +202,25 @@ jobs:
           name: bench-dist
           path: dist
       - name: Safari, Chrome, Firefox, iOS simulator (Safari and the shell)
+        env:
+          STORIES: ${{ matrix.stories }}
         run: bash lab/matrix/ci/macos.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-macos
+          name: results-macos-${{ matrix.shard }}
           path: out
           retention-days: 3
 
   android:
     needs: build
-    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[android]')
+    if: needs.build.outputs.android != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
+        include: ${{ fromJSON(needs.build.outputs.android) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -202,6 +237,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Chrome and the bare WebView shell on an emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STORIES: ${{ matrix.story }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -215,7 +252,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-android-${{ matrix.api }}
+          name: results-android-${{ matrix.api }}-${{ matrix.story }}
           path: out
           retention-days: 3
 
@@ -223,9 +260,13 @@ jobs:
   # redirect against a mock OAuth server, and the engine bench inside the same shell (capacitor-ios.sh).
   capacitor-ios:
     needs: build
-    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[mac]') || contains(github.event.head_commit.message, '[cap-ios]')
+    if: needs.build.outputs.capacitor-ios != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.build.outputs.capacitor-ios) }}
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -244,24 +285,27 @@ jobs:
       - name: Xcode
         run: xcodebuild -version && xcrun simctl list runtimes
       - name: The Capacitor app and bench on the iOS simulator
+        env:
+          STORIES: ${{ matrix.stories }}
+          APP_CHECKS: ${{ matrix.app }}
         run: bash lab/matrix/ci/capacitor-ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-capacitor-ios
+          name: results-capacitor-ios-${{ matrix.shard }}
           path: out
           retention-days: 7
 
   # The same on the Android emulator, with the APKs from the build job (capacitor-android.sh).
   capacitor-android:
     needs: build
-    if: contains(github.event.head_commit.message, '[all]') || contains(github.event.head_commit.message, '[android]') || contains(github.event.head_commit.message, '[cap-android]')
+    if: needs.build.outputs.capacitor-android != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
+        include: ${{ fromJSON(needs.build.outputs.capacitor-android) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -287,11 +331,11 @@ jobs:
           disk-size: 6000M
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
-          script: bash lab/matrix/ci/capacitor-android.sh ${{ matrix.api }}
+          script: bash lab/matrix/ci/capacitor-android.sh ${{ matrix.api }} ${{ matrix.story }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-capacitor-android-${{ matrix.api }}
+          name: results-capacitor-android-${{ matrix.api }}-${{ matrix.story }}
           path: out
           retention-days: 7
 
@@ -450,22 +494,43 @@ jobs:
           path: out
           retention-days: 3
 
-  summary:
+  # The run's verdict: one target × story table, red when anything of ours failed or never reported. The
+  # detailed tables and the look comparisons (summary.mjs) are in the summary artifact.
+  gate:
     needs: [build, windows, macos, android, capacitor-ios, capacitor-android, phones, browserstack]
     if: always() && !cancelled() && needs.build.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v4
         with:
+          name: plan
+          path: plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: bench-dist
+          path: bench-dist
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
           path: collected
-      - name: One table
+      - name: Details and look comparisons
         run: |
-          node lab/matrix/summary.mjs --out summary --dist collected/bench-dist --ref mac-chrome $(ls -d collected/results-* 2>/dev/null) > /dev/null || true
-          cat summary/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          mkdir -p collected
+          node lab/matrix/summary.mjs --out summary --dist bench-dist --ref mac-chrome collected > /dev/null || echo "::warning::summary.mjs failed; the gate below does not depend on it"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: summary
           path: summary
           retention-days: 7
+      - name: Did our engine pass?
+        run: |
+          status=0
+          node lab/matrix/gate.mjs --expected plan/expected.json --known lab/matrix/ci/known-limits.txt --out gate.md collected || status=$?
+          [ -f gate.md ] && cat gate.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status

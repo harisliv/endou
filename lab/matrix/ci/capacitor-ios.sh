@@ -4,6 +4,7 @@
 #   2. /native-lab signs in, restores the session on a fresh launch, signs out, and opens Connect Strava (custom
 #      scheme, then the https universal link) against lab/capacitor/mock-oauth.mjs;
 #   3. the same app shell with the engine bench (apps/bench/dist) in place of the web app runs the bench.
+# STORIES="name name" runs only those in 3 (one shard of the matrix), and APP_CHECKS=0 skips 1 and 2.
 # Needs `pnpm install`, apps/web/dist (VITE_VERCEL_ENV=preview) and apps/bench/dist. Locally: UDID=<device> OUT=out.
 set -u
 OUT="${OUT:-out}"
@@ -58,7 +59,9 @@ node "$ROOT/lab/capacitor/mock-oauth.mjs" --out "$OUT" >"$OUT/mock-oauth.log" 2>
 MOCK_PID=$!
 
 # ---------- 1 and 2: the app ----------
-if build ../web/dist && xcrun simctl install "$UDID" "$APP"; then
+if [ "${APP_CHECKS:-1}" = 0 ]; then
+  log "the app's own checks run in another shard"
+elif build ../web/dist && xcrun simctl install "$UDID" "$APP"; then
   log "app built and installed ($(du -sh "$APP" | cut -f1))"
   launch "endou://$DOMAIN/?demo"
   sleep 20

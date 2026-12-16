@@ -181,8 +181,11 @@ The design directions harness is separate: `lab/matrix/stills.sh <direction> <ou
 Add the story to `lab/matrix/ci/stories.txt` (`<name> <bench query>`). Every push to `engine/**`,
 `build/launch` or the engine branch runs the `compare` job (every story, every length, Linux Chrome) and
 uploads the side-by-side images. Commit tags add real browsers: `[win]`, `[android]`, `[mac]` (10× minutes; the
-orchestrator spends `[mac]`, `[phones]`, `[bs]`, `[all]`). Each target runs every story as `<target>~<name>`;
-the summary compares each with `mac-chrome~<name>` and Remotion vs ours with the same tolerance.
+orchestrator spends `[mac]`, `[phones]`, `[bs]`, `[all]`). Each target runs every story as `<target>~<name>`,
+one job per story on Windows and the emulators (`lab/matrix/ci/plan.mjs`), so a new line needs nothing else.
+The `gate` job posts the target × story table and fails the run when anything of ours failed or never
+reported; failures that are the test environment's and not ours go in `lab/matrix/ci/known-limits.txt`. The
+`summary` artifact compares each with `mac-chrome~<name>` and Remotion vs ours with the same tolerance.
 
 ## Known differences by design
 

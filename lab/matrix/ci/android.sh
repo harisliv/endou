@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Inside the Android emulator job: Chrome, then the bare WebView shell (lab/android-shell).
+# Inside one Android emulator job: Chrome, then the bare WebView shell (lab/android-shell), for the stories
+# named in STORIES (the workflow gives each job one; unset runs all of stories.txt).
 #   android.sh <api level>
 set -u
 API="$1"
@@ -28,13 +29,18 @@ if adb shell pm list packages | grep -q com.android.chrome; then
   # Skip Chrome's welcome screens.
   adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
   adb shell am set-debug-app --persistent com.android.chrome
+  # Chrome's first launch on a fresh emulator loads the page and then hangs, whatever the story. That launch
+  # is spent here, before anything is measured, and what it reported is thrown away.
+  node lab/matrix/run.mjs --label warmup --out "$OUT" --timeout 90 --query 'engines=ours&tests=startup' -- adb shell "am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d '{url}'"
+  adb shell am force-stop com.android.chrome
+  rm -rf "$OUT/results.jsonl" "$OUT/frames/warmup"
   for i in "${!STORY_NAMES[@]}"; do
     S=${STORY_NAMES[$i]}
     node lab/matrix/run.mjs --label "android-$API-chrome~$S" --out "$OUT" --timeout 720 --adb-match 'chrome' --query "${STORY_QUERIES[$i]}&$QUERY" -- adb shell "am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d '{url}'"
     adb exec-out screencap -p > "$OUT/android-$API-chrome~$S.png" || true
     adb shell am force-stop com.android.chrome
-    # Chrome that never opened the page (API 34's emulator image) would time out on every story and the job
-    # with it: skip the rest, and say so.
+    # Chrome that never opened the page would time out on every story and the job with it: skip the rest, and
+    # say so. The gate fails the stories that are missing.
     if ! grep -qF "\"label\":\"android-$API-chrome~$S\"" "$OUT/results.jsonl" 2>/dev/null; then
       echo "Chrome never reported from the bench page (android-$API-chrome~$S): its other stories are skipped" | tee -a "$OUT/android-$API-setup.txt"
       break
