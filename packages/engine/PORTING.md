@@ -58,12 +58,12 @@ return the card's slot as `credit`.
 | `shell/entrance.ts` | `cardEntrances()` with every totals effect (rise, pop, stamp, slide, unfold, fade), `entrance()` (CSS transform-origin semantics) | cardEntrances, useCardEntrances, poseStyle |
 | `shell/card.ts` | `cardHead()` (caption, moving time, credit row), `statsRow()` (Stat, space-between) | LapTotals/SplitsTotals top, Stat |
 | `shell/checks.ts` | `checkStory()`: the checks every story passes on every frame | |
+| `shell/route.ts` | `routeStroke()`: a route path in the theme's route style (solid, glow, outline, dashed, double, chunky, marker), the landing flash, `unit` for non-scaling strokes; `dashPath()`, `withAlpha()` | RouteStroke |
 
 `closingFrame(length)` is the frame Image export renders (core `endFrame`), the same card at every length.
 
-Not in the shell yet: `RouteStroke` (the route styles: glow, outline, dashed, double, chunky, marker). Pieces and
-Splits both need it; whoever needs it first ports it as `shell/route.ts`. The draw list has no dashes: cut dashed
-lines into segments (lapTrack's `dashedLine`), and no blur on strokes outside a group's `blur`.
+The draw list has no dashes: cut dashed lines into segments (`dashPath`, or lapTrack's `dashedLine` for a
+straight one), and no blur on strokes outside a group's `blur`.
 
 ## Rules
 
