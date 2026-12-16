@@ -22,6 +22,11 @@ test('links that open the app lead to an in-app route, and only ours', () => {
   expect(routeForLink('endou://evil.example/?demo', D)).toBeNull();
   expect(routeForLink(`other://${D}/`, D)).toBeNull();
   expect(routeForLink('not a url', D)).toBeNull();
+  // Scheme and host compare like URLs do, whatever their case.
+  expect(routeForLink(`ENDOU://${D.toUpperCase()}/native-lab?step=x`, D)).toBe('/native-lab?step=x');
+  // An endou:// link to the https-only App Link path stays on that path.
+  expect(routeForLink(`endou://${D}/auth/strava/app-callback?code=a`, D)).toBe('/auth/strava/app-callback?code=a');
+  expect(routeForLink(`https://user@${D}.evil.example/`, D)).toBeNull();
 });
 
 test('a Strava sheet result keeps its parameters for the callback route', () => {

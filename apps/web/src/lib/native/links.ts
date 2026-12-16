@@ -21,18 +21,18 @@ export const appStravaRedirect = (domain = SITE_DOMAIN) => appLink('/auth/strava
  * does: it only means something to the sign-in sheet that is waiting for it.
  */
 export function routeForLink(link: string, domain = SITE_DOMAIN): string | null {
+  const app = `${APP_SCHEME}://`;
+  const fromApp = link.slice(0, app.length).toLowerCase() === app;
   let url: URL;
   try {
-    url = new URL(link);
+    // Read endou:// links as https: WebViews before Chrome 130 (Android 14's built-in one is 113) give a
+    // custom scheme no host or path, so endou://<domain>/<path> would match nothing there.
+    url = new URL(fromApp ? `https://${link.slice(app.length)}` : link);
   } catch {
     return null;
   }
-  const ours = (url.protocol === `${APP_SCHEME}:` || url.protocol === 'https:') && url.hostname === domain;
-  if (!ours) return null;
-  const path =
-    url.protocol === 'https:' && url.pathname === '/auth/strava/app-callback'
-      ? '/auth/strava/callback'
-      : url.pathname || '/';
+  if ((!fromApp && url.protocol !== 'https:') || url.hostname !== domain) return null;
+  const path = !fromApp && url.pathname === '/auth/strava/app-callback' ? '/auth/strava/callback' : url.pathname || '/';
   if (path === '/auth/callback') return null;
   if (!path.startsWith('/') || path.startsWith('//')) return null;
   return path + url.search;
