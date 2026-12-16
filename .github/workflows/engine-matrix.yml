@@ -19,7 +19,7 @@
 name: engine matrix
 on:
   push:
-    branches: [feat/html-css-video-engine, 'engine/**', build/launch, app/capacitor]
+    branches: [feat/html-css-video-engine, 'engine/**', build/launch, app/capacitor, app/payments]
     paths:
       - 'apps/bench/**'
       - 'apps/mobile/**'

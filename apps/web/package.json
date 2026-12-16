@@ -20,6 +20,8 @@
     "@endou/core": "workspace:*",
     "@endou/story": "workspace:*",
     "@remotion/player": "4.0.534",
+    "@revenuecat/purchases-capacitor": "catalog:",
+    "@revenuecat/purchases-js": "catalog:",
     "@tanstack/react-router": "1.170.45",
     "@workos-inc/authkit-js": "0.20.5",
     "class-variance-authority": "catalog:",

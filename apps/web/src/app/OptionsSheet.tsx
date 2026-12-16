@@ -19,6 +19,7 @@ import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Picked } from './feed';
+import { usePremium } from './premium';
 import type { Flow } from './StoryWizard';
 import type { StoryState } from './useStory';
 
@@ -410,12 +411,20 @@ export function WeatherRows({ s }: { s: StoryState }) {
 }
 
 /** One dropdown per story section: how the laps land on the map, and how the totals card builds. */
+/** Only the route pieces land one by one; the map, wireframe, whole route and lap stories draw their own way. */
+export const lapsLand = (s: StoryState) =>
+  s.story?.kind === 'pieces' && s.theme?.layout === 'pieces' && s.options.routeDraw === 'splits';
+
 export function AnimationRows({ s }: { s: StoryState }) {
-  const items = (effects: Effect[]) => effects.map((e) => ({ value: e.id, label: `${e.label} · ${effectSeconds(e)}` }));
+  const premium = usePremium();
+  const items = (effects: Effect[]) =>
+    effects.map((e) => ({
+      value: e.id,
+      label: `${e.label} · ${effectSeconds(e)}${premium.isLocked({ kind: 'effect', section: e.section, id: e.id }) ? ' · Premium' : ''}`,
+    }));
   return (
     <>
-      {/* Only the route pieces land one by one; the map, wireframe, whole route and lap stories draw their own way. */}
-      {s.story?.kind === 'pieces' && s.theme?.layout === 'pieces' && s.options.routeDraw === 'splits' && (
+      {lapsLand(s) && (
         <Row label="Laps appear">
           <Choice value={s.effects.laps} onChange={(v) => s.setEffect('laps', v)} items={items(LAP_EFFECTS)} />
         </Row>

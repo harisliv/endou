@@ -18,6 +18,7 @@ import { Dialog, DialogClose, DialogPortal, DialogTitle } from '@/components/ui/
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { FAMILY_LABEL } from '@endou/core/story/select';
 import { Icon } from './icons';
+import { PremiumTag, usePremium } from './premium';
 
 /** Sample text per family, so a card reads like the story it will make. */
 const SAMPLE: Record<ThemeFamily, { title: string; value: string; unit: string; rest: string }> = {
@@ -111,6 +112,8 @@ function ThemeCard({ theme: t, selected, onPick }: { theme: Theme; selected: boo
     if (visible) loadThemeFonts(t).catch(() => {});
   }, [visible, t]);
 
+  const premium = usePremium();
+  const locked = premium.isLocked({ kind: 'theme', family: t.family, id: t.id });
   const sample = SAMPLE[t.family];
   const { look, type } = describeTheme(t);
   const font = FONTS[t.font];
@@ -126,6 +129,7 @@ function ThemeCard({ theme: t, selected, onPick }: { theme: Theme; selected: boo
       onClick={onPick}
     >
       <div className="theme-swatch" style={swatchStyle(t)}>
+        {locked && <PremiumTag className="absolute top-2 right-2 z-10" />}
         <span
           className="theme-title"
           style={{ fontFamily: displayFamily(t), fontWeight: font.heavy, fontSize: `${13 * font.scale}cqw` }}
@@ -341,6 +345,7 @@ export function ThemePicker({
   const [open, setOpen] = useState(false);
   const list = THEMES[family];
   const i = list.findIndex((t) => t.id === theme.id);
+  const premium = usePremium();
   const step = (d: number) => onChange(list[(i + d + list.length) % list.length]);
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -362,6 +367,7 @@ export function ThemePicker({
         onClick={() => setOpen(true)}
       >
         <span className="truncate">{theme.name}</span>
+        {premium.isLocked({ kind: 'theme', family, id: theme.id }) && <PremiumTag className="flex-none" />}
         <Icon name="grid" className="size-3 flex-none" />
       </button>
       <button

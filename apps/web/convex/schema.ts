@@ -32,6 +32,18 @@ export const favorite = v.object({
   }),
 });
 
+/** The user's Premium entitlement (`premium` in RevenueCat), whichever store it was bought in. */
+export const premium = v.object({
+  active: v.boolean(),
+  /** RevenueCat's store name: app_store, play_store, paddle, promotional… */
+  store: v.optional(v.string()),
+  productId: v.optional(v.string()),
+  /** When it was bought, ms. */
+  since: v.optional(v.number()),
+  /** When RevenueCat was read, ms: an older read never overwrites a newer one. */
+  checkedAt: v.number(),
+});
+
 // Nothing from Strava's activities is ever stored: no lists, streams, laps or track points.
 // Strava data lives only in the user's browser (7-day cache limit, shown only to that user).
 // The one exception is what the athlete enters about an activity: its lap roles, by activity id.
@@ -41,6 +53,11 @@ export default defineSchema({
     email: v.string(),
     name: v.optional(v.string()),
     createdAt: v.number(),
+    /**
+     * Premium, as RevenueCat last reported it (convex/premium.ts). Only the RevenueCat webhook and the
+     * refresh action write it, both after reading RevenueCat's REST API; the client never sets it.
+     */
+    premium: v.optional(premium),
   }).index('by_workos', ['workosUserId']),
 
   stravaConnections: defineTable({

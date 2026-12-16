@@ -56,6 +56,15 @@ the PKCE verifier.
 native share sheet opens on it. iOS: Save Video (into Photos, `NSPhotoLibraryAddUsageDescription`) or
 Instagram. Android: Photos, Files or Instagram through the app's FileProvider, so no storage permission.
 
+## Premium: RevenueCat's plugin
+
+`@revenuecat/purchases-capacitor` (StoreKit on iOS, Play Billing on Android) sells the one-time Premium unlock and
+offers Restore Purchases; `apps/web/src/lib/purchases/native.ts` drives it with the WorkOS user id as RevenueCat's
+app user id. Convex holds the flag, set from RevenueCat's webhook (`docs/launch/payments.md`). CI calls the plugin
+from `/native-lab?step=premium` and screenshots the sheet (`?demo&premium-test&premium-sheet`, a pretend store).
+Before a real sandbox purchase: the In-App Purchase capability in Xcode, the product in each store, and the
+`VITE_REVENUECAT_APPLE_KEY` / `VITE_REVENUECAT_GOOGLE_KEY` public keys in `apps/web/.env.local` at build time.
+
 ## Build and run
 
 ```bash

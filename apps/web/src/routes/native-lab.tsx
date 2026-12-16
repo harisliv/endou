@@ -3,7 +3,7 @@
 // CI opens it with a link: endou://<domain>/native-lab?step=signin&mock=http://localhost:8790
 
 import { createFileRoute, notFound } from '@tanstack/react-router';
-import { CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 import { createAppAuth, jwtExpiry, REFRESH_KEY } from '../lib/native/appAuth';
 import { openStravaInApp } from '../lib/native/app';
@@ -73,6 +73,34 @@ async function run(step: string, mock: string, say: (l: Line) => Promise<void>) 
       ok: result.result === 'connected' && (sent as Line | null)?.state === 'state-lab',
       route,
       completeConnect: sent,
+    });
+  } else if (step === 'premium') {
+    // The RevenueCat plugin is in the app and answers over the bridge. A made-up key: configure and the app user
+    // id work offline; offerings come back as RevenueCat's own error (invalid key), which still proves the native
+    // half ran. Purchases need the owner's RevenueCat project (docs/launch/payments.md).
+    const { Purchases } = await import('@revenuecat/purchases-capacitor');
+    const ios = Capacitor.getPlatform() === 'ios';
+    const before = (await Purchases.isConfigured()).isConfigured;
+    await Purchases.configure({ apiKey: ios ? 'appl_ci_not_a_key' : 'goog_ci_not_a_key', appUserID: 'user_lab' });
+    const after = (await Purchases.isConfigured()).isConfigured;
+    const appUserID = (await Purchases.getAppUserID()).appUserID;
+    const offerings = await Promise.race([
+      Purchases.getOfferings().then(
+        (o) => ({ answered: true, current: o.current?.identifier ?? null }),
+        (e: unknown) => ({
+          answered: true,
+          code: (e as { code?: string })?.code,
+          error: String((e as Error)?.message ?? e),
+        }),
+      ),
+      new Promise<Line>((ok) => setTimeout(() => ok({ answered: false }), 20_000)),
+    ]);
+    await say({
+      test: 'premium-plugin',
+      ok: !before && after && appUserID === 'user_lab' && offerings.answered === true,
+      platform: Capacitor.getPlatform(),
+      appUserID,
+      offerings,
     });
   } else if (step === 'strava-https') {
     // The alternative: an https universal link / App Link on the callback domain. Needs the domain's
