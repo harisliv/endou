@@ -57,6 +57,10 @@ const PARSED = Object.fromEntries(SUBSETS.map((s) => [s, parseRange(RANGES[s])])
 /** One subset file: its characters (in its range only), their advances, its kerning and line metrics. */
 function readFile(file, subset, kerning = true) {
   const font = fontkit.openSync(join(dir, file));
+  // A feature may list a lookup more than once (Inter's DFLT kern feature lists each twice). HarfBuzz, and so
+  // every browser, applies a lookup once per feature; fontkit applies it as often as it is listed, which
+  // doubled the kerning of digit and punctuation pairs (they take the DFLT script). One of each, as HarfBuzz.
+  for (const f of font.GPOS?.featureList ?? []) f.feature.lookupListIndexes = [...new Set(f.feature.lookupListIndexes)];
   const os2 = font['OS/2'];
   // The line metrics a browser uses: OS/2 typo metrics when the font asks for them, else hhea.
   const typo = !!os2?.fsSelection?.useTypoMetrics;
