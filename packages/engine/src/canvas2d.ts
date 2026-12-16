@@ -4,7 +4,10 @@
 // rectangles are always our own arcs.
 //
 //   createBackend({ width, height, faces, canvas?, resolution? })
-//     → { canvas, draw(nodes), readPixels(), checks, layers(), dispose() }
+//     → { canvas, prepare(nodes), draw(nodes), readPixels(), checks, checkLines(), layers(), dispose() }
+//
+// `prepare(nodes)` loads the font files a draw list's texts need beyond the faces' Latin (Greek, Latin Extended,
+// the fallback faces: fonts.ts); it returns null when they are all there, else a promise to await before `draw`.
 //
 // How it draws (carried over from lab/shared/canvas2d.js, where it was measured):
 // - Transforms live in our own matrix stack and go to the canvas with setTransform(), and repeated draws
@@ -14,11 +17,22 @@
 //   full-size canvases pooled by nesting depth; each use clears and composites only the group's bounds.
 // - Blur: the group is drawn at 1/1 to 1/16 size into a small CPU canvas, box-blurred three times in JS
 //   (close to a Gaussian, in premultiplied alpha) and scaled back up.
-// - Text: glyph by glyph at the positions text.ts computes from the font files.
+// - Text: glyph by glyph at the positions text.ts computes from the font files, each glyph in the face that has it
+//   (the text's face or its fallback, at the fallback's scale). A glyph whose file is not loaded is not painted.
 
 import type { Clip, Group, Node, Paint, Text } from './drawlist';
-import { face, glyphRun, measure } from './text';
-import { cssFamily, fontString, loadFaces } from './fonts';
+import { face, faceRuns, glyphRun, measure } from './text';
+import {
+  cssFamily,
+  fileLoaded,
+  fileOf,
+  filesFor,
+  fontString,
+  loadFaces,
+  loadFiles,
+  type FileKey,
+  type Subset,
+} from './fonts';
 
 const BLEND = { normal: 'source-over', screen: 'screen', multiply: 'multiply', plus: 'lighter' } as const;
 
@@ -255,32 +269,67 @@ function checkColors() {
   return d[0] > 240 && Math.abs(d[3] - 128) <= 2 && d[4] > 240 && Math.abs(d[7] - 128) <= 2;
 }
 
-const FONT_SAMPLE = 'Track 0123456789 km AVG';
+/**
+ * A sample line per subset, in that subset's characters only (no spaces: a space is in the Latin file, which a
+ * fallback face may not have loaded), so the browser can only measure it with the file being checked.
+ */
+const FONT_SAMPLE: Record<Subset, string> = {
+  latin: 'Track 0123456789 km AVG',
+  greek: 'ΠρωινότρέξιμοΘΕΣΣΑΛΟΝΙΚΗΆγιοςΔημήτριος',
+  'latin-ext': 'ŁĄĘŚŹŻłąęśźżČŘŠŽčřšžŐőŰűŞşĞğ',
+};
+
+export type FaceCheck = { loaded: boolean; widthError: number };
 
 /**
- * Per face: did it load, and how far the browser's own width for a sample line is from ours, as a
- * share of the width. The layout never uses the browser's number; this only proves the metrics file
- * describes the font the browser paints with.
+ * Per face file: did it load, and how far the browser's own width for a sample line is from ours, as a share of
+ * the width. The layout never uses the browser's number; this only proves the metrics file describes the font
+ * the browser paints with. Keyed by face id for a face's Latin file, `<id>|<subset>` for its other files.
  */
-function checkFaces(ids: string[]) {
+function checkFaceFiles(keys: FileKey[]) {
   const c = probe(1, 1);
-  const out: Record<string, { loaded: boolean; widthError: number }> = {};
-  for (const id of ids) {
+  const out: Record<string, FaceCheck> = {};
+  for (const key of keys) {
+    const [id, subset] = key.split('|') as [string, Subset];
     const f = face(id);
+    const sample = Array.from(FONT_SAMPLE[subset])
+      .filter((ch) => f.advance.has(ch))
+      .join('');
+    if (!sample) continue;
     c.font = fontString(id, 100);
-    const painted = c.measureText(FONT_SAMPLE).width;
+    const painted = c.measureText(sample).width;
     // What the browser paints with when a family is missing: a loaded face must not measure like it,
     // unless it measures exactly like our own numbers (a fallback as wide as the face is not a miss).
     c.font = fontString(id, 100).replace(cssFamily(id), '"endou-no-such-face"');
-    const missing = c.measureText(FONT_SAMPLE).width;
-    const ours = measure(f, FONT_SAMPLE, 100);
+    const missing = c.measureText(sample).width;
+    const ours = measure(f, sample, 100);
     const widthError = Math.abs(painted - ours) / ours;
-    out[id] = {
-      loaded: document.fonts.check(fontString(id, 100)) && (Math.abs(painted - missing) > 1 || widthError < 0.005),
+    out[subset === 'latin' ? id : key] = {
+      loaded:
+        document.fonts.check(fontString(id, 100), sample) && (Math.abs(painted - missing) > 1 || widthError < 0.005),
       widthError: +widthError.toFixed(4),
     };
   }
   return out;
+}
+
+export type LineCheck = { face: string; text: string; runs: number; widthError: number };
+
+/**
+ * A line set in `id` as the layout measures it (each run in the face that paints it: text.ts `faceRuns`) against
+ * the browser's widths of the same runs, each in its own face and size. Every file the line needs must be loaded.
+ */
+function checkLine(id: string, text: string): LineCheck {
+  const c = probe(1, 1);
+  const f = face(id);
+  const runs = faceRuns(f, text);
+  let painted = 0;
+  for (const r of runs) {
+    c.font = fontString(r.face, 100 * r.scale);
+    painted += c.measureText(r.text).width;
+  }
+  const ours = measure(f, text, 100);
+  return { face: id, text, runs: runs.length, widthError: +(Math.abs(painted - ours) / ours).toFixed(4) };
 }
 
 // ---------- the backend ----------
@@ -339,7 +388,7 @@ export async function createBackend({
   if (!mainCtx) throw new Error('2D canvas unavailable');
 
   const checks = {
-    faces: checkFaces(faceIds),
+    faces: checkFaceFiles(faceIds.map((id) => `${id}|latin` as FileKey)),
     blends: checkBlends(),
     roundClip: checkRoundClip(),
     colors: checkColors(),
@@ -496,24 +545,40 @@ export async function createBackend({
   }
   const pathBounds = (e: PathEntry, d: string) => e.b ?? (e.b = parseBounds(d));
 
-  type Run = ReturnType<typeof glyphRun> & { font: string };
+  /** A text's glyphs with, per glyph, the font string to paint it with and its file (null: never painted). */
+  type Run = ReturnType<typeof glyphRun> & { fonts: string[]; files: (FileKey | null)[] };
   const runs = new Map<string, Run>();
   const fontStrings = new Map<string, string>();
+  const fontFor = (id: string, size: number) => {
+    const fkey = `${id}\u0001${size}`;
+    let font = fontStrings.get(fkey);
+    if (!font) {
+      font = fontString(id, size);
+      fontStrings.set(fkey, font);
+    }
+    return font;
+  };
   function runOf(n: Text): Run {
     const key = `${n.face}\u0001${n.size}\u0001${n.tracking ?? 0}\u0001${n.text}`;
     let run = runs.get(key);
     if (!run) {
-      const fkey = `${n.face}\u0001${n.size}`;
-      let font = fontStrings.get(fkey);
-      if (!font) {
-        font = fontString(n.face, n.size);
-        fontStrings.set(fkey, font);
-      }
-      run = { ...glyphRun(face(n.face), n.text, n.size, n.tracking ?? 0), font };
+      const g = glyphRun(face(n.face), n.text, n.size, n.tracking ?? 0);
+      const fonts = g.faces.map((id, i) => (id ? fontFor(id, g.sizes[i]) : ''));
+      const files = g.faces.map((id, i) => (id && g.glyphs[i] !== ' ' ? fileOf(face(id), g.glyphs[i]) : null));
+      run = { ...g, fonts, files };
       if (runs.size > 4000) runs.clear();
       runs.set(key, run);
     }
     return run;
+  }
+
+  /** The files this list's texts paint with that are not loaded yet. */
+  function missingFiles(nodes: Node[], out = new Set<FileKey>()): Set<FileKey> {
+    for (const n of nodes) {
+      if (n.type === 'group') missingFiles(n.children, out);
+      else if (n.type === 'text') for (const k of filesFor(n.face, n.text)) if (!fileLoaded(k)) out.add(k);
+    }
+    return out;
   }
   const textLeft = (n: Text, run: Run) =>
     n.align === 'center' ? n.x - run.width / 2 : n.align === 'right' ? n.x - run.width : n.x;
@@ -661,14 +726,18 @@ export async function createBackend({
     const run = runOf(n);
     const c = t.ctx;
     setFill(t, n.fill);
-    if (t.st.font !== run.font) {
-      c.font = run.font;
-      t.st.font = run.font;
-    }
     const x0 = textLeft(n, run);
-    // A character the face lacks is never painted: the browser would draw it in a system face.
+    // A character no bundled face has, or whose file is not loaded, is never painted: the browser would draw
+    // it in a system face.
     for (let i = 0; i < run.glyphs.length; i++) {
-      if (run.glyphs[i] !== ' ' && run.known[i]) c.fillText(run.glyphs[i], x0 + run.xs[i], n.y);
+      const file = run.files[i];
+      if (!file || !fileLoaded(file)) continue;
+      const font = run.fonts[i];
+      if (t.st.font !== font) {
+        c.font = font;
+        t.st.font = font;
+      }
+      c.fillText(run.glyphs[i], x0 + run.xs[i], n.y);
     }
   }
 
@@ -836,6 +905,20 @@ export async function createBackend({
   return {
     canvas: mainCanvas,
     checks,
+    /**
+     * Loads the font files these nodes' texts need and has not loaded yet (Greek, Latin Extended, fallback faces),
+     * and adds their width checks to `checks.faces`. Null when there is nothing to load; else await it before
+     * `draw`, or those glyphs are left out.
+     */
+    prepare(nodes: Node[]): Promise<void> | null {
+      const missing = [...missingFiles(nodes)];
+      if (!missing.length) return null;
+      return loadFiles(missing).then(() => {
+        Object.assign(checks.faces, checkFaceFiles(missing));
+      });
+    },
+    /** Width checks of whole lines, fallback runs included (`checkLine`); their files must be loaded. */
+    checkLines: (lines: { face: string; text: string }[]) => lines.map((l) => checkLine(l.face, l.text)),
     draw(nodes: Node[]) {
       const t = main;
       setDevice(t);

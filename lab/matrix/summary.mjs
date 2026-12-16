@@ -139,6 +139,13 @@ function engineSummary(t, engine) {
       textOverflows: exp.detail?.textOverflows ?? null,
       checks: exp.detail?.checks ?? null,
     },
+    fonts: result('fonts') && {
+      ok: result('fonts').ok,
+      error: result('fonts').error ?? null,
+      worstFile: result('fonts').worstFile ?? null,
+      worstLine: result('fonts').worstLine ?? null,
+      failures: result('fonts').failures ?? [],
+    },
     shellChecks: result('checks') && {
       ok: result('checks').ok,
       problems: result('checks').problems ?? [],
@@ -283,6 +290,11 @@ for (const r of summary) {
   }
   const sc = r.engines.ours?.shellChecks;
   md += `| ${r.label} | Remotion vs ours | ${sc ? (sc.ok ? 'shell checks ok' : `shell checks: ${sc.problems.join('; ')}`) : ''} | | | | | | | | | ${lookCell(r.look.remotionVsOurs, true)} |\n`;
+  // Every face file and fallback run (Greek, Latin Extended) against the browser's widths, within BOX_MARGIN.
+  const fo = r.engines.ours?.fonts;
+  const pct = (v) => (v == null ? '–' : `${(v * 100).toFixed(2)}%`);
+  if (fo)
+    md += `| ${r.label} | fonts | ${fo.ok ? `ok, worst file ${pct(fo.worstFile?.widthError)}, worst line ${pct(fo.worstLine?.widthError)}` : `NO: ${fo.error ?? fo.failures.join('; ')}`} | | | | | | | | | |\n`;
 }
 md += '\n';
 md += '| target | H.264 Baseline | Main | High |\n|---|---|---|---|\n';

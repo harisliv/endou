@@ -32,7 +32,7 @@ concurrency:
 permissions:
   contents: read
 env:
-  TESTS: encoders,startup,checks,export,playback,stills,preview
+  TESTS: encoders,startup,checks,export,playback,stills,preview,fonts
 
 jobs:
   build:

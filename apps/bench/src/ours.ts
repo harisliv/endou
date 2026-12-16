@@ -4,6 +4,7 @@ import { exportScene, renderStill } from '@endou/engine/export';
 import { createPlayer } from '@endou/engine/player';
 import { startupCheck } from '@endou/engine/startup';
 import { checkStory, overflows } from '@endou/engine/shell';
+import { fontsTest } from './fonts';
 import { STORIES } from './stories';
 import type { EngineRunner, StoryInput } from './story';
 
@@ -34,6 +35,7 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
       };
     },
     still: (frame) => renderStill(scene, frame),
+    fonts: (specimens) => fontsTest(input.activity, specimens),
     checks() {
       const r = checkStory(scene, input.activity);
       return { ok: r.problems.length === 0, problems: r.problems, examples: r.examples };
