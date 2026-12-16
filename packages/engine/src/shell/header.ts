@@ -2,14 +2,17 @@
 // small caps line with the date across from it, the big label and clock on one baseline, and the credit row.
 //
 // Every piece has a fixed box, so a long label shrinks and then gets an ellipsis instead of pushing the clock.
+// The date and the clock get the room their own text takes (as flexbox would give them); the caption and the
+// label get what is left, less a 20 px gap.
 
 import type { Activity } from '@endou/core/model';
 import type { Node, Paint } from '../drawlist';
 import { fadePanel } from './backdrop';
+import { BOX_MARGIN, face, measure } from '../text';
 import { creditRow, type CreditSlot } from './credits';
 import { baseline, LEFT, RIGHT } from './css';
 import type { Kit } from './kit';
-import { caps, displayText } from './type';
+import { caps, capsWidth, displayText } from './type';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEPT', 'OCT', 'NOV', 'DEC'];
 
@@ -38,10 +41,15 @@ export type HeaderOptions = {
   date?: string;
   /** The fade behind the header: its height and where it is 92% and clear (percent); null for none. */
   fade?: { height: number; stops: [number, number] } | null;
-  /** Fixed boxes: the caption ends at `captionRight`, the date starts 20 px later; likewise label and clock. */
-  captionRight?: number;
-  labelRight?: number;
+  /**
+   * The longest clock the story shows, e.g. formatClock(activity.moving, hours): the clock's box is as wide as
+   * it is with every digit at the face's widest, and the label gets the rest.
+   */
+  clockSample: string;
 };
+
+/** A box wide enough for `width` px of text, from text.ts's point of view (it keeps BOX_MARGIN free). */
+const room = (width: number) => width / (1 - BOX_MARGIN) + 1;
 
 /**
  * The header, laid out once. `draw(frame)` takes what changes per frame: the label (with its colour and how
@@ -49,9 +57,13 @@ export type HeaderOptions = {
  */
 export function storyHeader(kit: Kit, activity: Activity, o: HeaderOptions) {
   const t = kit.t;
-  const captionRight = o.captionRight ?? 760;
-  const labelRight = o.labelRight ?? 560;
   const date = o.date ?? headerDate(activity);
+  const dateLeft = RIGHT - room(capsWidth(kit, date, HEADER.capsSize, HEADER.capsTracking));
+  const captionRight = dateLeft - 20;
+  const clockFace = face(kit.display('bold'));
+  const widest = [...'0123456789'].reduce((a, d) => ((clockFace.advance.get(d) ?? 0) > (clockFace.advance.get(a) ?? 0) ? d : a));
+  const clockLeft = RIGHT - room(measure(clockFace, o.clockSample.replace(/\d/g, widest), kit.fs(HEADER.clockPx)));
+  const labelRight = clockLeft - 20;
   const fade = o.fade === undefined ? { height: 560, stops: [55, 100] as [number, number] } : o.fade;
   const capsY = HEADER.capsTop + baseline(kit.body('strong'), HEADER.capsSize);
   // CSS: two spans of line height 120 px aligned on their baselines; the deeper baseline wins.
@@ -65,7 +77,7 @@ export function storyHeader(kit: Kit, activity: Activity, o: HeaderOptions) {
   const capsStyle = { size: HEADER.capsSize, tracking: HEADER.capsTracking, y: capsY };
   const still: Node[] = [
     caps(kit, o.caption, { ...capsStyle, left: LEFT, right: captionRight }),
-    caps(kit, date, { ...capsStyle, left: captionRight + 20, right: RIGHT, align: 'right' }),
+    caps(kit, date, { ...capsStyle, left: dateLeft, right: RIGHT, align: 'right' }),
   ];
   if (fade) still.unshift(fadePanel(t, { top: 0, height: fade.height, direction: 'down', stops: fade.stops }));
 
@@ -103,7 +115,7 @@ export function storyHeader(kit: Kit, activity: Activity, o: HeaderOptions) {
         displayText(kit, clock, {
           weight: 'bold',
           px: HEADER.clockPx,
-          left: labelRight + 20,
+          left: clockLeft,
           right: RIGHT,
           y: rowBase,
           align: 'right',

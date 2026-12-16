@@ -30,6 +30,7 @@ import {
   capsWidth,
   cardEntrances,
   cardHead,
+  deviceCredit,
   entrance,
   fadePanel,
   kitFaces,
@@ -223,6 +224,7 @@ export function lapTrackScene({
   const header = storyHeader(kit, activity, {
     caption: [TITLE, summary].filter(Boolean).join(' · '),
     fade: { height: 560, stops: [55, 100] },
+    clockSample: formatClock(activity.moving, hours),
   });
 
   function headerAt(frame: number, state: LapFrame) {
@@ -577,6 +579,12 @@ export function lapTrackScene({
         const head = headerAt(frame, state);
         nodes.push(...head.nodes);
         credit = head.credit;
+        // While the card comes in over the header, the header's credit goes under it with everything else;
+        // the shell draws the card's own on top.
+        if (onTotals) {
+          const under = deviceCredit(kit, activity, head.credit);
+          if (under) nodes.push(under);
+        }
         if (!onTotals) nodes.push(...chips(frame));
         nodes.push(...panel(frame, state));
       } else nodes.push({ type: 'rect', x: 0, y: 0, w: WIDTH, h: HEIGHT, fill: t.bg });

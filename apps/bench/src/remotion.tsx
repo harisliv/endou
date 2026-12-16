@@ -1,5 +1,5 @@
-// Remotion's side of the bench: today's code, untouched. The same LapStory component, the same export
-// calls and the same font loader the app uses.
+// Remotion's side of the bench: today's code, untouched. The same story components, the same export calls
+// and the same font loader the app uses.
 
 import { createRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -7,11 +7,11 @@ import { Player, type PlayerRef } from '@remotion/player';
 import { FPS, HEIGHT, WIDTH } from '@endou/core/story/timeline';
 import { checkExportSupport, renderStory, renderStoryStill } from '@endou/story/export/exportVideo';
 import { loadThemeFonts } from '@endou/story/story/fonts';
-import { LapStory, type LapStoryProps } from '@endou/story/story/LapStory';
+import { STORIES } from './stories';
 import { FRAMES, type EngineRunner, type StoryInput } from './story';
 
 export async function createRunner(input: StoryInput): Promise<EngineRunner> {
-  const props: LapStoryProps = { ...input, scene: 'track', poolLength: 25 };
+  const { component: Story, props } = await STORIES[input.story].remotion(input);
   await loadThemeFonts(input.theme);
   return {
     async startup() {
@@ -21,10 +21,10 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
     },
     async exportVideo(onProgress) {
       const t0 = performance.now();
-      const blob = await renderStory(LapStory, props, FRAMES, onProgress);
+      const blob = await renderStory(Story, props, FRAMES, onProgress);
       return { blob, ms: performance.now() - t0 };
     },
-    still: (frame) => renderStoryStill(LapStory, props, frame),
+    still: (frame) => renderStoryStill(Story, props, frame),
     async preview(host, seconds) {
       // The app's own player props (Story.tsx). Remotion's player ties its clock to an audio context, which a
       // browser only starts after a tap; the bench has no tap, so when the story does not move the player
@@ -35,7 +35,7 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
         root.render(
           <Player
             ref={ref}
-            component={LapStory}
+            component={Story}
             inputProps={props}
             durationInFrames={FRAMES}
             fps={FPS}
