@@ -1,11 +1,13 @@
 // The bench: runs the same story on each engine and reports what happened, with no taps.
 //
-//   index.html?auto=1&label=mac-safari&engines=ours,remotion
+//   index.html?auto=1&label=mac-safari&engines=ours,remotion&story=lapTrack&length=30
 //
-// Per engine, on a fresh page load so one engine's memory never counts against the other:
+// Which story, theme, demo activity, length, effects and frames: see story.ts. Per engine, on a fresh page
+// load so one engine's memory never counts against the other:
 //   startup   the engine's own "can this device export?" check
-//   export    the 30 s story to an MP4; then the file is read back (frames, duration, codec, plays?)
-//   stills    the check frames as PNGs, through the export's painter
+//   checks    ours only: the story shell's checks on every frame (text in its box, credits on every frame)
+//   export    the story to an MP4; then the file is read back (frames, duration, codec, plays?)
+//   stills    the check frames as PNGs, through the export's painter (the compare harness diffs these)
 //   mp4       two frames grabbed back out of the exported file
 //   preview   8 s of the live preview, counting the frames it showed
 //
@@ -13,7 +15,7 @@
 // or POST /report on the server that served the page (ci/server.mjs).
 
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
-import { CHECK_FRAMES, DEMO, FRAMES, LENGTH, storyInput, type EngineRunner } from './story';
+import { CHECK_FRAMES, describeInput, FRAMES, LENGTH, storyInput, type EngineRunner } from './story';
 
 type EngineId = 'ours' | 'remotion';
 const ENGINE_IDS: readonly string[] = ['ours', 'remotion'];
@@ -358,6 +360,7 @@ async function runEngine(engine: EngineId) {
   let runner: EngineRunner | null = null;
   try {
     const input = await storyInput();
+    log(describeInput(input));
     runner =
       engine === 'remotion'
         ? await (await import('./remotion')).createRunner(input)
@@ -377,6 +380,13 @@ async function runEngine(engine: EngineId) {
     log(`${engine}: startup check ${s.ok ? 'passed' : `failed (${s.reason})`} in ${s.ms} ms`);
     await report('result', { engine, test: 'startup', ...s });
   });
+
+  if (r.checks)
+    await step('checks', async () => {
+      const c = r.checks!();
+      log(`${engine}: shell checks ${c.ok ? 'passed' : `FAILED: ${c.problems.join('; ')}`}`);
+      await report('result', { engine, test: 'checks', ...c });
+    });
 
   const exported = await step('export', async () => {
     let last = 0;
@@ -426,7 +436,7 @@ async function runEngine(engine: EngineId) {
 
   if (exported) {
     await step('playback', async () => {
-      const p = await playBack(exported, [15, 29.5]);
+      const p = await playBack(exported, [LENGTH / 2, LENGTH - 0.5]);
       log(`${engine}: plays back: ${p.ok ? `yes, ${p.duration} s` : `no (${p.error})`}`);
       await report('result', {
         engine,
@@ -478,7 +488,7 @@ async function runEngine(engine: EngineId) {
 }
 
 async function main() {
-  log(`${DEMO}, ${LENGTH} s · ${label} · ${engines.join(' then ')}`);
+  log(`${label} · ${engines.join(' then ')} · frames ${CHECK_FRAMES.join(',')}`);
   if (!params.has('chained')) await report('start', { device: await deviceInfo() });
   const [engine, ...rest] = engines;
   if (engine) await runEngine(engine);

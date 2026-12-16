@@ -4,15 +4,20 @@
 //
 //   node scripts/font-metrics.mjs        (from packages/engine; rerun after adding or changing a font file)
 //
-// A font file is fonts/<family>-latin-<weight>.woff2, or …-<weight>-italic.woff2, and its face id is
-// "<family>-<weight>" or "<family>-<weight>-italic" (space-grotesk-700, instrument-serif-400-italic).
+// A font file is fonts/<family>-<subset>-<weight>.woff2, or …-<weight>-italic.woff2, with subset latin or greek
+// (scripts/fetch-fonts.mjs downloads them). Its face id is "<family>-<weight>" or "<family>-<weight>-italic"
+// (space-grotesk-700, instrument-serif-400-italic); a face's subsets are one face to the layout.
 // Writes:
 //   fonts/metrics/<family>.json   one file per family, so a scene only downloads the families it uses;
-//   src/fontFiles.ts              the face ids, each face's file URL and each family's metrics loader.
+//   src/fontFiles.ts              the face ids, each face's files with their unicode ranges, and each
+//                                 family's metrics loader.
 //
-// Ligatures and contextual forms are left out on purpose: the backend paints glyph by glyph at these
-// positions, so a browser never gets the chance to substitute them.
+// Each file covers only its subset's unicode range: the page registers it with that range, so a browser paints
+// a character from the file whose range holds it, and the metrics list exactly those characters. Kerning is
+// read within each file (no pairs across subsets). Ligatures and contextual forms are left out on purpose: the
+// backend paints glyph by glyph at these positions, so a browser never gets the chance to substitute them.
 
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,80 +35,134 @@ const IGNORABLE = (cp) =>
   cp === 0xfeff;
 const WEIGHT_NAMES = / (Thin|ExtraLight|Light|Regular|Medium|SemiBold|Bold|ExtraBold|Black|Italic)$/;
 
-/** family slug → { face id → metrics } */
-const families = {};
-const files = [];
-for (const file of readdirSync(dir)
-  .filter((f) => f.endsWith('.woff2'))
-  .sort()) {
-  const m = /^(.*)-latin-(\d+)(-italic)?\.woff2$/.exec(file);
-  if (!m) throw new Error(`Unexpected font file name: ${file}`);
-  const [, slug, weight, italic = ''] = m;
-  const id = `${slug}-${weight}${italic}`;
+/** Google Fonts' subset ranges, which Fontsource cuts its files by (CSS unicode-range syntax). */
+const RANGES = {
+  latin:
+    'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+  greek: 'U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF',
+};
+const SUBSETS = Object.keys(RANGES);
+
+/** A unicode-range string as [from, to] pairs. */
+const parseRange = (s) =>
+  s.split(',').map((part) => {
+    const [a, b] = part.replace('U+', '').split('-');
+    return [parseInt(a, 16), parseInt(b ?? a, 16)];
+  });
+const inRange = (ranges, cp) => ranges.some(([a, b]) => cp >= a && cp <= b);
+const PARSED = Object.fromEntries(SUBSETS.map((s) => [s, parseRange(RANGES[s])]));
+
+/** One subset file: its characters (in its range only), their advances, its kerning and line metrics. */
+function readFile(file, subset) {
   const font = fontkit.openSync(join(dir, file));
   const os2 = font['OS/2'];
   // The line metrics a browser uses: OS/2 typo metrics when the font asks for them, else hhea.
   const typo = !!os2?.fsSelection?.useTypoMetrics;
-  const ascent = typo ? os2.typoAscender : font.hhea.ascent;
-  const descent = typo ? -os2.typoDescender : -font.hhea.descent;
-  const lineGap = typo ? os2.typoLineGap : font.hhea.lineGap;
-
   // Printable characters only: no controls, no combining marks, no invisible format characters.
   const cps = font.characterSet
     .filter((cp) => cp >= 0x20 && cp !== 0x7f && !(cp >= 0x300 && cp <= 0x36f) && !IGNORABLE(cp))
+    .filter((cp) => inRange(PARSED[subset], cp))
     .sort((a, b) => a - b);
   const chars = cps.map((cp) => String.fromCodePoint(cp));
   const advances = cps.map((cp) => font.glyphForCodePoint(cp).advanceWidth);
-
   const kern = {};
-  let pairs = 0;
   for (let i = 0; i < chars.length; i++) {
     for (let j = 0; j < chars.length; j++) {
       const run = font.layout(chars[i] + chars[j], NO_SUBSTITUTION);
       if (run.glyphs.length !== 2) continue;
       const k = Math.round(run.positions[0].xAdvance - advances[i]);
-      if (k !== 0) {
-        kern[chars[i] + chars[j]] = k;
-        pairs++;
-      }
+      if (k !== 0) kern[chars[i] + chars[j]] = k;
     }
   }
-
   // A static instance of a variable font keeps the default instance's name ("Archivo SemiBold Medium");
   // the family is what is left without the style words, and the weight and style are ours.
   let family = font.familyName;
   while (WEIGHT_NAMES.test(family)) family = family.replace(WEIGHT_NAMES, '');
-  (families[slug] ??= {})[id] = {
+  return {
     family,
-    weight: Number(weight),
-    style: italic ? 'italic' : 'normal',
-    file,
     unitsPerEm: font.unitsPerEm,
-    ascent,
-    descent,
-    lineGap,
+    ascent: typo ? os2.typoAscender : font.hhea.ascent,
+    descent: typo ? -os2.typoDescender : -font.hhea.descent,
+    lineGap: typo ? os2.typoLineGap : font.hhea.lineGap,
     capHeight: font.capHeight,
+    typo,
+    chars,
+    advances,
+    kern,
+  };
+}
+
+/** face id → { slug, weight, italic, files: { subset → file } } */
+const faces = new Map();
+for (const file of readdirSync(dir)
+  .filter((f) => f.endsWith('.woff2'))
+  .sort()) {
+  const m = /^(.*)-(latin|greek)-(\d+)(-italic)?\.woff2$/.exec(file);
+  if (!m) throw new Error(`Unexpected font file name: ${file}`);
+  const [, slug, subset, weight, italic = ''] = m;
+  const id = `${slug}-${weight}${italic}`;
+  if (!faces.has(id)) faces.set(id, { slug, weight: Number(weight), italic: !!italic, files: {} });
+  faces.get(id).files[subset] = file;
+}
+
+/** family slug → { face id → metrics } */
+const families = {};
+const list = [];
+for (const [id, f] of [...faces].sort(([a], [b]) => a.localeCompare(b))) {
+  if (!f.files.latin) throw new Error(`${id}: every face needs its latin file`);
+  const subsets = SUBSETS.filter((s) => f.files[s]);
+  const read = subsets.map((s) => readFile(f.files[s], s));
+  const base = read[0];
+  for (const r of read.slice(1)) {
+    if (r.unitsPerEm !== base.unitsPerEm || r.ascent !== base.ascent || r.descent !== base.descent) {
+      throw new Error(`${id}: its subsets disagree on line metrics`);
+    }
+  }
+  const chars = [];
+  const advances = [];
+  const kern = {};
+  const seen = new Set();
+  for (const r of read) {
+    r.chars.forEach((c, i) => {
+      if (seen.has(c)) return;
+      seen.add(c);
+      chars.push(c);
+      advances.push(r.advances[i]);
+    });
+    Object.assign(kern, r.kern);
+  }
+  (families[f.slug] ??= {})[id] = {
+    family: base.family,
+    weight: f.weight,
+    style: f.italic ? 'italic' : 'normal',
+    files: subsets.map((s) => f.files[s]),
+    unitsPerEm: base.unitsPerEm,
+    ascent: base.ascent,
+    descent: base.descent,
+    lineGap: base.lineGap,
+    capHeight: base.capHeight,
     chars: chars.join(''),
     advances,
     kern,
   };
-  files.push({ id, slug, file });
+  list.push({ id, slug: f.slug, files: subsets.map((s) => ({ file: f.files[s], subset: s })) });
   console.log(
-    `${file}: ${chars.length} characters, ${pairs} kerning pairs, ascent ${ascent} descent ${descent} gap ${lineGap} of ${font.unitsPerEm}${typo ? ' (typo metrics)' : ''}`,
+    `${id}: ${subsets.join('+')}, ${chars.length} characters, ${Object.keys(kern).length} kerning pairs, ascent ${base.ascent} descent ${base.descent} gap ${base.lineGap} of ${base.unitsPerEm}${base.typo ? ' (typo metrics)' : ''}`,
   );
 }
 
 const out = join(dir, 'metrics');
 rmSync(out, { recursive: true, force: true });
-rmSync(join(dir, 'metrics.json'), { force: true });
 mkdirSync(out);
 let total = 0;
-for (const [slug, faces] of Object.entries(families)) {
-  const json = JSON.stringify(faces) + '\n';
+for (const [slug, fs] of Object.entries(families)) {
+  const json = JSON.stringify(fs) + '\n';
   total += Buffer.byteLength(json);
   writeFileSync(join(out, `${slug}.json`), json);
 }
 
+// Keys quoted only where they have to be, as the formatter writes them.
+const key = (s) => (/^[a-z_$][\w$]*$/i.test(s) ? s : `'${s}'`);
 const q = (s) => `'${s}'`;
 const ts = `// Generated by scripts/font-metrics.mjs from the files in fonts/. Do not edit; rerun \`pnpm --filter @endou/engine run metrics\`.
 //
@@ -112,29 +171,43 @@ const ts = `// Generated by scripts/font-metrics.mjs from the files in fonts/. D
 
 /** Every bundled face id. */
 export const FACE_IDS = [
-${files.map((f) => `  ${q(f.id)},`).join('\n')}
+${list.map((f) => `  ${q(f.id)},`).join('\n')}
 ] as const;
 
 export type FaceId = (typeof FACE_IDS)[number];
 
-/** The font file of each face. */
-export const FACE_FILES: Record<string, string> = {
-${files.map((f) => `  ${q(f.id)}: new URL('../fonts/${f.file}', import.meta.url).href,`).join('\n')}
+/** Google's unicode range of each subset; a face's file for a subset covers that range and no more. */
+export const SUBSET_RANGES = {
+${SUBSETS.map((s) => `  ${s}: ${q(RANGES[s])},`).join('\n')}
+} as const;
+
+export type FaceFile = { url: string; subset: keyof typeof SUBSET_RANGES };
+
+/** The font files of each face, one per subset, Latin first. */
+export const FACE_FILES: Record<string, FaceFile[]> = {
+${list
+  .map(
+    (f) =>
+      `  ${key(f.id)}: [${f.files.map((x) => `{ url: new URL('../fonts/${x.file}', import.meta.url).href, subset: '${x.subset}' }`).join(', ')}],`,
+  )
+  .join('\n')}
 };
 
 /** The family each face's metrics live in (fonts/metrics/<family>.json). */
 export const FACE_FAMILY: Record<string, string> = {
-${files.map((f) => `  ${q(f.id)}: ${q(f.slug)},`).join('\n')}
+${list.map((f) => `  ${key(f.id)}: ${q(f.slug)},`).join('\n')}
 };
 
 /** Loads one family's metrics. */
 export const FAMILY_METRICS: Record<string, () => Promise<{ default: unknown }>> = {
 ${Object.keys(families)
-  .map((slug) => `  ${q(slug)}: () => import('../fonts/metrics/${slug}.json', { with: { type: 'json' } }),`)
+  .map((slug) => `  ${key(slug)}: () => import('../fonts/metrics/${slug}.json', { with: { type: 'json' } }),`)
   .join('\n')}
 };
 `;
 writeFileSync(join(root, 'src', 'fontFiles.ts'), ts);
+// In the repository's own format, so `vp check` passes without a fix-up (the metrics JSON is left alone).
+execFileSync('pnpm', ['exec', 'vp', 'fmt', 'src/fontFiles.ts'], { cwd: root, stdio: 'ignore' });
 console.log(
-  `Wrote ${files.length} faces in ${Object.keys(families).length} families to fonts/metrics/ (${(total / 1024).toFixed(0)} kB) and src/fontFiles.ts`,
+  `Wrote ${list.length} faces in ${Object.keys(families).length} families to fonts/metrics/ (${(total / 1024).toFixed(0)} kB) and src/fontFiles.ts`,
 );

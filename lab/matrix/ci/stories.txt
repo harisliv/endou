@@ -1,0 +1,5 @@
+# The stories the CI matrix runs on every browser and device, one per line: a name and its bench query
+# (apps/bench/src/story.ts: story, theme, demo, length, effects, weather, frames). Each runs on every target
+# with the label <target>~<name>; the summary compares each with mac-chrome~<name>.
+# Add a line when a story is ported (its key must be in apps/bench/src/stories.ts).
+lapTrack story=lapTrack&length=30
