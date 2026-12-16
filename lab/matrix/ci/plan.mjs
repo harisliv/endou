@@ -60,7 +60,12 @@ for (const api of capApis) {
 if (has('phones', 'phones-virtual', 'phones-cap')) {
   const devices = list(has('phones', 'phones-cap') ? 'lab/matrix/ci/phones.txt' : 'lab/matrix/ci/phones-virtual.txt');
   // A phone names itself, so the gate counts the targets that match.
-  expected.push({ target: has('phones-cap') ? 'phone-*-capacitor' : 'phone-*', count: devices.length, stories, tests: TESTS });
+  expected.push({
+    target: has('phones-cap') ? 'phone-*-capacitor' : 'phone-*',
+    count: devices.length,
+    stories,
+    tests: TESTS,
+  });
 }
 if (has('bs')) {
   const phones = list('lab/matrix/ci/browserstack.txt').map((l) => l.split('|')[0].trim());

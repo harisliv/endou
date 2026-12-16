@@ -19,8 +19,7 @@ const expected = JSON.parse(readFileSync(take('expected'), 'utf8'));
 const KNOWN = take('known');
 const OUT = take('out');
 
-const glob = (pattern) =>
-  new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`);
+const glob = (pattern) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`);
 
 const known = readFileSync(KNOWN, 'utf8')
   .split('\n')
@@ -110,7 +109,10 @@ for (const e of expected) {
       for (const f of failuresOf(ms, e.tests)) {
         const k = known.find(
           (k) =>
-            k.target.test(target) && k.story.test(story) && k.test === f.test && (k.error === '*' || f.error.includes(k.error)),
+            k.target.test(target) &&
+            k.story.test(story) &&
+            k.test === f.test &&
+            (k.error === '*' || f.error.includes(k.error)),
         );
         if (k) {
           k.used++;
@@ -142,7 +144,8 @@ if (failed.length) {
   for (const f of failed) md += `| ${f.label} | ${f.test} | ${esc(f.error)} |\n`;
 }
 if (allowed.length) {
-  md += '\n### Known limits (lab/matrix/ci/known-limits.txt)\n\n| target~story | test | error | why it is allowed |\n|---|---|---|---|\n';
+  md +=
+    '\n### Known limits (lab/matrix/ci/known-limits.txt)\n\n| target~story | test | error | why it is allowed |\n|---|---|---|---|\n';
   for (const f of allowed) md += `| ${f.label} | ${f.test} | ${esc(f.error)} | [${esc(f.reason)}](${f.link}) |\n`;
 }
 writeFileSync(OUT, md);
