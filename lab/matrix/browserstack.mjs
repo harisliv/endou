@@ -22,8 +22,10 @@ const LIST = arg('list', 'lab/matrix/ci/browserstack.txt');
 const BASE = arg('base', null);
 const OUT = resolve(arg('out', 'out'));
 const PARALLEL = Number(arg('parallel', 5));
+// Device seconds this run may start sessions within (as this runner counts them); the list is cut off there.
+const BUDGET = Number(arg('budget', process.env.BS_BUDGET ?? 2400));
 const LOCAL_ID = arg('local-id', null); // set when the phones come in through BrowserStack Local instead
-const QUERY = arg('query', 'tests=encoders,startup,export,playback,stills,preview,upload&preview=8&limit=150');
+const QUERY = arg('query', 'tests=encoders,startup,export,playback,stills,preview,upload&preview=10&limit=90');
 const BUILD = arg('build', `endou engine ${process.env.GITHUB_RUN_ID ?? new Date().toISOString().slice(0, 16)}`);
 const USER = process.env.BROWSERSTACK_USERNAME;
 const KEY = process.env.BROWSERSTACK_ACCESS_KEY;
@@ -61,8 +63,11 @@ const devices = readFileSync(LIST, 'utf8')
   .map((l) => l.replace(/#.*/, '').trim())
   .filter(Boolean)
   .map((l) => {
-    const [label, device, os, browser, engines, limit] = l.split('|').map((s) => s.trim());
-    return { label, device, os, browser, engines: engines || 'ours', limit: Number(limit || 240) };
+    const [label, device, os, browser, engines, limit, query] = l.split('|').map((s) => s.trim());
+    // A line's own query settings win over the common ones (a slower engine's export limit, say).
+    const q = new URLSearchParams(QUERY);
+    for (const [k, v] of new URLSearchParams(query ?? '')) q.set(k, v);
+    return { label, device, os, browser, engines: engines || 'ours', limit: Number(limit || 240), query: q.toString().replaceAll('%2C', ',') };
   });
 
 // ---------- what the server already received ----------
@@ -90,7 +95,7 @@ const live = new Set();
 async function runOne(d) {
   const ios = /^iphone|^ipad/i.test(d.device);
   const base = LOCAL_ID ? (ios ? 'http://bs-local.com:8799' : 'http://localhost:8799') : BASE;
-  const url = `${base}/index.html?auto=1&label=${encodeURIComponent(d.label)}&engines=${d.engines}&${QUERY}`;
+  const url = `${base}/index.html?auto=1&label=${encodeURIComponent(d.label)}&engines=${d.engines}&${d.query}`;
   const result = { ...d, url, sessionId: null, outcome: 'not started', reason: null, polled: 0, posted: 0, seconds: null, error: null };
   const polled = [];
   let session = null;
@@ -109,6 +114,7 @@ async function runOne(d) {
         sessionName: d.label,
         idleTimeout: 90,
         consoleLogs: 'verbose',
+        video: true,
         deviceOrientation: 'portrait',
       },
     };
@@ -139,7 +145,7 @@ async function runOne(d) {
     let done = false;
     let errors = 0;
     // A bench that has said nothing for this long is stuck: the export has its own limit in the query.
-    const quiet = (Number(/limit=(\d+)/.exec(QUERY)?.[1] ?? 150) + 40) * 1000;
+    const quiet = (Number(new URLSearchParams(d.query).get('limit') ?? 150) + 40) * 1000;
     while (!done) {
       await new Promise((r) => setTimeout(r, 4000));
       const elapsed = Date.now() - started;
@@ -150,11 +156,13 @@ async function runOne(d) {
       try {
         const v = (
           await wd('POST', '/execute/sync', {
-            script: 'const b = window.__bench; if (!b) return null; const from = (arguments[0] || {})[b.page] || 0; return { page: b.page, msgs: b.log.slice(from), done: b.done };',
+            script: 'const b = window.__bench; if (!b) return null; const from = (arguments[0] || {})[b.page] || 0; return { page: b.page, msgs: b.log.slice(from), done: b.done, now: Date.now() };',
             args: [Object.fromEntries(offsets)],
           }, 60_000)
         ).value;
         errors = 0;
+        // The phone's clock against this runner's, to place the page's own times on the session's video.
+        if (v?.now) result.clockOffset = v.now - Date.now();
         if (v) {
           offsets.set(v.page, (offsets.get(v.page) ?? 0) + v.msgs.length);
           for (const m of v.msgs) polled.push(m);
@@ -194,6 +202,7 @@ async function runOne(d) {
     say(d.label, `ERROR ${result.error}`);
   } finally {
     if (session) {
+      result.endedAt = Date.now();
       await call('DELETE', `${HUB}/session/${session}`, undefined, 60_000).catch((e) => say(d.label, `end: ${e.message}`));
       live.delete(session);
     }
@@ -207,6 +216,11 @@ async function runOne(d) {
   if (missing.length) appendFileSync(join(OUT, 'results.jsonl'), missing.map((m) => JSON.stringify({ t: m.at, via: 'webdriver', ...m })).join('\n') + '\n');
   writeFileSync(join(OUT, 'browserstack', `${d.label}-polled.jsonl`), polled.map((m) => JSON.stringify(m)).join('\n') + '\n');
   result.polled = polled.length;
+  // When the live preview started, on this runner's clock: the clip of the session's video is cut there.
+  const previewStart = (msgs) => msgs.find((m) => m.id === 'phase' && m.phase === 'preview' && m.state === 'start');
+  const ps = previewStart(posted);
+  const pp = previewStart(polled);
+  result.previewStartedAt = ps?.t ?? (pp && result.clockOffset != null ? pp.at - result.clockOffset : null);
   result.posted = posted.length;
 
   // Pass: every engine exported a right file that plays back, and its preview ran.
@@ -243,11 +257,28 @@ async function details(r) {
     r.bsStatus = s.status;
     r.publicUrl = s.public_url ?? null;
     r.device = s.device;
-    writeFileSync(join(OUT, 'browserstack', `${r.label}-session.json`), JSON.stringify(s, null, 1));
+    r.osVersion = s.os_version;
+    // The links carry tokens; the files they point to are kept instead.
+    const { video_url: videoUrl, public_url: _p, ...kept } = s;
+    writeFileSync(join(OUT, 'browserstack', `${r.label}-session.json`), JSON.stringify(kept, null, 1));
+    // BrowserStack records every session; the video is ready a little after the session ends.
+    for (let i = 0; videoUrl && i < 12; i++) {
+      try {
+        const res = await fetch(videoUrl, { signal: AbortSignal.timeout(60_000) });
+        if (res.ok && /video/.test(res.headers.get('content-type') ?? '')) {
+          writeFileSync(join(OUT, 'browserstack', `${r.label}-video.mp4`), Buffer.from(await res.arrayBuffer()));
+          r.video = `${r.label}-video.mp4`;
+          break;
+        }
+      } catch {
+        /* not ready */
+      }
+      await new Promise((ok) => setTimeout(ok, 10_000));
+    }
     for (const [name, url] of [['console', s.browser_console_logs_url], ['appium', s.appium_logs_url], ['selenium', s.logs]]) {
       if (!url) continue;
       try {
-        const res = await fetch(url, { headers: { Authorization: AUTH }, signal: AbortSignal.timeout(30_000) });
+        const res = await fetch(url, { headers: /browserstack\.com\//.test(url) ? { Authorization: AUTH } : {}, signal: AbortSignal.timeout(30_000) });
         if (res.ok) writeFileSync(join(OUT, 'browserstack', `${r.label}-${name}.log`), Buffer.from(await res.arrayBuffer()));
       } catch {
         /* a log that is not ready yet */
@@ -269,12 +300,22 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 console.log(`${devices.length} phone(s), ${PARALLEL} at a time, build "${BUILD}"`);
 const results = [];
+const running = new Map();
 let next = 0;
 await Promise.all(
   Array.from({ length: Math.min(PARALLEL, devices.length) }, async () => {
     while (next < devices.length) {
       const d = devices[next++];
+      // Sessions still running count at their hard limit, so the budget holds whatever they do.
+      const spent = results.reduce((a, r) => a + (r.seconds ?? 0), 0) + [...running.values()].reduce((a, x) => a + x, 0);
+      if (spent + d.limit > BUDGET) {
+        say(d.label, `skipped: ${spent} s spent or held of a ${BUDGET} s budget`);
+        results.push({ ...d, outcome: 'skipped', problems: ['over the device-time budget'] });
+        continue;
+      }
+      running.set(d.label, d.limit);
       results.push(await runOne(d));
+      running.delete(d.label);
     }
   }),
 );

@@ -77,4 +77,7 @@ for f in "$OUT"/videos/*.mp4; do
   ' "$OUT/browserstack/${name%.mp4}-ffprobe.json" "$name" "$(stat -c %s "$f")" "$OUT/browserstack/${name%.mp4}-decode.err" >> "$OUT/browserstack/ffprobe.md"
 done
 cat "$OUT/browserstack/ffprobe.md"
+
+# ---------- 5 s of each phone playing the preview, from its session video ----------
+node lab/matrix/clips.mjs --out "$OUT" || echo "the clips could not be cut"
 exit 0

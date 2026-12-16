@@ -366,6 +366,8 @@ async function runEngine(engine: EngineId) {
   });
 
   await step('preview', async () => {
+    // On screen, so a recording of the device (a cloud phone's session video) shows the story playing.
+    stage.scrollIntoView({ block: 'center' });
     const smooth = watchFrames();
     const p = await r.preview(stage, previewSeconds);
     const screen = smooth.stop();

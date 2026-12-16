@@ -193,7 +193,7 @@ jobs:
     needs: build
     if: contains(github.event.head_commit.message, '[bs]')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -209,6 +209,8 @@ jobs:
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          # Device seconds this run may spend; the free trial has about 60 minutes in total.
+          BS_BUDGET: 2400
         run: bash lab/matrix/ci/browserstack.sh
       - name: Job summary
         if: always()
@@ -217,6 +219,13 @@ jobs:
           cat out/browserstack/ffprobe.md >> "$GITHUB_STEP_SUMMARY" || true
           node lab/matrix/summary.mjs --out out/summary --dist dist out > /dev/null || true
           { echo; cat out/summary/summary.md; } >> "$GITHUB_STEP_SUMMARY" || true
+          { echo; echo '### Clips'; echo '```'; cat out/clips/clips.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browserstack-clips
+          path: out/clips
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
