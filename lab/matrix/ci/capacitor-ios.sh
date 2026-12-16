@@ -104,7 +104,7 @@ if build ../bench/dist && xcrun simctl install "$UDID" "$APP"; then
   for i in "${!STORY_NAMES[@]}"; do
     LAUNCH=()
     [ "$i" = 0 ] && LAUNCH=(-- xcrun simctl launch "$UDID" app.endou)
-    node "$ROOT/lab/matrix/run.mjs" --label "ios-capacitor~${STORY_NAMES[$i]}" --out "$OUT" --timeout 600 --match 'App$|com\.apple\.WebKit' "${LAUNCH[@]}"
+    node "$ROOT/lab/matrix/run.mjs" --label "ios-capacitor~${STORY_NAMES[$i]}" --out "$OUT" --timeout 600 --match 'App$|com\.apple\.WebKit' ${LAUNCH[@]+"${LAUNCH[@]}"} # macOS bash 3.2: an empty array is unbound under set -u
   done
   kill "$CLIP" 2>/dev/null
   xcrun simctl io "$UDID" screenshot "$OUT/ios-capacitor-bench.png" >/dev/null 2>&1
