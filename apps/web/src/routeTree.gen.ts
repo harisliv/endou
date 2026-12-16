@@ -16,7 +16,6 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthSignInRouteImport } from './routes/auth/sign-in'
 import { Route as AuthStravaCallbackRouteImport } from './routes/auth/strava/callback'
-import { Route as AuthStravaStartRouteImport } from './routes/auth/strava/start'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -53,11 +52,6 @@ const AuthStravaCallbackRoute = AuthStravaCallbackRouteImport.update({
   path: '/auth/strava/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthStravaStartRoute = AuthStravaStartRouteImport.update({
-  id: '/auth/strava/start',
-  path: '/auth/strava/start',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -67,7 +61,6 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/strava/callback': typeof AuthStravaCallbackRoute
-  '/auth/strava/start': typeof AuthStravaStartRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -77,7 +70,6 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/strava/callback': typeof AuthStravaCallbackRoute
-  '/auth/strava/start': typeof AuthStravaStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -88,7 +80,6 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/sign-in': typeof AuthSignInRoute
   '/auth/strava/callback': typeof AuthStravaCallbackRoute
-  '/auth/strava/start': typeof AuthStravaStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -100,7 +91,6 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/strava/callback'
-    | '/auth/strava/start'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -110,7 +100,6 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/strava/callback'
-    | '/auth/strava/start'
   id:
     | '__root__'
     | '/'
@@ -120,7 +109,6 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/auth/sign-in'
     | '/auth/strava/callback'
-    | '/auth/strava/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -131,7 +119,6 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthSignInRoute: typeof AuthSignInRoute
   AuthStravaCallbackRoute: typeof AuthStravaCallbackRoute
-  AuthStravaStartRoute: typeof AuthStravaStartRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -185,13 +172,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthStravaCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/strava/start': {
-      id: '/auth/strava/start'
-      path: '/auth/strava/start'
-      fullPath: '/auth/strava/start'
-      preLoaderRoute: typeof AuthStravaStartRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -203,18 +183,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   AuthSignInRoute: AuthSignInRoute,
   AuthStravaCallbackRoute: AuthStravaCallbackRoute,
-  AuthStravaStartRoute: AuthStravaStartRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

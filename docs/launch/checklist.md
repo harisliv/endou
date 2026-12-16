@@ -36,7 +36,7 @@ Status on 2026-12-16. Statuses: **to do**, **blocked** (names what it waits for)
 | `apple-app-site-association` and `assetlinks.json` with placeholders | in review | `apps/web/public/.well-known/` |
 | Fill in the Team ID and the signing fingerprint | blocked: owner's accounts | [domain.md](domain.md#app-links-before-the-capacitor-apps-ship) |
 | Change `site.json` to endou.app | blocked: domain | [domain.md](domain.md#steps), step 4 |
-| Static SPA with client-side AuthKit; keep `/privacy` and `/terms` loading as direct URLs and take the production redirect URI from `lib/site.ts` | to do | [stack plan](../plans/2026-12-app-stack-and-payments.md) §1–2 |
+| Static SPA with client-side AuthKit; keep `/privacy` and `/terms` loading as direct URLs and take the production redirect URI from `lib/site.ts` | done in `app/spa`; real sign-in and Strava connect still to check by hand | [stack plan](../plans/2026-12-app-stack-and-payments.md) §1–2 |
 | Capacitor apps (`app.endou`): sign-in plugin, Strava return path, Associated Domains, App Links | to do | [stack plan](../plans/2026-12-app-stack-and-payments.md) §2–3 |
 | Payments: RevenueCat, Paddle checkout, webhook to Convex, Premium flag, Restore Purchases; test buy, restore and refund on all three | blocked: owner's accounts | [stack plan](../plans/2026-12-app-stack-and-payments.md) §4, [issue #11](https://github.com/harisliv/endou/issues/11) |
 | Delete account also deletes the RevenueCat customer and the user's Premium flag (the privacy policy promises it) | blocked: payments | `apps/web/convex/users.ts` |

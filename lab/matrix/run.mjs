@@ -23,9 +23,11 @@ const host = arg('host', 'localhost');
 const timeoutMs = Number(arg('timeout', 900)) * 1000;
 const match = arg('match', null);
 const extra = arg('query', '');
+// The page to open: the bench by default; the web app check opens its probe (lab/app-check/probe.html).
+const page = arg('path', 'index.html');
 // For Android: add up the memory of the device's processes whose names match, through adb.
 const adbMatch = arg('adb-match', null);
-const url = `http://${host}:${port}/index.html?auto=1&label=${encodeURIComponent(label)}${extra ? `&${extra}` : ''}`;
+const url = `http://${host}:${port}/${page}?auto=1&label=${encodeURIComponent(label)}${extra ? `&${extra}` : ''}`;
 
 function rssMB(pattern) {
   try {

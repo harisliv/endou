@@ -1,0 +1,160 @@
+<!doctype html>
+<!--
+  Checks the static web app build (apps/web/dist) in a real browser. CI copies this page into the build as
+  /__probe.html and serves it with `node lab/matrix/server.mjs --spa`; lab/matrix/run.mjs opens it and waits for
+  "done". Each check posts one line to /report (out/results.jsonl), and the summary goes to the job log.
+
+  1. Deep links load from a plain static server: /privacy and /terms (static pages, no script), and the client
+     routes /auth/callback, /auth/strava/callback and an unknown path (the SPA shell).
+  2. /privacy renders its text.
+  3. The Strava callback is a client route: a declined consent returns home.
+  4. /?demo lists the made-up activities, opens one, and the story plays (the position moves on).
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>endou app check</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          14px system-ui,
+          sans-serif;
+        background: #111;
+        color: #eee;
+        display: flex;
+        gap: 16px;
+      }
+      iframe {
+        width: 430px;
+        height: 932px;
+        border: 0;
+        flex: none;
+        background: #000;
+      }
+      pre {
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="app" title="endou"></iframe>
+    <pre id="log"></pre>
+    <script>
+      const q = new URLSearchParams(location.search);
+      const label = q.get('label') || 'manual';
+      const frame = document.getElementById('app');
+      const log = (line) => (document.getElementById('log').textContent += line + '\n');
+      const results = [];
+      const errors = [];
+
+      const report = (msg) =>
+        fetch('/report', { method: 'POST', body: JSON.stringify({ label, ...msg }) }).catch(() => {});
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      async function waitFor(what, fn, ms = 20000) {
+        const end = Date.now() + ms;
+        for (;;) {
+          let value;
+          try {
+            value = fn();
+          } catch {}
+          if (value) return value;
+          if (Date.now() > end) throw new Error('timed out waiting for ' + what);
+          await sleep(200);
+        }
+      }
+      async function check(test, run) {
+        const start = Date.now();
+        let ok = false;
+        let detail = '';
+        try {
+          detail = (await run()) || '';
+          ok = true;
+        } catch (e) {
+          detail = String((e && e.message) || e);
+        }
+        const ms = Date.now() - start;
+        results.push({ test, ok });
+        log(`${ok ? 'ok  ' : 'FAIL'} ${test} (${ms} ms) ${detail}`);
+        await report({ id: 'check', test, ok, detail, ms });
+      }
+      function open(path) {
+        return new Promise((resolve) => {
+          frame.onload = () => {
+            const win = frame.contentWindow;
+            win.addEventListener('error', (e) => errors.push(`${path}: ${e.message}`));
+            win.addEventListener('unhandledrejection', (e) => errors.push(`${path}: ${e.reason}`));
+            resolve(frame.contentDocument);
+          };
+          frame.src = path;
+        });
+      }
+      const doc = () => frame.contentDocument;
+
+      (async () => {
+        await report({ id: 'start', userAgent: navigator.userAgent });
+
+        const shell = '<div id="root"></div>';
+        for (const [path, marker] of [
+          ['/', shell],
+          ['/privacy', 'Privacy policy'],
+          ['/terms', 'Terms of service'],
+          ['/auth/callback', shell],
+          ['/auth/sign-in', shell],
+          ['/auth/strava/callback?code=c&state=s&scope=read,activity:read', shell],
+          ['/no/such/page', shell],
+        ]) {
+          await check(`deep link ${path}`, async () => {
+            const res = await fetch(path);
+            const text = await res.text();
+            if (res.status !== 200) throw new Error('status ' + res.status);
+            if (!text.includes(marker)) throw new Error('missing ' + JSON.stringify(marker));
+            if (marker !== shell && text.includes('<script')) throw new Error('legal page ships a script');
+          });
+        }
+        await check('app link JSON', async () => {
+          for (const path of ['/.well-known/assetlinks.json', '/.well-known/apple-app-site-association']) {
+            const res = await fetch(path);
+            await res.json();
+          }
+        });
+
+        await check('privacy page renders', async () => {
+          await open('/privacy');
+          await waitFor('the heading', () => /Privacy policy/.test(doc().body.textContent));
+        });
+
+        await check('Strava callback route returns home', async () => {
+          await open('/auth/strava/callback?error=access_denied&state=s');
+          await waitFor('the start page', () => frame.contentWindow.location.pathname === '/');
+          return frame.contentWindow.location.href.replace(location.origin, '');
+        });
+
+        await check('?demo plays a story', async () => {
+          await open('/?demo');
+          const row = await waitFor('an activity row', () => doc().querySelector('ul button.row'), 30000);
+          const name = row.textContent.trim().slice(0, 40);
+          row.click();
+          await waitFor('the player', () => doc().querySelector('[aria-label="Pause"]'), 30000);
+          const position = () => {
+            const el = doc().querySelector(
+              '[aria-label="Position"] input, input[aria-label="Position"], [role="slider"]',
+            );
+            return el ? Number(el.value || el.getAttribute('aria-valuenow')) : NaN;
+          };
+          await sleep(1500);
+          const a = position();
+          await sleep(2000);
+          const b = position();
+          if (!(b > a)) throw new Error(`position did not move (${a} → ${b})`);
+          return `${name}: frame ${a} → ${b}`;
+        });
+
+        const ok = results.every((r) => r.ok);
+        if (errors.length) log('page errors:\n' + errors.join('\n'));
+        await report({ id: 'done', ok, failed: results.filter((r) => !r.ok).map((r) => r.test), errors });
+        log(ok ? 'ALL OK' : 'FAILED');
+      })();
+    </script>
+  </body>
+</html>
