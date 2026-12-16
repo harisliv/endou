@@ -123,8 +123,11 @@ const LABEL_BOX: [[number, number], [number, number]] = [
 ];
 /** The artwork centre, and where it shrinks to for the card. */
 const ART_CENTER: [number, number] = [WIDTH / 2, (SPLIT_RUN_ROUTE_BOX[0][1] + SPLIT_RUN_ROUTE_BOX[1][1]) / 2];
-const OUTRO_SCALE = 0.52;
-const OUTRO_CENTER_Y = 706;
+/** On the card the route and its callouts fill the room between the header and the totals, at most this big. */
+const CARD_ART_MAX = 0.86;
+const CARD_ART_GAP = { header: 36, card: 30 };
+/** The street map steps back on the card, where it grows behind the header and the totals. */
+const CARD_MAP_DIM = 0.45;
 /**
  * The readout under the route while it runs, from its caps row down: the values stand `VALUE_GAP` px under the
  * caps (by the display face's cap height, so a tall face such as Anton never touches them), the heart rate and
@@ -306,6 +309,21 @@ export function splitBySplitScene({
 
   // ---- the parts drawn every frame ----
   const header = routeHeader(kit, activity, map);
+  /**
+   * The card's artwork: the route and its callouts as they stand, scaled to fill the room between the header and
+   * the totals (no bigger than CARD_ART_MAX) and centred in it. The same at every length.
+   */
+  const cardArt = (() => {
+    const ys = map.ys.filter((y): y is number => y !== null);
+    const labels = layout.pieces.flatMap((pc) => (pc.callout ? [pc.callout.y] : []));
+    const reach = Math.max(layout.labelSize * 0.5, 30) + 4;
+    const top = Math.min(Math.min(...ys) - 12, ...labels.map((y) => y - reach));
+    const bottom = Math.max(Math.max(...ys) + 12, ...labels.map((y) => y + 24));
+    const roomTop = header.bottom + CARD_ART_GAP.header;
+    const roomBottom = CARD.top - CARD_ART_GAP.card;
+    const scale = Math.min(CARD_ART_MAX, (roomBottom - roomTop) / Math.max(1, bottom - top));
+    return { scale, cy: (roomTop + roomBottom) / 2 - ((top + bottom) / 2 - ART_CENTER[1]) * scale };
+  })();
   const wholeGhost: Node = {
     type: 'path',
     d: pathBetween(map, splits[0].firstPoint, splits[n - 1].lastPoint),
@@ -640,8 +658,8 @@ export function splitBySplitScene({
       // ---- where the story is ----
       const fadeIn = Math.min(1, frame / (beat === 'card' ? 60 : 18));
       const outro = totalsStart <= 0 ? 1 : easeInOutCubic(ramp(frame, totalsStart, totalsStart + 20));
-      const scale = 1 - (1 - OUTRO_SCALE) * outro;
-      const cy = ART_CENTER[1] + (OUTRO_CENTER_Y - ART_CENTER[1]) * outro;
+      const scale = 1 - (1 - cardArt.scale) * outro;
+      const cy = ART_CENTER[1] + (cardArt.cy - ART_CENTER[1]) * outro;
       const art = (children: Node[], opacity = fadeIn): Node => ({
         type: 'group',
         x: ART_CENTER[0] - ART_CENTER[0] * scale,
@@ -745,7 +763,7 @@ export function splitBySplitScene({
       const nodes: Node[] = [
         ...backdrop(t, frame, { opacity: fadeIn * (1 - outro * 0.6), glowAt: [ART_CENTER[0], cy] }),
       ];
-      if (basemap && fadeIn > 0) nodes.push(art([basemap]));
+      if (basemap && fadeIn > 0) nodes.push(art([basemap], fadeIn * (1 - CARD_MAP_DIM * outro)));
       const artwork: Node[] = [wholeGhost];
       const waiting: Node[] = [];
       layout.pieces.forEach((pc, k) => {
@@ -793,7 +811,9 @@ export function splitBySplitScene({
       // ---- header ----
       // The clock ends on the moving time the card shows.
       const clock = clockTime >= totalTime ? activity.moving : movingAt(activity, clockTime);
-      const head = header(clock, 1 - outro, beat === 'card' ? fadeIn : 1);
+      // The title stays on the card (the header block stays whole); only the clock gives way to the card's.
+      const labelIn = beat === 'card' ? fadeIn : 1;
+      const head = header(clock, 1 - outro, labelIn, labelIn);
       nodes.push(...head.nodes);
 
       // ---- the readout and the bars, which move onto the card ----
