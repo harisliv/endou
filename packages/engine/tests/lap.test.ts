@@ -120,7 +120,8 @@ describe.each(VIEWS)('the $scene lap story', ({ scene: view, family, demos }) =>
       expect(credits[0]!.text.endsWith('…')).toBe(true);
       expect(credits[0]!.size).toBeLessThan(24);
     }
-  });
+    // Two whole-story checks: about 3 s on a laptop, past the 5 s default on a CI runner.
+  }, 30_000);
 
   test('the closing card is the same at every length (Image export renders it)', () => {
     const a = activities.get(demos[0])!;
