@@ -16,32 +16,12 @@
 // Results go to whoever is listening: the iOS shell's message handler, the Android shell's bridge,
 // or POST /report on the server that served the page (ci/server.mjs).
 
-import './diag/before-imports';
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
-import './diag/after-mediabunny';
 import { capacitorDone, capacitorReport, inCapacitor, loadRunQuery, shell } from './capacitor';
-import './diag/after-capacitor';
 import { CHECK_FRAMES, describeInput, FRAMES, LENGTH, storyInput, type EngineRunner } from './story';
-import './diag/after-story';
 
 // Inside the Capacitor app the query comes from run.json (capacitor.ts); the page reloads with it.
 const reloading = await loadRunQuery();
-
-// TEMPORARY Safari diagnostic (fix/safari-export): the canvas read-back probes (index.html), reported in order.
-type Probe = Record<string, unknown>;
-const probeWin = window as unknown as { __probe: (tag: string) => void; __probes: Probe[] };
-const probe = (tag: string) => probeWin.__probe(tag);
-let probesSent = 0;
-async function sendProbes() {
-  const fresh = probeWin.__probes.slice(probesSent);
-  probesSent += fresh.length;
-  for (const p of fresh) {
-    for (const v of Object.values(p))
-      if (v && typeof v === 'object' && 'blob' in v) (v as { blob: unknown }).blob = await (v as { blob: unknown }).blob;
-    await report('diag', { probe: p });
-  }
-}
-probe('after-runquery');
 
 // Remotion was the other engine until the switch; its frames live on as the golden set (lab/matrix/golden).
 // engines= is kept so old queries still run: any name but ours is dropped.
@@ -135,8 +115,8 @@ async function deviceInfo() {
     deviceMemory?: number;
   };
   let webgl2 = false;
-  // The GPU the browser was given, as WebGL names it ("Apple Paravirtual device", a software renderer): a machine
-  // without a usable one cannot read back a GPU canvas in Safari (canvas2d.ts READ_BACK).
+  // The GPU the browser was given, as WebGL names it (Chrome and Firefox name the device or a software renderer,
+  // Safari only "Apple GPU"): on a machine with none, Safari cannot read back a GPU canvas (canvas2d.ts READ_BACK).
   let gpu: string | null = null;
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
@@ -397,13 +377,8 @@ async function runEngine(engine: EngineId) {
   let runner: EngineRunner | null = null;
   try {
     const input = await storyInput();
-    probe('after-input');
     log(describeInput(input));
-    await import('./ours');
-    probe('after-import-ours');
     runner = await (await import('./ours')).createRunner(input);
-    probe('after-load');
-    await sendProbes();
   } catch (e) {
     log(`${engine}: could not load: ${errorText(e)}`);
     await report('result', { engine, test: 'load', ok: false, error: errorText(e) });
@@ -415,10 +390,7 @@ async function runEngine(engine: EngineId) {
   const r = runner;
 
   await step('startup', async () => {
-    probe('before-startup');
     const s = await r.startup();
-    probe('after-startup');
-    await sendProbes();
     log(`${engine}: startup check ${s.ok ? 'passed' : `failed (${s.reason})`} in ${s.ms} ms`);
     await report('result', { engine, test: 'startup', ...s });
   });
@@ -526,8 +498,6 @@ async function runEngine(engine: EngineId) {
     await report('result', { engine, test: 'preview', ok: true, ...p, screen });
   });
 
-  probe('engine-done');
-  await sendProbes();
   await report('engine-done', { engine, heapMB: heapMB(), downloads: downloads() });
 
   // After engine-done, so its font files count in neither the story's download nor its memory.
@@ -547,8 +517,6 @@ async function runEngine(engine: EngineId) {
 async function main() {
   log(`${label} · ${engines.join(' then ')} · frames ${CHECK_FRAMES.join(',')}`);
   if (!params.has('chained')) await report('start', { device: await deviceInfo() });
-  probe('after-start');
-  await sendProbes();
   const [engine, ...rest] = engines;
   if (engine) await runEngine(engine);
   await queue;

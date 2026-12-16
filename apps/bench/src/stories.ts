@@ -78,7 +78,6 @@ export async function buildScene(input: StoryInput): Promise<Scene & { detail?: 
     import('@endou/engine/map'),
     import('@endou/engine/map/buildMap'),
   ]);
-  (globalThis as unknown as { __probe?: (t: string) => void }).__probe?.('after-story-imports'); // TEMPORARY diagnostic
   const req = {
     activity: input.activity,
     view: STORIES[input.story].view,
@@ -109,7 +108,6 @@ export async function buildScene(input: StoryInput): Promise<Scene & { detail?: 
     mapOptions ? (input.tiles ? loadStoryMap(input.activity, mapOptions) : offline(mapOptions)) : null,
     prepareStory(req),
   ]);
-  (globalThis as unknown as { __probe?: (t: string) => void }).__probe?.('after-prepare'); // TEMPORARY diagnostic
   const { scene } = makeStory(req, map);
   if (!map) return scene;
   const raster = map.map.layers[0];

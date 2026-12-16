@@ -51,7 +51,8 @@ export async function createRunner(input: StoryInput): Promise<EngineRunner> {
       await new Promise((r) => setTimeout(r, seconds * 1000));
       player.pause();
       const elapsed = (performance.now() - t0) / 1000;
-      // TEMPORARY diagnostic (fix/safari-export): did the on-screen (GPU) preview canvas paint anything?
+      // Did the preview show anything? A machine with no GPU canvas for Safari (GitHub's macOS runners since
+      // 2026-12-16) draws every frame into a canvas that stays empty, and the frame count alone cannot tell.
       const tiny = document.createElement('canvas');
       tiny.width = tiny.height = 8;
       const tctx = tiny.getContext('2d', { willReadFrequently: true })!;
