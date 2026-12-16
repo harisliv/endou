@@ -111,6 +111,13 @@ const HEART = pathAbs(
   'M12 21s-7.5-4.6-10-9.4C.4 8.4 2.2 4.5 6 4.5c2.2 0 3.6 1.3 6 3.6 2.4-2.3 3.8-3.6 6-3.6 3.8 0 5.6 3.9 4 7.1C19.5 16.4 12 21 12 21z',
 );
 const PANEL = 1230;
+/** A CSS length as Chrome keeps it: whole 1/64 px units, cut toward zero. */
+const layoutUnit = (v: number) => Math.trunc(v * 64) / 64;
+/** Where Chrome paints a box edge-to-edge: both edges rounded to whole pixels. [start, size] */
+const snapSpan = (at: number, size: number): [number, number] => [
+  Math.round(at),
+  Math.round(at + size) - Math.round(at),
+];
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const ramp = (x: number, from: number, to: number) => clamp01((x - from) / (to - from));
@@ -396,19 +403,24 @@ export function lapScene({
       const over = widths.reduce((a, w) => a + w, 0) - usable;
       const shrink = over > 0 ? usable / (usable + over) : 1;
       const bottom = PANEL + 420 + height;
+      // Chrome lays the bars out in 1/64 px units and paints each box on whole pixels (round both
+      // edges), so the bars here snap the same way: a fractional edge would blur where Chrome's is crisp.
       let x = LEFT;
       tl.laps.forEach((l, i) => {
-        const w = widths[i] * shrink;
-        const h = l.role === 'rest' ? 8 : Math.max(12, (l.avgSpeed / topSpeed) * height);
+        const w = layoutUnit(widths[i] * shrink);
+        const h = layoutUnit(l.role === 'rest' ? 8 : Math.max(12, (l.avgSpeed / topSpeed) * height));
         const done = state.phase !== 'intro' && (i < state.lap || frame >= tl.frames[i + 1]);
         const current = i === state.lap && state.phase === 'draw';
-        nodes.push({ type: 'rect', x, y: bottom - h, w, h, r: 4, fill: kit.dim(0.14) });
-        if (done) nodes.push({ type: 'rect', x, y: bottom - h, w, h, r: 4, fill: effortColor(l) });
+        const [bx, bw] = snapSpan(x, w);
+        const [by, bh] = snapSpan(bottom - h, h);
+        nodes.push({ type: 'rect', x: bx, y: by, w: bw, h: bh, r: 4, fill: kit.dim(0.14) });
+        if (done) nodes.push({ type: 'rect', x: bx, y: by, w: bw, h: bh, r: 4, fill: effortColor(l) });
         else if (current && state.u > 0) {
+          const fw = snapSpan(x, layoutUnit(widths[i] * shrink * state.u))[1];
           nodes.push({
             type: 'group',
-            clip: { rect: [x, bottom - h, w, h, 4] },
-            children: [{ type: 'rect', x, y: bottom - h, w: w * state.u, h, fill: effortColor(l) }],
+            clip: { rect: [bx, by, bw, bh, 4] },
+            children: [{ type: 'rect', x: bx, y: by, w: fw, h: bh, fill: effortColor(l) }],
           });
         }
         x += w + gap;
