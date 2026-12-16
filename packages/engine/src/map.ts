@@ -1,6 +1,6 @@
 // The street map for an engine story, built once before frame 0: the route's projection and the whole-route
-// raster from OpenFreeMap's vector tiles (packages/story/src/map/buildMap.ts, the same code Remotion's stories
-// use, so both paint the same pixels), as a scene image.
+// raster from OpenFreeMap's vector tiles (map/buildMap.ts, the code the Remotion stories used, so the golden
+// frames and the engine paint the same pixels), as a scene image.
 //
 //   const m = await loadStoryMap(activity, mapOptions);       // never throws for the network
 //   scene.images = m.image ? { map: m.image } : {};           // the story draws { type: 'image', id: 'map', ... }
@@ -39,8 +39,7 @@ export type LoadedMap = {
 };
 
 /**
- * The map for `activity` with the options a story builds it with (Story.tsx buildRouteMap's, for the same
- * picture as Remotion). Resolves within `timeoutMs` whatever the network does.
+ * The map for `activity` with the options a story builds it with (story.ts storyMapOptions). Resolves within `timeoutMs` whatever the network does.
  */
 export async function loadStoryMap(
   activity: Activity,

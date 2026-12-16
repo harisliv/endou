@@ -3,8 +3,8 @@
 // and strings (RunData in packages/engine/src/stories/directions/_types.ts). Demo data only; nothing here
 // touches Strava or Open-Meteo.
 //
-// It lives in the harness, not the engine: the demo activities come from @endou/story, which the engine only
-// has as a dev dependency.
+// It lives in the harness, not the engine: the demo activities come from @endou/core/strava/demo, and the engine's
+// stories never import demo data.
 
 import { garminCredit, movingAt } from '@endou/core/model';
 import { computeSplits, elevationProfile } from '@endou/core/splits';
