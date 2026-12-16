@@ -809,18 +809,21 @@ export function splitBySplitScene({
       const closing = frame >= totalsStart;
       const mark = closing ? fastest : cur >= 0 ? cur : (readout?.k ?? fastest);
       const barsIn = beat === 'full' ? 1 : beat === 'steps' || beat === 'reveal' ? fadeIn : 0;
+      // The bars go on top of the card, as in the stories that start on it, so the closing card is the same list.
+      const moving: Node[] = [];
       if (totalsStart > 0) {
         const top = lerp(PANEL.barTop, card.bars.top, outro);
         const base = lerp(PANEL.barBase, card.bars.base, outro);
         const label = lerp(PANEL.label, card.bars.label, outro);
         const b = bars(top, base, label, fill, rise, mark, lerp(24, 22, outro));
-        if (barsIn > 0) nodes.push(...(barsIn >= 1 ? b : [{ type: 'group', opacity: barsIn, children: b } as Node]));
+        if (barsIn > 0) moving.push(...(barsIn >= 1 ? b : [{ type: 'group', opacity: barsIn, children: b } as Node]));
       }
 
       // ---- the totals card ----
-      if (closing) {
+      if (!closing) nodes.push(...moving);
+      else {
         const { countUp, appear } = cardEntrances(frame - totalsStart, beat, kit.effects.totals);
-        nodes.push(...card.draw(appear, countUp));
+        nodes.push(...card.draw(appear, countUp), ...moving);
         if (totalsStart <= 0)
           nodes.push(
             // The bars overlap (grey under colour under the outline), so they come in as one group.

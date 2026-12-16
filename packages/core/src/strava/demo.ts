@@ -206,7 +206,12 @@ function demos(): Demo[] {
     'Shakeout 3K',
     'Run',
     BASE - 6 * DAY,
-    build(BASE - 6 * DAY, kmLaps(3200, 2.95, 132), { gps: loop([37.9752, 23.7268], 3200, 1.1), step: 5, seed: 12, altitude: true }),
+    build(BASE - 6 * DAY, kmLaps(3200, 2.95, 132), {
+      gps: loop([37.9752, 23.7268], 3200, 1.1),
+      step: 5,
+      seed: 12,
+      altitude: true,
+    }),
   );
   const track: Segment[] = [{ seconds: 600, speed: 2.9, hr: 130, lap: true }];
   for (let i = 0; i < 8; i++)

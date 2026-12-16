@@ -1,4 +1,4 @@
-// Story options as a bottom sheet over the stage: favorite, view, leg, splits, how the route draws, place name,
+// Story options as a bottom sheet over the stage: favorite, view, leg, a run's story, splits, how the route draws, place name,
 // trimming, the wireframe's map names, heart rate, weather and the animation effects.
 
 import { HR_ZONE_COLORS } from '@endou/core/hrZones';
@@ -6,6 +6,7 @@ import { effectSeconds, LAP_EFFECTS, TOTALS_EFFECTS, type Effect } from '@endou/
 import type { Activity } from '@endou/core/model';
 import { NAME_COUNTS, NAME_REACHES, PEAK_MIN_M, type NameReach } from '@endou/core/story/mapNames';
 import { splitUnit, type SplitBy } from '@endou/core/splits';
+import type { RunStory } from '@endou/core/story/splitRun';
 import { VIEW_LABEL, type View } from '@endou/core/story/select';
 import { formatClock, formatDistance } from '@endou/core/story/format';
 import { SKY_LABEL, weatherText, type Weather } from '@endou/core/weather';
@@ -127,10 +128,15 @@ export function OptionsSheet({
   );
 }
 
-/** Pool length, leg, splits, 3D, how the route draws, place name and trimming: whichever the story shows. */
+/** A run's route offers its stories: the pieces (with 3D and how the route draws) or Split by split. */
+export const runStoryFits = (s: StoryState) => s.showRoute && s.routeActivity?.legs[0].kind === 'run';
+export const splitBySplitOn = (s: StoryState) => runStoryFits(s) && s.runStory === 'splitBySplit';
+
+/** Pool length, leg, story, splits, 3D, how the route draws, place name and trimming: whichever the story shows. */
 export function RouteRows({ s }: { s: StoryState }) {
   const { activity, options, routeActivity } = s;
   if (!activity) return null;
+  const pieces = !splitBySplitOn(s);
   const legLabel = (i: number) => activity.legs[i].label.charAt(0) + activity.legs[i].label.slice(1).toLowerCase();
   return (
     <>
@@ -157,6 +163,18 @@ export function RouteRows({ s }: { s: StoryState }) {
           />
         </Row>
       )}
+      {runStoryFits(s) && (
+        <Row label="Story">
+          <Choice
+            value={s.runStory}
+            onChange={(v) => s.setRunStory(v as RunStory)}
+            items={[
+              { value: 'pieces', label: 'Route pieces' },
+              { value: 'splitBySplit', label: 'Split by split' },
+            ]}
+          />
+        </Row>
+      )}
       {s.showRoute && routeActivity && routeActivity.laps.length > 1 && (
         <Row label="Split by">
           <Choice
@@ -169,7 +187,7 @@ export function RouteRows({ s }: { s: StoryState }) {
           />
         </Row>
       )}
-      {s.showRoute && s.theme && (
+      {s.showRoute && s.theme && pieces && (
         <Row label="3D">
           <Switch
             // The Wireframe themes are always 3D.
@@ -180,13 +198,13 @@ export function RouteRows({ s }: { s: StoryState }) {
           />
         </Row>
       )}
-      {s.showRoute && s.theme && s.theme.layout !== 'map' && (
+      {s.showRoute && s.theme && s.theme.layout !== 'map' && pieces && (
         <Row label="Draw route">
           <Choice
             value={options.routeDraw}
             onChange={(v) => s.setOption('routeDraw', v as RouteDraw)}
             items={[
-              { value: 'splits', label: options.splitBy === 'laps' ? 'Lap by lap' : 'Split by split' },
+              { value: 'splits', label: options.splitBy === 'laps' ? 'Lap by lap' : 'Piece by piece' },
               { value: 'whole', label: 'Whole, splits below' },
             ]}
           />
@@ -250,7 +268,7 @@ function ReachGlyph({ step }: { step: number }) {
 
 /** The names on the wireframe's map: how far from the route, how many, and which ones count. */
 export function MapNameRows({ s }: { s: StoryState }) {
-  if (!s.showRoute || s.theme?.layout !== 'wire') return null;
+  if (!s.showRoute || s.theme?.layout !== 'wire' || splitBySplitOn(s)) return null;
   const { mapNames: n } = s;
   const meters = s.reachMeters(n.reach);
   const reach =
@@ -410,9 +428,11 @@ export function WeatherRows({ s }: { s: StoryState }) {
 }
 
 /** One dropdown per story section: how the laps land on the map, and how the totals card builds. */
-/** Only the route pieces land one by one; the map, wireframe, whole route and lap stories draw their own way. */
+/** Only the route pieces land one by one (in Split by split too); the map, wireframe, whole route and lap stories
+ * draw their own way. */
 export const lapsLand = (s: StoryState) =>
-  s.story?.kind === 'pieces' && s.theme?.layout === 'pieces' && s.options.routeDraw === 'splits';
+  s.story?.kind === 'splitBySplit' ||
+  (s.story?.kind === 'pieces' && s.theme?.layout === 'pieces' && s.options.routeDraw === 'splits');
 
 export function AnimationRows({ s }: { s: StoryState }) {
   const premium = usePremium();

@@ -298,6 +298,7 @@ describe('disconnect, deauthorize, delete', () => {
       mapNames: null,
       effects: null,
       weather: null,
+      runStory: null,
     });
   });
 
