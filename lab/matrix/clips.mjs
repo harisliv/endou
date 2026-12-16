@@ -52,13 +52,10 @@ function cut(r) {
     return;
   }
   const length = duration(video);
-  // An Android recording shows the phone in the middle of a wider black frame: keep the phone.
-  const crops = [...run(['-i', video, '-vf', 'cropdetect=limit=10:round=2:reset=0', '-f', 'null', '-']).matchAll(/crop=(\d+:\d+:\d+:\d+)/g)];
-  const crop = crops.length ? `crop=${crops[crops.length - 1][1]},` : '';
   // The recording's clock is not the session's (it drops and repeats frames), so the preview is found in
   // the picture itself: the story's light page makes the screen much brighter for the 10 s it plays.
   // Which bright stretch is the preview: see below.
-  const stats = run(['-i', video, '-vf', `${crop}scale=64:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`, '-f', 'null', '-']);
+  const stats = run(['-i', video, '-vf', `scale=64:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`, '-f', 'null', '-']);
   const samples = [];
   let at = null;
   for (const line of stats.split('\n')) {
@@ -107,9 +104,13 @@ function cut(r) {
     notes.push(`${r.label}: preview NOT found in the picture (median ${median.toFixed(0)}), clip timed from the session instead`);
   }
   start = Math.max(0, Math.min(start, length - LENGTH));
+  // An Android recording shows the phone in the middle of a wider black frame: keep the phone, as it
+  // stands while the clip plays (limit 24: video black is 16, the bench's dark page is brighter).
+  const crops = [...run(['-ss', start.toFixed(2), '-t', String(LENGTH), '-i', video, '-vf', 'cropdetect=limit=24:round=2:reset=0', '-f', 'null', '-']).matchAll(/crop=(\d+:\d+:\d+:\d+)/g)];
+  const crop = crops.length ? `crop=${crops[crops.length - 1][1]},` : '';
   const ios = /^iphone|^ipad/i.test(r.device ?? '');
   const caption = `${r.device} · ${ios ? 'iOS' : 'Android'} ${String(r.osVersion ?? r.os).replace(/\.0$/, '')} · ${ios ? 'Safari' : 'Chrome'}${r.engines !== 'ours' ? ` · ${r.engines}` : ''}`;
-  const draw = `drawtext=${FONT ? `fontfile='${FONT}':` : ''}text='${text(caption)}':fontsize=18:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=8:x=(w-tw)/2:y=h-th-18`;
+  const draw = `drawtext=${FONT ? `fontfile='${FONT}':` : ''}text='${text(caption)}':fontsize=14:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=8:x=(w-tw)/2:y=h-th-18`;
   const clip = join(CLIPS, `${r.label}.mp4`);
   ff([
     // Seeking after the input decodes up to the cut: slower, but a recording with gaps in its
