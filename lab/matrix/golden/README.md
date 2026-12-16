@@ -6,18 +6,26 @@ it with Remotion gone. `lab/matrix/compare.sh` renders every case on our engine 
 
 - `cases.txt`: the cases, `<name> <lengths> <bench query>`. One story per view at every length (track, treadmill,
   pool, indoor, the street map, the route pieces, the wireframe), then the other scenes and options of each family
-  (classic and cartoon venues, effects, ride and swim, the route drawn whole, a workout's groups, no tiles, 3D) at
-  30 s and 5 s. Frames per length are `GOLDEN_FRAMES` in `golden.mjs`.
+  (classic and cartoon venues, effects, ride and swim, the route drawn whole, a workout's groups, no tiles, 3D) and
+  Split by split, with and without tiles, at 30 s and 5 s. Frames per length are `GOLDEN_FRAMES` in `golden.mjs`.
 - `<name>-<length>s/<frame>.png`: Remotion's still box-averaged in 4×4 blocks (270×480). The check averages it once
   more in 2×2, which gives the 8×8 blocks the live compare used to within one level of 255.
 - `tiles/<z>/<x>/<y>.pbf`: the OpenFreeMap tiles the map stories drew, recorded with the frames. The compare replays
   them (`server.mjs --tiles`, the bench's `tilejson=`), so the streets never change under the check and it needs no
   network.
 
-Size: 71 labels, 238 frames (9.0 MB) and 79 tiles (13 MB): 22 MB on disk, about 17 MB compressed in git. Rendered
-on 2026-12-16 in Playwright's chrome-headless-shell 1255 (Chrome 159) on macOS from commit `5296159684` on
-`engine/switch`, the last commit with Remotion. Against it, that commit's engine passed every frame with a
-largest cluster of 2 blocks (226 frames 0, 7 frames 1, 5 frames 2).
+Size: 75 labels, 252 frames (9.6 MB) and 88 tiles (16 MB): 26 MB on disk. Rendered on 2026-12-16 in Playwright's
+chrome-headless-shell 1255 (Chrome 159) on macOS from commit `5296159684` on `engine/switch`, the last commit with
+Remotion. Against it, that commit's engine passed every frame with a largest cluster of 2 blocks (226 frames 0, 7
+frames 1, 5 frames 2).
+
+Drawn on our engine since (`GOLDEN_ENGINE=ours`, same headless shell), each after the owner approved the look:
+
+- `piecesSwim` (30 s, 5 s), approved 2026-12-16: faded maps stopped laying their land down as a box
+  (`landToAlpha` in `packages/engine/src/map/buildMap.ts`), so the open-water theme's waves show through the map.
+  It was the only case that change moved; every other frame still matched Remotion's.
+- `splitBySplit` and `splitBySplitNoMap` (30 s, 5 s), approved 2026-12-16: the Split by split run story, new on our
+  engine. They added nine zoom-14 tiles of the Athens route to `tiles/`.
 
 ## Regenerating
 
