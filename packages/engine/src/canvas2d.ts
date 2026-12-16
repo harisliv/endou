@@ -15,8 +15,10 @@
 // - Blur: the group is drawn at 1/1 to 1/16 size into a small CPU canvas, box-blurred three times in JS
 //   (close to a Gaussian, in premultiplied alpha) and scaled back up.
 // - Text: glyph by glyph at the positions text.ts computes from the font files.
+// - Images: the scene's images (images.ts) are acquired, decoded, before the backend is ready, so frame 0 never
+//   waits on one, drawn by id with drawImage, and released on dispose (the last release frees the pixels).
 
-import type { Clip, Group, Node, Paint, Text } from './drawlist';
+import type { Clip, Group, Node, Paint, SceneImage, Text } from './drawlist';
 import { face, glyphRun, measure } from './text';
 import { cssFamily, fontString, loadFaces } from './fonts';
 
@@ -315,7 +317,8 @@ export type BackendOptions = {
   canvas?: HTMLCanvasElement;
   /** Draw the scene scaled, e.g. 0.5 for a 540×960 preview canvas. */
   resolution?: number;
-  images?: Record<string, CanvasImageSource>;
+  /** The scene's images (Scene.images): held from creation until dispose. */
+  images?: Record<string, SceneImage>;
 };
 
 export type Backend = Awaited<ReturnType<typeof createBackend>>;
@@ -326,7 +329,7 @@ export async function createBackend({
   faces: faceIds,
   canvas,
   resolution = 1,
-  images = {},
+  images: sceneImages = {},
 }: BackendOptions) {
   await loadFaces(faceIds);
 
@@ -337,6 +340,18 @@ export async function createBackend({
   mainCanvas.height = H;
   const mainCtx = mainCanvas.getContext('2d');
   if (!mainCtx) throw new Error('2D canvas unavailable');
+
+  // Every image decoded before frame 0. If one fails, every acquire goes back before the error does.
+  const held = Object.entries(sceneImages);
+  const settled = await Promise.allSettled(held.map(([, img]) => img.acquire()));
+  const images: Record<string, ImageBitmap> = {};
+  const failed = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  if (failed) {
+    for (const [, img] of held) img.release();
+    if (!canvas) mainCanvas.width = mainCanvas.height = 0;
+    throw failed.reason;
+  }
+  held.forEach(([id], i) => (images[id] = (settled[i] as PromiseFulfilledResult<ImageBitmap>).value));
 
   const checks = {
     faces: checkFaces(faceIds),
@@ -832,6 +847,7 @@ export async function createBackend({
   MID[0] = ++nextId;
 
   let readback: ReturnType<typeof makeCanvas> | null = null;
+  let disposed = false;
 
   return {
     canvas: mainCanvas,
@@ -860,7 +876,16 @@ export async function createBackend({
     },
     /** How many full-size canvases the backend holds beside the main one (for memory reports). */
     layers: () => layers.filter(Boolean).length,
+    /** The decoded images it holds: how many, and their bytes (for memory reports). */
+    images: () => ({
+      count: held.length,
+      bytes: Object.values(images).reduce((a, b) => a + b.width * b.height * 4, 0),
+    }),
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const [, img] of held) img.release();
+      for (const id of Object.keys(images)) delete images[id];
       for (const L of [...layers, ...scratches]) {
         if (L) {
           L.canvas.width = 0;

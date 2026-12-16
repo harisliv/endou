@@ -64,9 +64,26 @@ export type Text = {
   box?: [left: number, right: number];
 };
 
+/**
+ * One of the scene's images (`Scene.images`), drawn by its id into the rectangle x, y, w, h (stretched to fill
+ * it). An id the scene does not list draws nothing; the story checks (shell/checks.ts) fail on one.
+ */
 export type Image = { type: 'image'; id: string; x: number; y: number; w: number; h: number };
 
 export type Node = Group | Rect | Path | Text | Image;
+
+/**
+ * Pixels a scene draws by id (images.ts makes them): a raster built once per story, before frame 0, such as the
+ * street map. Each backend acquires every image when it is created and releases it when it is disposed; the
+ * decoded pixels live while any backend holds them and are freed with the last one, so a preview and an
+ * export share one copy. `width` and `height` are its size in pixels.
+ */
+export type SceneImage = {
+  width: number;
+  height: number;
+  acquire(): Promise<ImageBitmap>;
+  release(): void;
+};
 
 /** A story the engine can play: a frame size and rate, a length, and the pure frame function. */
 export type Scene = {
@@ -76,6 +93,8 @@ export type Scene = {
   frames: number;
   /** Ids of the faces (text.ts) the scene draws with. */
   faces: string[];
+  /** The images its image nodes draw, by id. */
+  images?: Record<string, SceneImage>;
   sceneAt: (frame: number) => Node[];
 };
 

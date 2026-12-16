@@ -182,7 +182,8 @@ const PLACE_CLASSES: Record<Exclude<AreaLevel, 'hidden'>, string[]> = {
   neighbourhood: ['suburb', 'quarter', 'neighbourhood', 'village', 'hamlet', 'town', 'city'],
 };
 
-export async function buildStoryMap(activity: Activity, opts: MapOptions): Promise<StoryMap> {
+/** Route space: the mercator that fits the route into `routeBox`, and every point in it (null when hidden). */
+function projectRoute(activity: Activity, opts: MapOptions) {
   const total = activity.points[activity.points.length - 1]?.dist ?? 0;
   // Trimming hides home; a swim cannot reveal it, so swim points are never trimmed.
   const isSwim = new Uint8Array(activity.points.length);
@@ -206,7 +207,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
   const full: Camera = { cx: focus[0], cy: focus[1], s: 1 };
   if (coords.length < 2) {
     const nulls = activity.points.map(() => null);
-    return { layers: [], focus, full, xs: nulls, ys: nulls, areaName: null };
+    return { master: null, focus, full, xs: nulls, ys: nulls };
   }
 
   const master = geoMercator().fitExtent(opts.routeBox, { type: 'MultiPoint', coordinates: coords });
@@ -222,6 +223,21 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     xs.push(Math.round(x * 100) / 100);
     ys.push(Math.round(y * 100) / 100);
   });
+  return { master, focus, full, xs, ys };
+}
+
+/**
+ * The route alone, with no network: its projection into route space, the whole-route camera and no street map,
+ * place name or sketch. What a story draws when the tiles cannot be had (the same xs and ys as buildStoryMap).
+ */
+export function routeOnlyMap(activity: Activity, opts: MapOptions): StoryMap {
+  const { focus, full, xs, ys } = projectRoute(activity, opts);
+  return { layers: [], focus, full, xs, ys, areaName: null };
+}
+
+export async function buildStoryMap(activity: Activity, opts: MapOptions): Promise<StoryMap> {
+  const { master, focus, full, xs, ys } = projectRoute(activity, opts);
+  if (!master) return { layers: [], focus, full, xs, ys, areaName: null };
 
   // The basemap is painted on a canvas, so it is only drawn in the browser.
   const layerSpecs: { s: number; rect: Rect }[] =
@@ -700,6 +716,8 @@ async function drawBasemap(
   if (fade) applyFade(ctx, width, height, fade);
   // Only a faded map needs alpha; a JPEG of a full city map is a tenth of the PNG and decodes faster.
   const image = fade ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.9);
+  // Give the pixels back now: WebKit caps the memory all canvases hold, and frees a dropped one only when it collects it.
+  canvas.width = canvas.height = 0;
   return { image, water, features };
 }
 

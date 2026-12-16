@@ -29,6 +29,8 @@ export type ExportResult = {
   config: unknown;
   /** Full-size canvases the backend held beside the main one. */
   layers: number;
+  /** The scene images it held decoded (the map raster), and their bytes. */
+  images: { count: number; bytes: number };
   checks: Backend['checks'];
 };
 
@@ -40,8 +42,19 @@ export async function exportScene(
     frames = scene.frames,
   }: { onProgress?: (p: number) => void; signal?: AbortSignal; frames?: number } = {},
 ): Promise<ExportResult> {
-  const backend = await createBackend({ width: scene.width, height: scene.height, faces: scene.faces });
-  const encoder = await createMp4Encoder({ width: scene.width, height: scene.height, fps: scene.fps });
+  const backend = await createBackend({
+    width: scene.width,
+    height: scene.height,
+    faces: scene.faces,
+    images: scene.images,
+  });
+  // The backend holds the scene's images: it must go back even when the encoder cannot start.
+  const encoder = await createMp4Encoder({ width: scene.width, height: scene.height, fps: scene.fps }).catch(
+    (e: unknown) => {
+      backend.dispose();
+      throw e;
+    },
+  );
   const start = performance.now();
   let draw = 0;
   let encode = 0;
@@ -69,6 +82,7 @@ export async function exportScene(
       encoder: encoder.stats,
       config: encoder.used ?? encoder.config,
       layers: backend.layers(),
+      images: backend.images(),
       checks: backend.checks,
     };
   } catch (e) {
@@ -81,7 +95,12 @@ export async function exportScene(
 
 /** One frame as a PNG. Needs only a canvas, so it works where video export does not. */
 export async function renderStill(scene: Scene, frame: number): Promise<Blob> {
-  const backend = await createBackend({ width: scene.width, height: scene.height, faces: scene.faces });
+  const backend = await createBackend({
+    width: scene.width,
+    height: scene.height,
+    faces: scene.faces,
+    images: scene.images,
+  });
   try {
     backend.draw(scene.sceneAt(frame));
     return await new Promise<Blob>((resolve, reject) =>
