@@ -53,6 +53,9 @@ record() { # record <file> <seconds>
   local pid=$!
   sleep "$2"
   kill -INT "$pid" 2>/dev/null
+  # recordVideo does not always stop on SIGINT, and a bare wait would hang the job.
+  for _ in $(seq 15); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  kill -9 "$pid" 2>/dev/null
   wait "$pid" 2>/dev/null
 }
 

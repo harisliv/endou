@@ -279,6 +279,8 @@ jobs:
       - name: Xcode
         run: xcodebuild -version && xcrun simctl list runtimes
       - name: The Capacitor app and bench on the iOS simulator
+        # Shorter than the job, so a hang still uploads its logs and screenshots.
+        timeout-minutes: 75
         env:
           STORIES: ${{ matrix.stories }}
           APP_CHECKS: ${{ matrix.app }}
