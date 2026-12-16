@@ -9,6 +9,10 @@
 // subset, and in its Greek subset when it has one, so Greek activity titles and place names paint in the theme's
 // own face. A file is fonts/<slug>-<subset>-<weight>[-italic].woff2.
 //
+// Then the fallback families (src/fallbacks.ts): one per style, in Latin, Latin Extended and Greek, which paint
+// the characters a theme's face lacks (Greek in a Latin-only face, Orbitron's middle dot, Polish or Czech letters).
+// Their files load only when a text needs them (fonts.ts).
+//
 // Fontsource 5.3.1 repackages the same Google Fonts releases @remotion/google-fonts loads (Remotion's stories are
 // what the engine's are compared against), so widths match between the two.
 
@@ -20,7 +24,10 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'fonts');
 const VERSION = '5.3.1';
 const force = process.argv.includes('--force');
 
-/** slug → weights (normal style), italic weights, and whether Fontsource has a Greek subset for it. */
+/**
+ * slug → weights (normal style), italic weights, whether Fontsource has a Greek subset for it, and whether it is
+ * a fallback family (Latin, Latin Extended and Greek).
+ */
 export const FAMILIES = {
   anton: { weights: [400] },
   archivo: { weights: [500, 700, 900] },
@@ -52,11 +59,18 @@ export const FAMILIES = {
   syne: { weights: [500, 700, 800], greek: true },
   teko: { weights: [500, 600, 700] },
   unbounded: { weights: [500, 700, 800, 900] },
+  // Fallbacks (src/fallbacks.ts says which theme face each serves, fonts/README.md why).
+  'sofia-sans-extra-condensed': { weights: [700, 800, 900], fallback: true },
+  geologica: { weights: [400, 500, 600, 700, 800, 900], fallback: true },
+  'dela-gothic-one': { weights: [400], fallback: true },
+  'm-plus-rounded-1c': { weights: [400, 500, 700, 800, 900], fallback: true },
+  'noto-serif': { weights: [400, 500, 600, 700, 800, 900], italic: [400], fallback: true },
+  mansalva: { weights: [400], fallback: true },
 };
 
 const jobs = [];
 for (const [slug, f] of Object.entries(FAMILIES)) {
-  const subsets = f.greek ? ['latin', 'greek'] : ['latin'];
+  const subsets = f.fallback ? ['latin', 'latin-ext', 'greek'] : f.greek ? ['latin', 'greek'] : ['latin'];
   const styles = [...f.weights.map((w) => [w, 'normal']), ...(f.italic ?? []).map((w) => [w, 'italic'])];
   for (const subset of subsets) {
     for (const [weight, style] of styles) {

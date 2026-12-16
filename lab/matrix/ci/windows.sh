@@ -7,7 +7,7 @@ OUT=out
 mkdir -p "$OUT" profiles
 HERE="$(pwd -W)"
 # tests goes last so one browser can add to it.
-QUERY="preview=8&tests=${TESTS:-encoders,startup,checks,export,playback,stills,preview}"
+QUERY="preview=8&tests=${TESTS:-encoders,startup,checks,export,playback,stills,preview,fonts}"
 . lab/matrix/ci/stories.sh
 
 powershell -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).Caption; (Get-CimInstance Win32_VideoController).Name; try { Install-WindowsFeature Server-Media-Foundation | Format-List Success,RestartNeeded,ExitCode } catch { 'Media Foundation: ' + \$_.Exception.Message }" 2>&1 | tee "$OUT/windows-setup.txt"
