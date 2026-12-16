@@ -19,7 +19,8 @@ export type Face = {
   family: string;
   weight: number;
   style: 'normal' | 'italic';
-  file: string;
+  /** The face's font files, one per subset (Latin, then Greek when the family has it). */
+  files: string[];
   /** Per em. */
   ascent: number;
   descent: number;
@@ -35,7 +36,7 @@ type RawFace = {
   family: string;
   weight: number;
   style: 'normal' | 'italic';
-  file: string;
+  files: string[];
   unitsPerEm: number;
   ascent: number;
   descent: number;
@@ -59,7 +60,7 @@ function addFace(id: string, raw: RawFace) {
     family: raw.family,
     weight: raw.weight,
     style: raw.style,
-    file: raw.file,
+    files: raw.files,
     ascent: raw.ascent / u,
     descent: raw.descent / u,
     lineGap: raw.lineGap / u,
@@ -134,22 +135,23 @@ export function measure(f: Face, text: string, size: number, tracking = 0): numb
   return (w + n * tracking) * size;
 }
 
-/** Where each glyph starts, from the line's left edge, and the line's width. */
+/** Where each glyph starts, from the line's left edge, whether the face has it, and the line's width. */
 export function glyphRun(
   f: Face,
   text: string,
   size: number,
   tracking = 0,
-): { glyphs: string[]; xs: Float64Array; width: number } {
+): { glyphs: string[]; xs: Float64Array; known: boolean[]; width: number } {
   const glyphs = Array.from(text);
   const xs = new Float64Array(glyphs.length);
+  const known = glyphs.map((g) => f.advance.has(g));
   let x = 0;
   for (let i = 0; i < glyphs.length; i++) {
     if (i) x += f.kern.get(glyphs[i - 1] + glyphs[i]) ?? 0;
     xs[i] = x * size;
     x += (f.advance.get(glyphs[i]) ?? 0) + tracking;
   }
-  return { glyphs, xs, width: x * size };
+  return { glyphs, xs, known, width: x * size };
 }
 
 /**
@@ -197,28 +199,78 @@ export function fitLine(
   return { text: '', size: s, width: 0 };
 }
 
-/** Up to two lines broken at spaces, the last one fitted like `fitLine`. For titles. */
-export function fitLines(
+export type FittedBlock = { lines: Fitted[]; size: number };
+
+/** Words broken greedily into lines no wider than `room`; null when a single word is wider. */
+function wrap(f: Face, words: string[], size: number, room: number, tracking: number): string[] | null {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (measure(f, next, size, tracking) <= room) line = next;
+    else {
+      if (!line || measure(f, word, size, tracking) > room) return null;
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * Text in a fixed box: `width` wide, at most `maxLines` lines (two at most, for titles), each line
+ * `leading` × its size apart, all inside `height` when it is given. At each size from `size` down to
+ * `minSize` in steps: one line when it fits, else broken at spaces into as few lines as fit. At `minSize`
+ * the last line that fits ends in an ellipsis. Every line has the same size; none is wider than the box
+ * less its margin, and the block never grows past `height`.
+ */
+export function fitBlock(
   f: Face,
   text: string,
   size: number,
   width: number,
-  opts: { minSize?: number; tracking?: number; maxLines?: 1 | 2 } = {},
-): Fitted[] {
-  const one = fitLine(f, text, size, width, opts);
-  if ((opts.maxLines ?? 1) === 1 || (one.size === size && one.text === clean(f, text))) return [one];
-  const words = clean(f, text).split(' ');
+  {
+    minSize = size * 0.6,
+    tracking = 0,
+    maxLines = 2,
+    leading = 1.2,
+    height = Infinity,
+  }: { minSize?: number; tracking?: number; maxLines?: 1 | 2; leading?: number; height?: number } = {},
+): FittedBlock {
   const room = width * (1 - BOX_MARGIN);
-  let first = '';
-  let k = 0;
-  while (k < words.length - 1 && measure(f, (first ? first + ' ' : '') + words[k], size, opts.tracking) <= room) {
-    first = (first ? first + ' ' : '') + words[k++];
+  const t = clean(f, text);
+  const words = t.split(' ').filter(Boolean);
+  const linesAt = (s: number) => Math.max(1, Math.min(maxLines, Math.floor((height + 0.001) / (s * leading))));
+  const fitted = (lines: string[], s: number): FittedBlock => ({
+    size: s,
+    lines: lines.map((l) => ({ text: l, size: s, width: measure(f, l, s, tracking) })),
+  });
+  let s = size;
+  for (;;) {
+    if (measure(f, t, s, tracking) <= room) return fitted([t], s);
+    const lines = linesAt(s) > 1 ? wrap(f, words, s, room, tracking) : null;
+    if (lines && lines.length <= linesAt(s)) return fitted(lines, s);
+    if (s <= minSize) break;
+    s = Math.max(minSize, s * (1 - SHRINK_STEP));
   }
-  if (!first) return [one];
-  return [
-    { text: first, size, width: measure(f, first, size, opts.tracking) },
-    fitLine(f, words.slice(k).join(' '), size, width, opts),
-  ];
+  // Still too long at the smallest size: fill the lines there, and cut the last one with an ellipsis.
+  const n = linesAt(s);
+  const out: string[] = [];
+  let rest = words;
+  while (out.length < n - 1 && rest.length) {
+    let k = 0;
+    let line = '';
+    while (k < rest.length && measure(f, line ? `${line} ${rest[k]}` : rest[k], s, tracking) <= room) {
+      line = line ? `${line} ${rest[k]}` : rest[k];
+      k++;
+    }
+    if (!k) break;
+    out.push(line);
+    rest = rest.slice(k);
+  }
+  const last = fitLine(f, rest.join(' '), s, width, { minSize: s, tracking });
+  return { size: s, lines: [...out.map((l) => ({ text: l, size: s, width: measure(f, l, s, tracking) })), last] };
 }
 
 export type Run = { text: string; face: string; size: number; fill: Paint; tracking?: number; gap?: number };

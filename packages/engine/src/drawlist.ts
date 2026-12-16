@@ -23,6 +23,8 @@ export type Group = {
   x?: number;
   y?: number;
   scale?: number;
+  /** Vertical scale on top of `scale` (CSS scale(s, s × scaleY)): the totals card's unfold, ellipses. */
+  scaleY?: number;
   rotate?: number;
   opacity?: number;
   blend?: 'normal' | 'screen' | 'multiply' | 'plus';

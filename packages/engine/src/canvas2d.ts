@@ -359,8 +359,9 @@ export async function createBackend({
     const x = g.x || 0;
     const y = g.y || 0;
     const sc = g.scale ?? 1;
+    const sy = sc * (g.scaleY ?? 1);
     const rot = g.rotate ? (g.rotate * Math.PI) / 180 : 0;
-    if (!x && !y && sc === 1 && !rot) {
+    if (!x && !y && sc === 1 && sy === 1 && !rot) {
       for (let i = 0; i < 6; i++) M[o + i] = M[po + i];
       MID[s] = MID[parent];
       return s;
@@ -368,14 +369,14 @@ export async function createBackend({
     let la = sc,
       lb = 0,
       lc = 0,
-      ld = sc;
+      ld = sy;
     if (rot) {
       const cs = Math.cos(rot);
       const sn = Math.sin(rot);
       la = sc * cs;
       lb = sc * sn;
-      lc = -sc * sn;
-      ld = sc * cs;
+      lc = -sy * sn;
+      ld = sy * cs;
     }
     const pa = M[po],
       pb = M[po + 1],
@@ -577,7 +578,7 @@ export async function createBackend({
         break;
       }
       case 'group': {
-        if (!((n.opacity ?? 1) > 0) || n.scale === 0 || !n.children?.length) break;
+        if (!((n.opacity ?? 1) > 0) || n.scale === 0 || n.scaleY === 0 || !n.children?.length) break;
         const cs = pushGroupMatrix(s, n);
         const inner = box(depth + 1);
         boxReset(inner);
@@ -665,8 +666,9 @@ export async function createBackend({
       t.st.font = run.font;
     }
     const x0 = textLeft(n, run);
+    // A character the face lacks is never painted: the browser would draw it in a system face.
     for (let i = 0; i < run.glyphs.length; i++) {
-      if (run.glyphs[i] !== ' ') c.fillText(run.glyphs[i], x0 + run.xs[i], n.y);
+      if (run.glyphs[i] !== ' ' && run.known[i]) c.fillText(run.glyphs[i], x0 + run.xs[i], n.y);
     }
   }
 
@@ -800,7 +802,7 @@ export async function createBackend({
   function drawGroup(t: Target, g: Group, parent: number, alpha: number) {
     const a = alpha * (g.opacity ?? 1);
     const kids = g.children;
-    if (!(a > 0) || g.scale === 0 || !kids?.length) return;
+    if (!(a > 0) || g.scale === 0 || g.scaleY === 0 || !kids?.length) return;
     const s = pushGroupMatrix(parent, g);
     const op = BLEND[g.blend ?? 'normal'] ?? 'source-over';
     const sigma = g.blur && g.blur > 0 ? (g.blur / 2) * matScale(s) : 0;
