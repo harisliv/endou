@@ -53,6 +53,7 @@ import {
   storyKit,
   storyScene,
   statsRow,
+  upper,
   valueLine,
   type Kit,
   type StatItem,
@@ -175,7 +176,7 @@ export function lapScene({
     const same = !indoor && d > 0 && work.every((l) => Math.abs(l.distance - d) <= Math.max(5, d * 0.03));
     if (!same) return `${work.length} LAPS`;
     const dist = formatDistance(Math.round(d / 25) * 25);
-    return `${work.length} × ${dist.value} ${dist.unit.toUpperCase()}`;
+    return `${work.length} × ${dist.value} ${upper(dist.unit)}`;
   })();
   const hours = activity.moving >= 3600;
 

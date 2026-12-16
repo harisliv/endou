@@ -12,7 +12,7 @@ import { WIDTH } from '@endou/core/story/timeline';
 import { seeded } from '@endou/core/story/venues';
 import { circlePath, linePath, roundRectPath, type Node, type Paint, type Text } from '../../drawlist';
 import { pathAbs } from '../../pathAbs';
-import { alpha, mix } from '../../shell';
+import { alpha, mix, upper } from '../../shell';
 import { dashPath, ellipsePath } from '../../shapes';
 import { textBox } from '../../text';
 import { deg, glowEllipse, rotateAround, type Venue, type VenueInput } from './venue';
@@ -439,7 +439,7 @@ function tv(input: VenueInput) {
   const px = (ts: number) => sx + ((ts - t0) / (t1 - t0 || 1)) * sw;
   const py = (v: number) => sy + sh - (v / top) * sh;
   const all = series.map((s, i) => `${i ? 'L' : 'M'}${px(s.t).toFixed(1)} ${py(s.v).toFixed(1)}`).join('');
-  const label = `LIVE ${metric ? `· ${METRIC_UNIT[metric].toUpperCase()}` : ''}`.trimEnd();
+  const label = `LIVE ${metric ? `· ${upper(METRIC_UNIT[metric])}` : ''}`.trimEnd();
   const set: Node[] = [
     rect(x + w / 2 - 30, y + h, 60, 10, '#2b2b2b'),
     rect(x, y, w, h, '#15171c', 14),
