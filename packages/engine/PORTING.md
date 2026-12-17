@@ -194,7 +194,7 @@ over every golden case, Linux Chrome) and uploads the side-by-side images. Commi
 in `lab/matrix/ci/stories.txt` (`<name> <bench query>`) as `<target>~<name>`: startup check, export, playback,
 preview, stills, fonts. `lab/matrix/ci/plan.mjs` splits them into jobs (one per story on Windows and the
 emulators), so a new line needs nothing else. The `gate` job posts the target × story table and fails the run
-when anything failed or never reported; failures that are the test environment's and not ours go in
+when anything failed or never reported, or a map story drew without its map (tiles that failed, not `tiles=off`); failures that are the test environment's and not ours go in
 `lab/matrix/ci/known-limits.txt`. The `summary` artifact compares each target's stills with `mac-chrome~<name>`.
 
 ## Known differences by design

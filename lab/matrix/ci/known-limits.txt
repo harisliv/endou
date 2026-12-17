@@ -10,3 +10,5 @@ android-34-*        | * | startup | This device has no H.264 encoder | The Andro
 android-34-*        | * | export  | This device has no H.264 encoder | The Android 14 emulator image has no H.264 encoder | https://github.com/harisliv/endou/issues/11
 android14-capacitor | * | startup | This device has no H.264 encoder | The Android 14 emulator image has no H.264 encoder | https://github.com/harisliv/endou/issues/11
 android14-capacitor | * | export  | This device has no H.264 encoder | The Android 14 emulator image has no H.264 encoder | https://github.com/harisliv/endou/issues/11
+mac-safari          | * | startup | Canvas has no frame | GitHub's macOS VM gives Safari no GPU canvas (since 2026-12-16), so the export's canvas cannot be read | https://github.com/harisliv/endou/issues/11
+mac-safari          | * | export  | Canvas has no frame | GitHub's macOS VM gives Safari no GPU canvas (since 2026-12-16), so the export's canvas cannot be read | https://github.com/harisliv/endou/issues/11
