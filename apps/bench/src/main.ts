@@ -115,8 +115,15 @@ async function deviceInfo() {
     deviceMemory?: number;
   };
   let webgl2 = false;
+  // The GPU the browser was given, as WebGL names it (Chrome and Firefox name the device or a software renderer,
+  // Safari only "Apple GPU"): on a machine with none, Safari cannot read back a GPU canvas (canvas2d.ts READ_BACK), so it
+  // fails the startup check.
+  let gpu: string | null = null;
   try {
-    webgl2 = !!document.createElement('canvas').getContext('webgl2');
+    const gl = document.createElement('canvas').getContext('webgl2');
+    webgl2 = !!gl;
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    gpu = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : null;
   } catch {
     /* no WebGL */
   }
@@ -133,6 +140,7 @@ async function deviceInfo() {
     videoEncoder: typeof VideoEncoder !== 'undefined',
     videoFrame: typeof VideoFrame !== 'undefined',
     webgl2,
+    gpu,
     canvasFilter: !!ctx && 'filter' in ctx,
     canvasLetterSpacing: !!ctx && 'letterSpacing' in ctx,
     visibility: document.visibilityState,
@@ -151,6 +159,7 @@ async function encoderProbe() {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1920;
+  // A GPU canvas, as the engine's export reads.
   const ctx = canvas.getContext('2d')!;
   const out: Record<string, unknown>[] = [];
   for (const [name, codec, bitrate] of [
@@ -296,7 +305,8 @@ async function playBack(blob: Blob, times: number[]) {
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d')!;
+    // Read back as PNGs: a CPU canvas (canvas2d.ts READ_BACK).
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     for (const time of times) {
       const seeked = once(video, 'seeked', 10_000);
       video.currentTime = time;

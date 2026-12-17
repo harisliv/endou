@@ -5,14 +5,14 @@
 #   [win] [mac] [android]   one platform      [all]  those three
 #   [android-34]            only the Android 14 emulator jobs (the bare targets and the Capacitor app)
 #   [models]                lists Firebase Test Lab's phones (free)
-#   [phones-virtual]        Test Lab virtual devices in lab/matrix/ci/phones-virtual.txt (10 runs a day)
-#   [phones]                Test Lab real phones in lab/matrix/ci/phones.txt (5 runs a day)
+#   [phones-virtual]        Test Lab virtual devices in lab/matrix/ci/phones-virtual.txt (10 device tests a day)
+#   [phones]                Test Lab real phones in lab/matrix/ci/phones.txt (5 phone tests a day: one per phone)
 #   [bs]                    BrowserStack Automate real phones in lab/matrix/ci/browserstack.txt (the free
 #                           trial is a fixed number of device minutes in total: every run spends them)
 #   [bs-clips]              cuts the clips again from an earlier [bs] run (browserstack-clips.txt), no devices
 #   [cap-ios] [cap-android] only the real Capacitor app (apps/mobile) jobs; [mac] and [android] include them
 #   [phones-cap]            Test Lab real phones in lab/matrix/ci/phones.txt with the Capacitor bench APK
-#                           (cap-bench-testlab.apk) instead of the bare shell; counts against the 5 runs a day
+#                           (cap-bench-testlab.apk) instead of the bare shell; counts against the 5 phone tests a day
 #
 # Every target runs every story in lab/matrix/ci/stories.txt (labels <target>~<story>), split into jobs by
 # lab/matrix/ci/plan.mjs: one job per story on Windows and on each emulator, a few stories per job on macOS
@@ -27,7 +27,15 @@
 name: engine matrix
 on:
   push:
-    branches: [feat/html-css-video-engine, 'engine/**', 'ci/**', 'story/**', build/launch, app/capacitor, app/payments]
+    branches:
+      - feat/html-css-video-engine
+      - 'engine/**'
+      - 'ci/**'
+      - 'story/**'
+      - 'fix/**'
+      - build/launch
+      - app/capacitor
+      - app/payments
     paths:
       - 'apps/bench/**'
       - 'apps/mobile/**'

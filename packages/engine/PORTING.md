@@ -100,6 +100,12 @@ The draw list has no dashes: cut dashed lines into segments with shapes.ts `dash
   `lapMotion()`) once in the scene, in the same 32-bit floats the Remotion version used, if it did.
 - **Draw-list vocabulary only.** No `ctx.filter`, no canvas `letterSpacing`, no CSS: tracking is a `Text` field
   the backend paints glyph by glyph; blur is a group's `blur`; clips are rects or paths. Order is z-order.
+- **Read back once from a CPU canvas.** A canvas the engine reads whole once (`toBlob`, `toDataURL`, `getImageData`)
+  is made with `READ_BACK` (`{ willReadFrequently: true }`, `canvas2d.ts`) on every browser: the still's backend
+  (`cpu: true`) and its layers, the map raster, the pixel checks. Safari reads a GPU canvas only when the machine gives
+  it one: GitHub's macOS runners stopped on 2026-12-16 and every GPU canvas came back empty ("Canvas has no frame", no
+  PNG, no map). The export and the startup check stay on the GPU canvas (a CPU one doubled desktop exports of the
+  path-heavy stories), so such a machine fails the startup check, honestly; its still and map work.
 - **Group opacity costs a layer.** Put opacity on leaves (`alpha(colour, a)` or a group around one leaf) when
   the children do not overlap; `entrance()` does this for you. Use a real group opacity only over overlaps.
 - **Text in fixed boxes.** Every text node has a `box`; layout comes from the font metrics (`text.ts`), never from
@@ -182,13 +188,13 @@ The design directions harness is separate: `lab/matrix/stills.sh <direction> <ou
 
 ## CI
 
-Every push to `engine/**`, `build/launch` or the engine branch runs the `compare` job (`lab/matrix/compare.sh`
+Every push to `engine/**`, `story/**`, `fix/**`, `build/launch` or the engine branch runs the `compare` job (`lab/matrix/compare.sh`
 over every golden case, Linux Chrome) and uploads the side-by-side images. Commit tags add real browsers: `[win]`,
 `[android]`, `[mac]` (the orchestrator spends `[mac]`, `[phones]`, `[bs]`, `[all]`). Each target runs every story
 in `lab/matrix/ci/stories.txt` (`<name> <bench query>`) as `<target>~<name>`: startup check, export, playback,
 preview, stills, fonts. `lab/matrix/ci/plan.mjs` splits them into jobs (one per story on Windows and the
 emulators), so a new line needs nothing else. The `gate` job posts the target × story table and fails the run
-when anything failed or never reported; failures that are the test environment's and not ours go in
+when anything failed or never reported, or a map story drew without its map (tiles that failed, not `tiles=off`); failures that are the test environment's and not ours go in
 `lab/matrix/ci/known-limits.txt`. The `summary` artifact compares each target's stills with `mac-chrome~<name>`.
 
 ## Known differences by design

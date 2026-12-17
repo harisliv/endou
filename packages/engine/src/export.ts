@@ -99,11 +99,13 @@ export async function exportScene(
 
 /** One frame as a PNG. Needs only a canvas, so it works where video export does not. */
 export async function renderStill(scene: Scene, frame: number): Promise<Blob> {
+  // Read back once, as a PNG: a CPU canvas (canvas2d.ts READ_BACK), so it works where the GPU canvas cannot be read.
   const backend = await createBackend({
     width: scene.width,
     height: scene.height,
     faces: scene.faces,
     images: scene.images,
+    cpu: true,
   });
   try {
     const nodes = scene.sceneAt(frame);

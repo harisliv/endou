@@ -1,5 +1,6 @@
 # Firebase Test Lab real phones: model=<id>,version=<api level>. From the [models] job, 2023 or newer,
-# one per chip maker. The free plan allows 5 real-phone runs a day.
+# one per chip maker. The free plan allows 5 real-phone tests a day, and every phone in a run is one: a run of
+# this list spends 4.
 model=akita,version=34      # Google Pixel 8a, Tensor G3, Android 14
 model=e1s,version=36        # Samsung Galaxy S24, Exynos 2400, Android 16
 model=dm1q,version=35       # Samsung Galaxy S23, Snapdragon 8 Gen 2, Android 15

@@ -5,7 +5,8 @@
 //
 // Fails (exit 1) when any test of ours that the plan expects failed or never reported, unless a line in
 // known-limits.txt covers it. A story that reported nothing fails as `report`, so a job that timed out, crashed
-// or never opened the page is as red as a broken export.
+// or never opened the page is as red as a broken export. A map story whose map failed fails as `map`: it loads
+// and exports with the route alone, so nothing else would show it. Only the bench's own tiles=off may do that.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -74,6 +75,13 @@ function failuresOf(ms, tests) {
     if (bad) {
       out.push({ test, error: describe(bad) });
       if (test === 'load') break; // nothing else can run
+    } else if (test === 'load' && rs[0].detail?.map) {
+      const map = rs[0].detail.map;
+      if (map.tiles === 'failed' && map.error !== 'tiles=off')
+        out.push({
+          test: 'map',
+          error: `the map failed, so the story drew the route alone: ${map.error ?? 'no reason'}`,
+        });
     } else if (!rs.length) {
       // There is no file to play back when the export failed; that is the export's failure.
       if (test === 'playback' && out.some((f) => f.test === 'export')) continue;
