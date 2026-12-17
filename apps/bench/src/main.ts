@@ -10,6 +10,7 @@
 //   stills    the check frames as PNGs, through the export's painter (the compare harness diffs these)
 //   mp4       two frames grabbed back out of the exported file
 //   preview   8 s of the live preview, counting the frames it showed
+//   caps      only when named (tests=caps): the encoder-caps probe in caps.ts, no story when alone
 //   fonts     ours only, after the rest: every face file and fallback run paints at the layout's widths
 //             (fonts.ts); specimens=<theme ids> also sends a Greek specimen still per theme
 //
@@ -17,6 +18,7 @@
 // or POST /report on the server that served the page (ci/server.mjs).
 
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
+import { capsProbe } from './caps';
 import { capacitorDone, capacitorReport, inCapacitor, loadRunQuery, shell } from './capacitor';
 import { CHECK_FRAMES, describeInput, FRAMES, LENGTH, storyInput, type EngineRunner } from './story';
 
@@ -509,7 +511,9 @@ async function main() {
   log(`${label} · ${engines.join(' then ')} · frames ${CHECK_FRAMES.join(',')}`);
   if (!params.has('chained')) await report('start', { device: await deviceInfo() });
   const [engine, ...rest] = engines;
-  if (engine) await runEngine(engine);
+  // tests=caps alone is the encoder-caps probe: no story.
+  const capsOnly = !!only && only.every((t) => t === 'caps');
+  if (engine && !capsOnly) await runEngine(engine);
   await queue;
   if (rest.length) {
     // The next engine starts on a fresh page.
@@ -525,6 +529,12 @@ async function main() {
     const encoders = await encoderProbe();
     log(`H.264 encoders: ${encoders.map((e) => `${e.name} ${e.works ? 'works' : 'NO'}`).join(', ')}`);
     await report('result', { engine: 'device', test: 'encoders', encoders });
+  }
+  // Only when asked for by name (docs/research/2026-12-android-encoder-caps.md).
+  if (only?.includes('caps')) {
+    const caps = await capsProbe();
+    log(`caps: ${JSON.stringify(caps).length} bytes`);
+    await report('result', { engine: 'device', test: 'caps', ...caps });
   }
   await report('done');
   await queue;

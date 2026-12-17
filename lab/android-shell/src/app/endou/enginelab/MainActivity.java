@@ -114,6 +114,7 @@ public class MainActivity extends Activity {
     s.setDomStorageEnabled(true);
     s.setMediaPlaybackRequiresUserGesture(false);
     web.addJavascriptInterface(new Report(), "AndroidReport");
+    web.addJavascriptInterface(new Caps(), "AndroidCaps"); // the encoder-caps probe (apps/bench/src/caps.ts)
     web.setWebChromeClient(new WebChromeClient() {
       @Override
       public boolean onConsoleMessage(ConsoleMessage m) {
