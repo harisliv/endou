@@ -65,6 +65,18 @@ const kept = {
 };
 (window as unknown as { __bench: typeof kept }).__bench = kept;
 
+async function postReport(body: string) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, attempt * 1000));
+    try {
+      if ((await fetch('report', { method: 'POST', body })).ok) return;
+    } catch {
+      // tried again below
+    }
+  }
+  console.warn('bench: a report never reached the server', body.slice(0, 200));
+}
+
 function report(id: string, data: Record<string, unknown> = {}) {
   const message = { id, label, at: Date.now(), ...(inCapacitor ? { shell: shell() } : {}), ...data };
   const body = JSON.stringify(message);
@@ -75,8 +87,9 @@ function report(id: string, data: Record<string, unknown> = {}) {
   else if (ios) ios.postMessage(body);
   else if (native.AndroidReport) native.AndroidReport.post(body);
   else if (http) {
-    // One at a time and in order, so the server's log reads like the run.
-    queue = queue.then(() => fetch('report', { method: 'POST', body }).catch(() => {}));
+    // One at a time and in order, so the server's log reads like the run. A failed send is tried again
+    // (3 tries, 1 then 2 s apart), so a slow moment never loses a result; the run goes on either way.
+    queue = queue.then(() => postReport(body));
   }
   return queue;
 }
