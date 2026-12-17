@@ -19,9 +19,11 @@
 # (every job boots a simulator), and one session per real device with the whole list.
 # The gate job at the end posts the target × story table and fails the run when a test of ours failed or
 # never reported, except what lab/matrix/ci/known-limits.txt allows.
-# The compare job runs on every push: every case in lab/matrix/golden/cases.txt on our engine in headless Chrome
-# against the golden set (Remotion's frames from before the switch, lab/matrix/compare.sh), with the side-by-side
-# PNGs as an artifact.
+# The compare job runs on every push: every case in lab/matrix/golden/cases.txt on our engine against the golden set
+# (Remotion's frames from before the switch, lab/matrix/compare.sh), in the browser and OS the golden set was drawn
+# in (chrome-headless-shell 1255 from playwright-core 1.65.1, macOS on Apple silicon): Linux and other Chromes
+# antialias text differently and fail frames that are right. It fails when any frame does, lists the failing labels
+# in the job summary and uploads the side-by-side PNGs (and the failing labels' stills) as an artifact.
 name: engine matrix
 on:
   push:
@@ -136,8 +138,8 @@ jobs:
           retention-days: 3
 
   compare:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: macos-26
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -145,20 +147,43 @@ jobs:
           node-version: 24
       - run: npm install --global pnpm@12.14.0
       - run: pnpm install --frozen-lockfile
+      - name: The golden set's browser (chrome-headless-shell 1255, Chrome 159.0.8154.6)
+        working-directory: ${{ runner.temp }}
+        run: npx --yes playwright-core@1.65.1 install chromium-headless-shell
       - name: Every golden case, ours against the golden set (lab/matrix/compare.sh)
-        env:
-          HEADLESS_SHELL: /usr/bin/google-chrome
-          HEADLESS_FLAGS: --headless=new --no-sandbox --disable-gpu
+        # Shorter than the job, so a hang still leaves time for the summary and the artifact.
+        timeout-minutes: 30
+        shell: bash
         run: |
-          status=0
-          lab/matrix/compare.sh out 8841 < /dev/null 2>&1 | tee compare.txt || status=1
-          { echo '### Ours against the golden set'; echo '```'; grep -E '^(==|frame|shell checks|page error)' compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit $status
+          set -o pipefail
+          lab/matrix/compare.sh out 8841 < /dev/null 2>&1 | tee compare.txt
+      - name: Job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f out/summary.md ]; then
+            cat out/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo '### Ours against the golden set'
+              echo
+              echo "**Did not finish.** Last label started: \`$(grep -E '^== ' compare.txt 2>/dev/null | tail -1 | cut -c4-)\`"
+              if [ -s out/failures.txt ]; then
+                echo; echo 'Failed before it stopped:'; echo '```'; cat out/failures.txt; echo '```'
+              fi
+              echo; echo 'The end of the log:'; echo '```'; tail -40 compare.txt 2>/dev/null; echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: compare
-          path: out/compare
+          path: |
+            out/compare
+            out/summary.md
+            out/failures.txt
+            out/browser.log
+            compare.txt
           retention-days: 7
 
   windows:

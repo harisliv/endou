@@ -5,8 +5,11 @@
 //
 // "{url}" in the command is replaced by the bench URL. --match is a regular expression on process names;
 // the resident memory of every matching process is added up once a second (out/memory-<label>.jsonl).
+// --browser-log <file> sends the browser's output to <file> instead of ours and runs it in its own process group,
+// which is killed whole at the end (TERM, then KILL after 5 s), so no helper process outlives the run or keeps
+// our output open (lab/matrix/compare.sh).
 import { spawn, execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, openSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const split = process.argv.indexOf('--');
@@ -27,6 +30,7 @@ const extra = arg('query', '');
 const page = arg('path', 'index.html');
 // For Android: add up the memory of the device's processes whose names match, through adb.
 const adbMatch = arg('adb-match', null);
+const browserLog = arg('browser-log', null);
 const url = `http://${host}:${port}/${page}?auto=1&label=${encodeURIComponent(label)}${extra ? `&${extra}` : ''}`;
 
 function rssMB(pattern) {
@@ -83,13 +87,16 @@ function finished() {
 }
 
 console.log(`[${label}] ${url}`);
+const logFd = browserLog ? openSync(browserLog, 'a') : null;
 const child = command.length
   ? spawn(
       command[0],
       command.slice(1).map((a) => a.replaceAll('{url}', url)),
-      { stdio: 'inherit', detached: false },
+      browserLog ? { stdio: ['ignore', logFd, logFd], detached: true } : { stdio: 'inherit', detached: false },
     )
   : null;
+let exited = false;
+child?.on('exit', () => (exited = true));
 child?.on('error', (e) => console.error(`[${label}] could not start: ${e.message}`));
 
 const start = Date.now();
@@ -107,10 +114,24 @@ while (Date.now() - start < timeoutMs) {
   }
 }
 console.log(`[${label}] ${ok ? 'finished' : 'TIMED OUT'} after ${Math.round((Date.now() - start) / 1000)} s`);
-try {
-  child?.kill();
-} catch {
-  /* already gone */
+if (child && browserLog) {
+  // The browser and every helper it started: TERM, then KILL whatever is left after 5 s.
+  const group = (signal) => {
+    try {
+      process.kill(-child.pid, signal);
+    } catch {
+      /* already gone */
+    }
+  };
+  group('SIGTERM');
+  for (let i = 0; i < 50 && !exited; i++) await new Promise((r) => setTimeout(r, 100));
+  group('SIGKILL');
+} else {
+  try {
+    child?.kill();
+  } catch {
+    /* already gone */
+  }
 }
 // A timeout is a result too ("did not finish"); the report says so. Never fail the job here.
 process.exit(0);
