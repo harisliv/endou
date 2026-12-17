@@ -13,6 +13,9 @@
 #   [cap-ios] [cap-android] only the real Capacitor app (apps/mobile) jobs; [mac] and [android] include them
 #   [phones-cap]            Test Lab real phones in lab/matrix/ci/phones.txt with the Capacitor bench APK
 #                           (cap-bench-testlab.apk) instead of the bare shell; counts against the 5 runs a day
+#   [phones-caps]           the encoder-caps probe alone (apps/bench/src/caps.ts) on the real phones in
+#                           lab/matrix/ci/phones-caps.txt; one run per phone listed
+#                           (docs/research/2026-12-android-encoder-caps.md)
 #
 # Every target runs every story in lab/matrix/ci/stories.txt (labels <target>~<story>), split into jobs by
 # lab/matrix/ci/plan.mjs: one job per story on Windows and on each emulator, a few stories per job on macOS
@@ -87,7 +90,9 @@ jobs:
       - name: Build the bench
         run: pnpm --filter bench exec vp build
       - name: Build the Android test shell
-        run: lab/android-shell/build.sh apps/bench/dist lab.apk
+        run: |
+          lab/android-shell/build.sh apps/bench/dist lab.apk
+          STORIES=lab/matrix/ci/stories-caps.txt lab/android-shell/build.sh apps/bench/dist lab-caps.apk
       - name: Build the web app as a preview (so ?demo and /native-lab work), for the Capacitor app
         working-directory: apps/web
         env:
@@ -126,7 +131,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: lab-apk
-          path: lab.apk
+          path: |
+            lab.apk
+            lab-caps.apk
           retention-days: 3
 
   compare:
@@ -382,7 +389,7 @@ jobs:
 
   phones:
     needs: build
-    if: contains(github.event.head_commit.message, '[phones]') || contains(github.event.head_commit.message, '[phones-virtual]') || contains(github.event.head_commit.message, '[phones-cap]')
+    if: contains(github.event.head_commit.message, '[phones]') || contains(github.event.head_commit.message, '[phones-virtual]') || contains(github.event.head_commit.message, '[phones-cap]') || contains(github.event.head_commit.message, '[phones-caps]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -400,9 +407,10 @@ jobs:
       - name: Run on Firebase Test Lab
         env:
           PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
-          LIST: ${{ (contains(github.event.head_commit.message, '[phones]') || contains(github.event.head_commit.message, '[phones-cap]')) && 'lab/matrix/ci/phones.txt' || 'lab/matrix/ci/phones-virtual.txt' }}
+          LIST: ${{ contains(github.event.head_commit.message, '[phones-caps]') && 'lab/matrix/ci/phones-caps.txt' || ((contains(github.event.head_commit.message, '[phones]') || contains(github.event.head_commit.message, '[phones-cap]')) && 'lab/matrix/ci/phones.txt' || 'lab/matrix/ci/phones-virtual.txt') }}
           # [phones-cap]: the bench inside the real Capacitor app, which writes its results to app.endou's files.
-          APK: ${{ contains(github.event.head_commit.message, '[phones-cap]') && 'cap-bench-testlab.apk' || 'lab.apk' }}
+          # [phones-caps]: the bare shell with only the caps probe in its story list.
+          APK: ${{ contains(github.event.head_commit.message, '[phones-caps]') && 'lab-caps.apk' || (contains(github.event.head_commit.message, '[phones-cap]') && 'cap-bench-testlab.apk' || 'lab.apk') }}
           PULL: ${{ contains(github.event.head_commit.message, '[phones-cap]') && '/sdcard/Android/data/app.endou/files' || '/sdcard/Android/data/app.endou.enginelab/files' }}
         run: bash lab/matrix/ci/phones.sh
       - uses: actions/upload-artifact@v4

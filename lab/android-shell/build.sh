@@ -14,7 +14,8 @@ mkdir -p "$W/assets/www" "$W/classes" "$W/dex"
 cp -R "$WWW"/. "$W/assets/www/"
 rm -rf "$W/assets/www/.vite"
 # A Test Lab game loop gets no query, so the shell reads the stories to run from here.
-cp "$HERE/../matrix/ci/stories.txt" "$W/assets/stories.txt"
+# STORIES=<file> swaps the list (lab/matrix/ci/stories-caps.txt: the encoder-caps probe alone).
+cp "${STORIES:-$HERE/../matrix/ci/stories.txt}" "$W/assets/stories.txt"
 "$BT/aapt2" link -o "$W/base.apk" --manifest "$HERE/AndroidManifest.xml" -I "$PLATFORM" -A "$W/assets" --min-sdk-version 34 --target-sdk-version 35
 javac -source 11 -target 11 -nowarn -classpath "$PLATFORM" -d "$W/classes" $(find "$HERE/src" -name '*.java')
 "$BT/d8" --lib "$PLATFORM" --min-api 34 --output "$W/dex" $(find "$W/classes" -name '*.class')
