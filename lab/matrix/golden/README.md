@@ -27,6 +27,10 @@ Drawn on our engine since (`GOLDEN_ENGINE=ours`, same headless shell), each afte
 - `splitBySplit` and `splitBySplitNoMap` (30 s, 5 s), approved 2026-12-16: the Split by split run story, new on our
   engine. They added nine zoom-14 tiles of the Athens route to `tiles/`.
 
+The check must run in that same browser on macOS on Apple silicon: Linux and other Chromes antialias text
+differently, enough to fail the closing card of every label. CI's `compare` job (`.github/workflows/engine-matrix.yml`)
+runs on `macos-26` with the headless shell from `npx playwright-core@1.65.1 install chromium-headless-shell`.
+
 ## Regenerating
 
 Only a commit with Remotion can draw the golden frames: `5296159684` (or `70d181c` on `build/launch`, with the
