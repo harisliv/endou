@@ -8,7 +8,7 @@ import { exportScene, probeVideo } from './export';
 
 /**
  * Cached startup results are keyed by this; bump it whenever the export path changes. 2: Annex B packets. 3: the
- * export draws on a CPU canvas (canvas2d.ts READ_BACK), so a browser that failed on the GPU canvas checks again.
+ * still and the map draw on CPU canvases (canvas2d.ts READ_BACK); every browser checks again.
  */
 export const ENGINE_VERSION = 3;
 const FPS = 30;

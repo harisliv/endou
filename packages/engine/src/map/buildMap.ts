@@ -644,7 +644,7 @@ async function drawBasemap(
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  // Read back (the faded map's pixel pass, the encode below): a CPU canvas, as canvas2d.ts READ_BACK explains.
+  // Read back whole once (the faded map's pixel pass, the encode below): a CPU canvas, as canvas2d.ts READ_BACK explains.
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';

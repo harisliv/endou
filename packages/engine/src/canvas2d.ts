@@ -22,9 +22,9 @@
 //   A halo (an outline in round joins, under the fill) is stroked glyph by glyph first.
 // - Images: the scene's images (images.ts) are acquired, decoded, before the backend is ready, so frame 0 never
 //   waits on one, drawn by id with drawImage, and released on dispose (the last release frees the pixels).
-// - Canvases: every canvas the engine reads back is a CPU canvas (READ_BACK): the backend's own canvas, which the
-//   export, the still and the startup check read every frame, its layers, the blur scratch and the pixel checks.
-//   A canvas handed in (the preview) is only shown, so it and its layers stay on the GPU.
+// - Canvases: a canvas the engine reads back whole once is a CPU canvas (READ_BACK): the still's (`cpu: true`) and
+//   its layers, the blur scratch and the pixel checks. The export's and the startup check's canvas, read every frame,
+//   stays on the GPU like the preview's: drawing paths on the CPU doubled desktop exports.
 
 import type { Clip, Group, Node, Paint, SceneImage, Text } from './drawlist';
 import { face, faceRuns, glyphRun, measure } from './text';
@@ -45,10 +45,12 @@ const BLEND = { normal: 'source-over', screen: 'screen', multiply: 'multiply', p
 type Ctx = CanvasRenderingContext2D;
 
 /**
- * Context settings for a canvas the engine reads back (VideoFrame, toBlob, getImageData): a CPU canvas, on every
+ * Context settings for a canvas the engine reads back whole once (toBlob, getImageData): a CPU canvas, on every
  * browser. Safari can read a GPU canvas only when the machine gives it a GPU canvas at all: on GitHub's macOS runners
  * it stopped on 2026-12-16 (same image, same Safari 27.2), and every GPU canvas came back empty ("Canvas has no frame",
- * a null toBlob, getImageData's InvalidStateError) while CPU canvases drew, encoded and read back as before.
+ * a null toBlob, getImageData's InvalidStateError) while CPU canvases drew and read back as before. The export stays on
+ * the GPU canvas (a CPU one took mac Chrome's wireframe export from 11.5 to 29.5 s), so such a machine fails the
+ * startup check and is told it cannot make videos; its still and its map work.
  */
 export const READ_BACK: CanvasRenderingContext2DSettings = { willReadFrequently: true };
 
@@ -391,6 +393,8 @@ export type BackendOptions = {
   resolution?: number;
   /** The scene's images (Scene.images): held from creation until dispose. */
   images?: Record<string, SceneImage>;
+  /** Draw on CPU canvases (READ_BACK): for a frame read back whole once, the still. */
+  cpu?: boolean;
 };
 
 export type Backend = Awaited<ReturnType<typeof createBackend>>;
@@ -402,6 +406,7 @@ export async function createBackend({
   canvas,
   resolution = 1,
   images: sceneImages = {},
+  cpu = false,
 }: BackendOptions) {
   await loadFaces(faceIds);
 
@@ -410,9 +415,9 @@ export async function createBackend({
   const mainCanvas = canvas ?? document.createElement('canvas');
   mainCanvas.width = W;
   mainCanvas.height = H;
-  // Our own canvas is read back every frame (the export's VideoFrame, the still's PNG): a CPU canvas, and so are its
-  // layers, so compositing one never crosses between CPU and GPU. A canvas handed in (the preview) is only shown.
-  const settings = canvas ? undefined : READ_BACK;
+  // A still is read back whole once: a CPU canvas, and so are its layers, so compositing one never crosses between
+  // CPU and GPU. The export and the preview draw on the GPU.
+  const settings = cpu ? READ_BACK : undefined;
   const mainCtx = mainCanvas.getContext('2d', settings);
   if (!mainCtx) throw new Error('2D canvas unavailable');
 

@@ -100,11 +100,12 @@ The draw list has no dashes: cut dashed lines into segments with shapes.ts `dash
   `lapMotion()`) once in the scene, in the same 32-bit floats the Remotion version used, if it did.
 - **Draw-list vocabulary only.** No `ctx.filter`, no canvas `letterSpacing`, no CSS: tracking is a `Text` field
   the backend paints glyph by glyph; blur is a group's `blur`; clips are rects or paths. Order is z-order.
-- **Read back only CPU canvases.** A canvas the engine reads (`VideoFrame`, `toBlob`, `toDataURL`, `getImageData`)
-  is made with `READ_BACK` (`{ willReadFrequently: true }`, `canvas2d.ts`) on every browser: the backend's own canvas
-  and its layers (export, still, startup check), the map raster, the pixel checks. Safari reads a GPU canvas only when
-  the machine gives it one: GitHub's macOS runners stopped on 2026-12-16 and every GPU canvas came back empty
-  ("Canvas has no frame", no PNG, no map). The preview's canvas is only shown, so it stays on the GPU.
+- **Read back once from a CPU canvas.** A canvas the engine reads whole once (`toBlob`, `toDataURL`, `getImageData`)
+  is made with `READ_BACK` (`{ willReadFrequently: true }`, `canvas2d.ts`) on every browser: the still's backend
+  (`cpu: true`) and its layers, the map raster, the pixel checks. Safari reads a GPU canvas only when the machine gives
+  it one: GitHub's macOS runners stopped on 2026-12-16 and every GPU canvas came back empty ("Canvas has no frame", no
+  PNG, no map). The export and the startup check stay on the GPU canvas (a CPU one doubled desktop exports of the
+  path-heavy stories), so such a machine fails the startup check, honestly; its still and map work.
 - **Group opacity costs a layer.** Put opacity on leaves (`alpha(colour, a)` or a group around one leaf) when
   the children do not overlap; `entrance()` does this for you. Use a real group opacity only over overlaps.
 - **Text in fixed boxes.** Every text node has a `box`; layout comes from the font metrics (`text.ts`), never from
