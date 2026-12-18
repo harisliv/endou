@@ -296,3 +296,43 @@ export function demoWeather(activity: Activity): WeatherHours {
   }
   return hours;
 }
+
+/** Sky, sun and two ridges of hills for the made-up cover photos. */
+const DEMO_SCENES = [
+  { sky: ['#1d3f6e', '#f4a261'], sun: '#ffe3b3', hills: ['#5b4b7a', '#232a40'] },
+  { sky: ['#4f9fd0', '#dbeef0'], sun: '#fff6d6', hills: ['#4c8a70', '#294536'] },
+  { sky: ['#33254f', '#e5637a'], sun: '#ffd0b0', hills: ['#6a3762', '#251a33'] },
+];
+
+/** A drawn picture standing in for an activity's Strava cover photo, at about the size Strava sends. */
+export function demoCover(id: number): Promise<Blob> {
+  const width = 600;
+  const height = 800;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const scene = DEMO_SCENES[Math.abs(id) % DEMO_SCENES.length];
+  const sky = ctx.createLinearGradient(0, 0, 0, height * 0.75);
+  sky.addColorStop(0, scene.sky[0]);
+  sky.addColorStop(1, scene.sky[1]);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = scene.sun;
+  ctx.beginPath();
+  ctx.arc(width * 0.66, height * 0.36, width * 0.11, 0, 2 * Math.PI);
+  ctx.fill();
+  scene.hills.forEach((color, layer) => {
+    const base = height * (0.56 + layer * 0.14);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = 0; x <= width; x += 10)
+      ctx.lineTo(x, base + Math.sin(x / (90 + layer * 40) + layer * 2 + id) * 46 + Math.sin(x / 37) * 8);
+    ctx.lineTo(width, height);
+    ctx.fill();
+  });
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not draw the photo.'))), 'image/jpeg', 0.9),
+  );
+}

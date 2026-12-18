@@ -4,6 +4,7 @@ import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@end
 import { movingAt, type Activity } from '@endou/core/model';
 import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
 import { nameCaps, type MapNames } from '@endou/core/story/mapNames';
+import { MAX_PHOTOS, type StoryPhoto } from '@endou/core/story/photos';
 import { alpha, BODY_FONTS, casing, dim, mapColors, onColor, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import type { Weather } from '@endou/core/weather';
@@ -62,6 +63,7 @@ import {
   wireView,
   wireYaw,
 } from '@endou/core/story/wire';
+import { cornerFit, PHOTO_ART_BOX, PhotoLayer } from './photos';
 import {
   Backdrop,
   bodyFamily,
@@ -99,6 +101,8 @@ export type PiecesStoryProps = {
   draw?: RouteDraw;
   /** Which names the wireframe's map shows; the defaults when left out. */
   mapNames?: MapNames;
+  /** Pictures the story ends on, behind the totals; none when left out. */
+  photos?: StoryPhoto[];
 };
 export type RouteDraw = 'splits' | 'whole';
 /** Frames between one piece setting off and the next, so they arrive almost together. */
@@ -163,12 +167,16 @@ export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, effects,
   </StoryProviders>
 );
 
-/** The fade-in, and the finished artwork shrinking up to make room for the totals. */
+/**
+ * The fade-in, and the finished artwork shrinking up to make room for the totals, or into the top-right
+ * `corner` when a photo takes the frame.
+ */
 function useOutro(
   frame: number,
   beat: Beat,
   totalsStart: number,
   { center = ART_CENTER, to = OUTRO_SCALE, toY = OUTRO_CENTER_Y } = {},
+  corner: ReturnType<typeof cornerFit> | null = null,
 ) {
   // The 5-second card fades in slowly, all at once.
   const fadeIn = interpolate(frame, [0, beat === 'card' ? CARD_FADE : 18], [0, 1], { extrapolateRight: 'clamp' });
@@ -181,10 +189,25 @@ function useOutro(
           extrapolateRight: 'clamp',
           easing: Easing.inOut(Easing.cubic),
         });
-  const scale = 1 - (1 - to) * outro;
-  const cy = center[1] + (toY - center[1]) * outro;
-  const artTransform = `translate(${center[0]} ${cy}) scale(${scale}) translate(${-center[0]} ${-center[1]})`;
-  return { fadeIn, outro, scale, cy, artTransform };
+  const scale = 1 - (1 - (corner ? corner.s : to)) * outro;
+  // Where the artwork's centre is now; the street map behind it follows.
+  const cx = corner ? center[0] + (corner.s * center[0] + corner.tx - center[0]) * outro : center[0];
+  const cy = center[1] + ((corner ? corner.s * center[1] + corner.ty : toY) - center[1]) * outro;
+  const artTransform = `translate(${cx} ${cy}) scale(${scale}) translate(${-center[0]} ${-center[1]})`;
+  // Lines get thicker as the artwork goes into the corner, so the small route still reads over a photo.
+  const thick = corner ? 1 + (Math.max(1, 0.6 / corner.s) - 1) * outro : 1;
+  return { fadeIn, outro, scale, cx, cy, artTransform, thick };
+}
+
+/** The photos the story ends on, if any. */
+const endingPhotos = (photos: StoryPhoto[] | undefined) => (photos?.length ? photos.slice(0, MAX_PHOTOS) : null);
+
+/** The corner move for the route between these splits, when the story ends on photos. */
+function useCorner(map: StoryMap, splits: { firstPoint: number; lastPoint: number }[], on: boolean) {
+  return useMemo(
+    () => (on ? cornerFit(map.xs, map.ys, splits[0].firstPoint, splits[splits.length - 1].lastPoint) : null),
+    [map, splits, on],
+  );
 }
 
 /**
@@ -242,12 +265,14 @@ const drawnEnd = (a: number, b: number, draw: number) => (draw >= 1 ? b : a + Ma
 function Basemap({
   map,
   scale,
+  cx,
   cy,
   opacity,
   center = ART_CENTER,
 }: {
   map: StoryMap;
   scale: number;
+  cx: number;
   cy: number;
   opacity: number;
   center?: [number, number];
@@ -263,7 +288,7 @@ function Basemap({
         width: basemap.rect.w,
         height: basemap.rect.h,
         transformOrigin: '0 0',
-        transform: `translate(${center[0]}px, ${cy}px) scale(${scale}) translate(${basemap.rect.x - center[0]}px, ${basemap.rect.y - center[1]}px)`,
+        transform: `translate(${cx}px, ${cy}px) scale(${scale}) translate(${basemap.rect.x - center[0]}px, ${basemap.rect.y - center[1]}px)`,
         opacity,
       }}
     >
@@ -272,7 +297,14 @@ function Basemap({
   );
 }
 
-function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
+function Pieces({
+  activity,
+  map,
+  splitBy,
+  showHr,
+  length,
+  photos,
+}: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
@@ -313,31 +345,37 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
     interpolate(frame, [p.introEnd, lastLanding], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
   );
   const started = frame >= p.introEnd;
-  const { fadeIn, outro, scale, cy, artTransform } = useOutro(frame, p.beat, totalsStart);
+  const shots = endingPhotos(photos);
+  const corner = useCorner(map, splits, !!shots);
+  const { fadeIn, outro, scale, cx, cy, artTransform, thick } = useOutro(frame, p.beat, totalsStart, {}, corner);
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
       <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[ART_CENTER[0], cy]} />
-      <Basemap map={map} scale={scale} cy={cy} opacity={fadeIn} />
+      <Basemap map={map} scale={scale} cx={cx} cy={cy} opacity={fadeIn} />
+      {shots && <PhotoLayer photos={shots} start={totalsStart} length={length} />}
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
         <g transform={artTransform} opacity={fadeIn}>
-          <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10} />
+          <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10 * thick} />
 
-          {layout.pieces.map((piece, k) => {
-            const landed = starts[k] + landFrames;
-            if (!piece.callout || frame < landed) return null;
-            return (
-              <CalloutMark
-                key={`c${k}`}
-                piece={piece}
-                split={splits[k]}
-                kind={activity.legs[0].kind}
-                color={colors[k]}
-                size={layout.labelSize}
-                since={frame - landed}
-              />
-            );
-          })}
+          {/* Too small to read in the corner, so the callouts leave as a photo comes in. */}
+          <g opacity={shots ? 1 - outro : undefined}>
+            {layout.pieces.map((piece, k) => {
+              const landed = starts[k] + landFrames;
+              if (!piece.callout || frame < landed) return null;
+              return (
+                <CalloutMark
+                  key={`c${k}`}
+                  piece={piece}
+                  split={splits[k]}
+                  kind={activity.legs[0].kind}
+                  color={colors[k]}
+                  size={layout.labelSize}
+                  since={frame - landed}
+                />
+              );
+            })}
+          </g>
 
           {layout.pieces.map((piece, k) => {
             if (!piece.visible || frame < starts[k]) return null;
@@ -350,8 +388,8 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
             return (
               <g key={`p${k}`} opacity={e.opacity} transform={e.transform}>
                 {/* A casing lifts the piece off the street map. */}
-                <path d={d} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={16} />
-                <RouteStroke d={d} color={colors[k]} width={10} flash={landFlash(frame, landed)} />
+                <path d={d} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={16 * thick} />
+                <RouteStroke d={d} color={colors[k]} width={10 * thick} flash={landFlash(frame, landed)} />
               </g>
             );
           })}
@@ -364,6 +402,7 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
         seconds={movingAt(activity, (splits[splits.length - 1].end - splits[0].start) * progress)}
         fade={1 - outro}
         labelIn={p.beat === 'card' ? fadeIn : 1}
+        keepTitle={!!shots}
       />
 
       {outro < 1 && (
@@ -388,7 +427,7 @@ function Pieces({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProp
  * where it was run (eight laps of a track are one track), with its letter beside it and its averages underneath.
  * It is all done within 10 s at every length.
  */
-function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
+function Workout({ activity, map, showHr, length, photos }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
@@ -422,7 +461,13 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
   const progress = Easing.out(Easing.cubic)(
     interpolate(frame, [p.introEnd, lastLanding], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }),
   );
-  const { fadeIn, outro, scale, cy, artTransform } = useOutro(frame, p.beat, totalsStart);
+  const shots = endingPhotos(photos);
+  // The warm-up and cool-down stay off this map, so the corner fits the main laps.
+  const corner = useMemo(() => {
+    const span = mainSpan(activity);
+    return shots && span ? cornerFit(map.xs, map.ys, span[0], span[1]) : null;
+  }, [activity, map, !!shots]);
+  const { fadeIn, outro, scale, cx, cy, artTransform, thick } = useOutro(frame, p.beat, totalsStart, {}, corner);
   // The live rows are gone before the totals card and its credit come in below them.
   const rowsOut = interpolate(frame, [totalsStart - 8, totalsStart], [1, 0], {
     extrapolateLeft: 'clamp',
@@ -432,16 +477,17 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
   // stroke adds its own outline that would hide the bands, so groups sharing ground are plain lines.
   const banded = pieces.some((g) => g.under > 0);
   const step = Math.min(GROUP_BAND, GROUP_BAND_TOTAL / Math.max(1, pieces.length - 1));
-  const width = (g: GroupPiece) => GROUP_STROKE + g.under * step;
+  const width = (g: GroupPiece) => (GROUP_STROKE + g.under * step) * thick;
   const kind = activity.legs[0].kind;
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
       <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[ART_CENTER[0], cy]} />
-      <Basemap map={map} scale={scale} cy={cy} opacity={fadeIn} />
+      <Basemap map={map} scale={scale} cx={cx} cy={cy} opacity={fadeIn} />
+      {shots && <PhotoLayer photos={shots} start={totalsStart} length={length} />}
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
         <g transform={artTransform} opacity={fadeIn}>
-          <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10} />
+          <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10 * thick} />
           {/* Outlines first, so a wider group's colour shows as a band around the narrower ones run over it. */}
           {(['casing', 'line'] as const).map((pass) =>
             pieces.map((g, k) => {
@@ -455,7 +501,13 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
               return (
                 <g key={`${pass}${k}`} opacity={e.opacity} transform={e.transform}>
                   {pass === 'casing' ? (
-                    <path d={d} {...stroke} stroke={casing(t)} strokeOpacity={0.85} strokeWidth={width(g) + 6} />
+                    <path
+                      d={d}
+                      {...stroke}
+                      stroke={casing(t)}
+                      strokeOpacity={0.85}
+                      strokeWidth={width(g) + 6 * thick}
+                    />
                   ) : banded ? (
                     <>
                       <path d={d} {...stroke} stroke={colors[k]} strokeWidth={width(g)} />
@@ -471,17 +523,19 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
             }),
           )}
           {/* Letters go on top, in DOM order, so a later group's line never covers an earlier group's badge. */}
-          {pieces.map((g, k) =>
-            !g.visible || frame < starts[k] + landFrames ? null : (
-              <GroupMark
-                key={`b${k}`}
-                piece={g}
-                group={groups[k]}
-                color={colors[k]}
-                since={frame - starts[k] - landFrames}
-              />
-            ),
-          )}
+          <g opacity={shots ? 1 - outro : undefined}>
+            {pieces.map((g, k) =>
+              !g.visible || frame < starts[k] + landFrames ? null : (
+                <GroupMark
+                  key={`b${k}`}
+                  piece={g}
+                  group={groups[k]}
+                  color={colors[k]}
+                  since={frame - starts[k] - landFrames}
+                />
+              ),
+            )}
+          </g>
         </g>
       </svg>
 
@@ -491,6 +545,7 @@ function Workout({ activity, map, showHr, length }: Omit<PiecesStoryProps, 'them
         seconds={movingAt(activity, activity.duration * progress)}
         fade={1 - outro}
         labelIn={p.beat === 'card' ? fadeIn : 1}
+        keepTitle={!!shots}
       />
 
       {rowsOut > 0 && (
@@ -605,7 +660,14 @@ function useChartColors(splits: Split[]) {
  * The route drawn whole: one line in the theme's accent, drawing in as it was covered, with nothing flying
  * in to land on it, so a route that crosses itself stays readable. The splits are charted under it instead.
  */
-function Whole({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
+function Whole({
+  activity,
+  map,
+  splitBy,
+  showHr,
+  length,
+  photos,
+}: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
@@ -614,7 +676,15 @@ function Whole({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps
   const colors = useChartColors(splits);
   const d = useRouteDraw(activity, splits, frame, p, WHOLE_DRAW_FRAMES);
   const ghost = useMemo(() => pathBetween(map, d.first, d.last), [map, d.first, d.last]);
-  const { fadeIn, outro, scale, cy, artTransform } = useOutro(frame, p.beat, totalsStart, WHOLE_OUTRO);
+  const shots = endingPhotos(photos);
+  const corner = useCorner(map, splits, !!shots);
+  const { fadeIn, outro, scale, cx, cy, artTransform, thick } = useOutro(
+    frame,
+    p.beat,
+    totalsStart,
+    WHOLE_OUTRO,
+    corner,
+  );
   const started = frame >= p.introEnd;
   const head = d.drawing ? dotXY(map, Math.floor(d.reach), d.reach % 1) : null;
   /**
@@ -636,16 +706,21 @@ function Whole({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps
   return (
     <AbsoluteFill style={storyRoot(t)}>
       <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[WHOLE_OUTRO.center[0], cy]} />
-      <Basemap map={map} scale={scale} cy={cy} opacity={fadeIn} center={WHOLE_OUTRO.center} />
+      <Basemap map={map} scale={scale} cx={cx} cy={cy} opacity={fadeIn} center={WHOLE_OUTRO.center} />
+      {shots && <PhotoLayer photos={shots} start={totalsStart} length={length} />}
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
         <g transform={artTransform} opacity={fadeIn}>
-          <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10} />
+          <path d={ghost} {...stroke} stroke={t.ink} strokeOpacity={0.08} strokeWidth={10 * thick} />
+          {/* A casing lifts the route off the photo. */}
+          {shots && (
+            <path d={ghost} {...stroke} stroke={casing(t)} strokeOpacity={0.85 * outro} strokeWidth={16 * thick} />
+          )}
           {stretches.map((s) => (
             <g key={s.from} opacity={s.opacity}>
               <RouteStroke
                 d={pathBetween(map, s.from, s.to, s.to - 1 === Math.floor(d.reach) ? head : null)}
                 color={s.color}
-                width={10}
+                width={10 * thick}
               />
             </g>
           ))}
@@ -664,6 +739,7 @@ function Whole({ activity, map, splitBy, showHr, length }: Omit<PiecesStoryProps
         seconds={movingAt(activity, d.duration * d.progress)}
         fade={1 - outro}
         labelIn={p.beat === 'card' ? fadeIn : 1}
+        keepTitle={!!shots}
       />
 
       {outro < 1 && (
@@ -970,6 +1046,7 @@ function Wire({
   length,
   draw,
   mapNames,
+  photos,
 }: Omit<PiecesStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
@@ -1025,8 +1102,14 @@ function Wire({
   const head = drawing ? wirePointAt(route, reach) : null;
   const started = frame >= p.introEnd;
   const { fadeIn, outro } = useOutro(frame, p.beat, totalsStart);
-  // The finished route moves up and fits the room above the totals, as big as it fits.
-  const artTransform = `translate(${fit.x * outro} ${fit.y * outro}) scale(${1 + (fit.scale - 1) * outro})`;
+  // The finished route moves up and fits the room above the totals, as big as it fits. With photos it goes
+  // into the top-right corner instead, on its own: the grid, the map and the flags leave as the photo comes in.
+  const shots = endingPhotos(photos);
+  const corner = useMemo(() => (shots ? wireCardFit(model, viewAt, PHOTO_ART_BOX) : null), [model, viewAt, !!shots]);
+  const place = corner ?? fit;
+  const artTransform = `translate(${place.x * outro} ${place.y * outro}) scale(${1 + (place.scale - 1) * outro})`;
+  const thick = corner ? 1 + (Math.max(1, 0.9 / corner.scale) - 1) * outro : 1;
+  const ground = shots ? 1 - outro : undefined;
   const lifted = model.height > 0;
   // A split's flag rises once it is done: as the line reaches its end, or once it has landed in a steps story.
   const flagAt = (k: number) =>
@@ -1048,64 +1131,72 @@ function Wire({
   return (
     <AbsoluteFill style={storyRoot(t)}>
       <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={ART_CENTER} />
+      {shots && <PhotoLayer photos={shots} start={totalsStart} length={length} />}
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
         <g transform={artTransform} opacity={fadeIn}>
-          {/* Far grid lines fade, which is all the depth cue the scene needs. */}
-          {grid.map((l, k) => (
-            <path
-              key={`g${k}`}
-              d={l.d}
-              {...stroke}
-              stroke={dim(t, 0.16 * gridStrength * (1 - l.depth * 0.75))}
-              strokeWidth={1.5}
-            />
-          ))}
-          {/*
+          <g opacity={ground}>
+            {/* Far grid lines fade, which is all the depth cue the scene needs. */}
+            {grid.map((l, k) => (
+              <path
+                key={`g${k}`}
+                d={l.d}
+                {...stroke}
+                stroke={dim(t, 0.16 * gridStrength * (1 - l.depth * 0.75))}
+                strokeWidth={1.5}
+              />
+            ))}
+            {/*
             The map as a sketch on the ground: hairline streets, slightly stronger main roads, water in the accent.
             Full strength on the grid where the workout was, faint in the wide ring around it.
           */}
-          {(
-            [
-              [edge, EDGE_SKETCH],
-              [far, FAR_SKETCH],
-              [near, 1],
-            ] as const
-          ).map(([m, a], k) => {
-            return (
-              <g key={`s${k}`}>
-                {/* Parks and woods: one path, so pieces that overlap across tiles tint once. */}
-                {m.area && <path d={m.area} fill={parkTint} fillOpacity={0.85 * a} />}
-                {m.green && <path d={m.green} {...stroke} stroke={dim(t, 0.14 * a)} strokeWidth={1} />}
-                {m.building && <path d={m.building} {...stroke} stroke={dim(t, 0.16 * a)} strokeWidth={1} />}
-                {m.water && <path d={m.water} {...stroke} stroke={alpha(t.accent, 0.4 * a)} strokeWidth={1.5} />}
-                {m.street && <path d={m.street} {...stroke} stroke={dim(t, 0.2 * a)} strokeWidth={1} />}
-                {m.major && <path d={m.major} {...stroke} stroke={dim(t, 0.34 * a)} strokeWidth={1.5} />}
-              </g>
-            );
-          })}
-          {/* Names stay upright, pinned to their spot on the ground as it turns. */}
-          {names.map((n) => {
-            const [x, y] = wireScreen(v, [n.at[0], n.at[1], 0]);
-            const room = Math.min(y - NAME_TOP, nameBottom - y, x - NAME_SIDE, WIDTH - NAME_SIDE - x);
-            const a = NAME_STRENGTH[n.ring] * Math.max(0, Math.min(1, room / NAME_FADE + 1));
-            if (a <= 0) return null;
-            const text = {
-              fontFamily: bodyFamily(t),
-              fontWeight: BODY_FONTS[t.body].strong,
-              fontSize: WIRE_LABEL_SIZE,
-              letterSpacing: '0.16em',
-              textAnchor: 'middle',
-            } as const;
-            // Water names take the water's colour.
-            const fill = n.kind === 'water' ? alpha(t.accent, 0.7 * a) : dim(t, 0.55 * a);
-            return (
-              <text key={`n${n.text}`} x={x} y={y + 8} {...text} fill={fill}>
-                {nameCaps(n.text)}
-              </text>
-            );
-          })}
+            {(
+              [
+                [edge, EDGE_SKETCH],
+                [far, FAR_SKETCH],
+                [near, 1],
+              ] as const
+            ).map(([m, a], k) => {
+              return (
+                <g key={`s${k}`}>
+                  {/* Parks and woods: one path, so pieces that overlap across tiles tint once. */}
+                  {m.area && <path d={m.area} fill={parkTint} fillOpacity={0.85 * a} />}
+                  {m.green && <path d={m.green} {...stroke} stroke={dim(t, 0.14 * a)} strokeWidth={1} />}
+                  {m.building && <path d={m.building} {...stroke} stroke={dim(t, 0.16 * a)} strokeWidth={1} />}
+                  {m.water && <path d={m.water} {...stroke} stroke={alpha(t.accent, 0.4 * a)} strokeWidth={1.5} />}
+                  {m.street && <path d={m.street} {...stroke} stroke={dim(t, 0.2 * a)} strokeWidth={1} />}
+                  {m.major && <path d={m.major} {...stroke} stroke={dim(t, 0.34 * a)} strokeWidth={1.5} />}
+                </g>
+              );
+            })}
+            {/* Names stay upright, pinned to their spot on the ground as it turns. */}
+            {names.map((n) => {
+              const [x, y] = wireScreen(v, [n.at[0], n.at[1], 0]);
+              const room = Math.min(y - NAME_TOP, nameBottom - y, x - NAME_SIDE, WIDTH - NAME_SIDE - x);
+              const a = NAME_STRENGTH[n.ring] * Math.max(0, Math.min(1, room / NAME_FADE + 1));
+              if (a <= 0) return null;
+              const text = {
+                fontFamily: bodyFamily(t),
+                fontWeight: BODY_FONTS[t.body].strong,
+                fontSize: WIRE_LABEL_SIZE,
+                letterSpacing: '0.16em',
+                textAnchor: 'middle',
+              } as const;
+              // Water names take the water's colour.
+              const fill = n.kind === 'water' ? alpha(t.accent, 0.7 * a) : dim(t, 0.55 * a);
+              return (
+                <text key={`n${n.kind}:${n.text}`} x={x} y={y + 8} {...text} fill={fill}>
+                  {nameCaps(n.text)}
+                </text>
+              );
+            })}
+          </g>
           {lifted && (
-            <path d={wireRoute(model, v, first, reach, true)} {...stroke} stroke={dim(t, 0.24)} strokeWidth={2} />
+            <path
+              d={wireRoute(model, v, first, reach, true)}
+              {...stroke}
+              stroke={dim(t, 0.24)}
+              strokeWidth={2 * thick}
+            />
           )}
           {splits.map((s, k) => {
             const to = Math.min(s.lastPoint, reach);
@@ -1118,52 +1209,68 @@ function Wire({
                 {...stroke}
                 stroke={colors[k]}
                 strokeOpacity={0.3 * u}
-                strokeWidth={1.5}
+                strokeWidth={1.5 * thick}
               />
             );
           })}
+          {/* A casing lifts the route off the photo. */}
+          {shots && outro > 0 && (
+            <path
+              d={wireRoute(route, v, first, reach)}
+              {...stroke}
+              stroke={casing(t)}
+              strokeOpacity={0.7 * outro}
+              strokeWidth={(WIRE_ROUTE_WIDTH + 6) * thick}
+            />
+          )}
           {splits.map((s, k) => {
             const to = Math.min(s.lastPoint, reach);
             const u = stepIn(k);
             if (to <= s.firstPoint || u <= 0) return null;
             return (
               <g key={`r${k}`} opacity={u}>
-                <RouteStroke d={wireRoute(route, v, s.firstPoint, to)} color={colors[k]} width={WIRE_ROUTE_WIDTH} />
+                <RouteStroke
+                  d={wireRoute(route, v, s.firstPoint, to)}
+                  color={colors[k]}
+                  width={WIRE_ROUTE_WIDTH * thick}
+                />
               </g>
             );
           })}
           {/* Each done split's flag: a post up from its middle, the km badge and pace on top, smaller when far. */}
-          {flagMarks.map(({ k, f, foot, top, since }) => {
-            const [fx, fy] = wireScreen(v, foot);
-            const [tx, ty] = wireScreen(v, top);
-            const s = wireFlagScale(v, top);
-            const size = f.tag.size * s;
-            const tagIn = interpolate(since, [LEADER_FRAMES * 0.6, LEADER_FRAMES + 6], [0, 1], {
-              extrapolateLeft: 'clamp',
-              extrapolateRight: 'clamp',
-            });
-            return (
-              <g key={`f${k}`}>
-                <path d={`M${fx} ${fy}L${tx} ${ty}`} {...stroke} stroke={colors[k]} strokeWidth={2.5 * s} />
-                <circle cx={fx} cy={fy} r={5} fill={colors[k]} />
-                {tagIn > 0 && (
-                  <g opacity={tagIn}>
-                    <PaceTag
-                      x={tx}
-                      y={ty - size / 2}
-                      size={size}
-                      color={colors[k]}
-                      km={splits[k].label.replace(/^(KM|LAP) /, '')}
-                      pace={formatPace(kind, splits[k].speed)}
-                      side={f.side}
-                      gap={FLAG_TEXT_GAP * s}
-                      halo
-                    />
-                  </g>
-                )}
-              </g>
-            );
-          })}
+          <g opacity={ground}>
+            {flagMarks.map(({ k, f, foot, top, since }) => {
+              const [fx, fy] = wireScreen(v, foot);
+              const [tx, ty] = wireScreen(v, top);
+              const s = wireFlagScale(v, top);
+              const size = f.tag.size * s;
+              const tagIn = interpolate(since, [LEADER_FRAMES * 0.6, LEADER_FRAMES + 6], [0, 1], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              });
+              return (
+                <g key={`f${k}`}>
+                  <path d={`M${fx} ${fy}L${tx} ${ty}`} {...stroke} stroke={colors[k]} strokeWidth={2.5 * s} />
+                  <circle cx={fx} cy={fy} r={5} fill={colors[k]} />
+                  {tagIn > 0 && (
+                    <g opacity={tagIn}>
+                      <PaceTag
+                        x={tx}
+                        y={ty - size / 2}
+                        size={size}
+                        color={colors[k]}
+                        km={splits[k].label.replace(/^(KM|LAP) /, '')}
+                        pace={formatPace(kind, splits[k].speed)}
+                        side={f.side}
+                        gap={FLAG_TEXT_GAP * s}
+                        halo
+                      />
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+          </g>
           {head && (
             <g>
               <circle cx={wireScreen(v, head)[0]} cy={wireScreen(v, head)[1]} r={16} fill={t.accent} opacity={0.22} />
@@ -1179,6 +1286,7 @@ function Wire({
         seconds={movingAt(activity, duration * progress)}
         fade={1 - outro}
         labelIn={p.beat === 'card' ? fadeIn : 1}
+        keepTitle={!!shots}
       />
 
       {outro < 1 && whole && (
@@ -1538,12 +1646,16 @@ function Header({
   seconds,
   fade,
   labelIn,
+  keepTitle = false,
 }: {
   activity: Activity;
   map: StoryMap;
   seconds: number;
+  /** The big title and clock's opacity; they leave as the totals card arrives. */
   fade: number;
   labelIn: number;
+  /** Keep the big title over a photo ending; only the clock leaves. */
+  keepTitle?: boolean;
 }) {
   const t = useTheme();
   const title = activityTitle(activity);
@@ -1580,11 +1692,13 @@ function Header({
           display: 'flex',
           alignItems: 'baseline',
           justifyContent: 'space-between',
-          opacity: fade,
+          opacity: keepTitle ? labelIn : fade,
         }}
       >
         <span style={display(t, 'heavy', 112, 120)}>{title}</span>
-        <span style={display(t, 'bold', 132, 120)}>{formatClock(seconds, activity.moving >= 3600)}</span>
+        <span style={{ ...display(t, 'bold', 132, 120), opacity: keepTitle ? fade : undefined }}>
+          {formatClock(seconds, activity.moving >= 3600)}
+        </span>
       </div>
       <CreditRow
         activity={activity}
@@ -1643,7 +1757,7 @@ function Live({ label, value, unit, align }: { label: string; value: string; uni
   );
 }
 
-function Totals({
+export function Totals({
   activity,
   splits,
   colors,

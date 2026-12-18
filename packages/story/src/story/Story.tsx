@@ -9,6 +9,7 @@ import { isWorkout, mainSpan } from '@endou/core/laps';
 import { PIECES_ROUTE_BOX, WHOLE_ROUTE_BOX, WORKOUT_ROUTE_BOX } from '@endou/core/story/piecesLayout';
 import type { StoryEffects } from '@endou/core/story/effects';
 import type { MapNames } from '@endou/core/story/mapNames';
+import type { StoryPhoto } from '@endou/core/story/photos';
 import { mapColors, type Theme } from '@endou/core/story/themes';
 import type { Weather } from '@endou/core/weather';
 import { endFrame, FPS, HEIGHT, pacing, WIDTH, type StoryLength } from '@endou/core/story/timeline';
@@ -37,6 +38,8 @@ export type StoryOptions = {
   weather?: Weather | null;
   /** Which names the wireframe's map shows; the defaults when left out. */
   mapNames?: MapNames;
+  /** Pictures the story ends on; none when left out. */
+  photos?: StoryPhoto[];
 };
 
 export function lapStory(activity: Activity, scene: LapScene, poolLength: number, o: StoryOptions): Story {

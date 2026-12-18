@@ -8,6 +8,7 @@ import { legActivity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { EffectSection } from '@endou/core/story/effects';
 import { reachMeters, type MapNames } from '@endou/core/story/mapNames';
+import type { StoryPhoto } from '@endou/core/story/photos';
 import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } from '@endou/core/story/favorites';
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
@@ -53,6 +54,8 @@ export function useStory(
   labels: WorkoutLabels | null | undefined,
   prefs: Preferences,
   setPrefs: SetPreferences,
+  /** The photos the athlete chose to end the story on. */
+  photos: StoryPhoto[],
 ) {
   const base = picked?.activity ?? null;
   // The athlete's confirmed lap roles and groups replace the suggested ones.
@@ -187,6 +190,7 @@ export function useStory(
       effects: prefs.effects,
       weather,
       mapNames: prefs.mapNames,
+      photos: photos.length ? photos : undefined,
     };
     if (scene) return lapStory(activity, scene, options.poolLength, o);
     if (!routeActivity || !currentMap) return null;
@@ -203,6 +207,7 @@ export function useStory(
     routeActivity,
     currentMap,
     weather,
+    photos,
   ]);
 
   const look: StoryLook | null = theme && {

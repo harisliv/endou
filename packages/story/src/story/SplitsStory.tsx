@@ -5,6 +5,7 @@ import type { StoryEffects } from '@endou/core/story/effects';
 import { alpha, casing, dim, ramp, type Theme } from '@endou/core/story/themes';
 import type { StoryMap } from '../map/buildMap';
 import type { Weather } from '@endou/core/weather';
+import { MAX_PHOTOS, PHOTO_IN_FRAMES, type StoryPhoto } from '@endou/core/story/photos';
 import {
   computeSplits,
   elevationProfile,
@@ -35,6 +36,8 @@ import {
   useHrColor,
   useTheme,
 } from './ui';
+import { Totals as PhotoTotals } from './PiecesStory';
+import { cornerFit, PhotoLayer } from './photos';
 
 export type SplitsStoryProps = {
   activity: Activity;
@@ -49,6 +52,8 @@ export type SplitsStoryProps = {
   /** The weather during the activity, shown under the title; outdoor stories only. */
   weather?: Weather | null;
   length: StoryLength;
+  /** Pictures the story ends on, behind the totals; none when left out. */
+  photos?: StoryPhoto[];
 };
 
 /** The route sits between the title and the elevation strip. */
@@ -76,7 +81,14 @@ export const SplitsStory: React.FC<SplitsStoryProps> = ({ theme, maxHr, effects,
   </StoryProviders>
 );
 
-function Splits({ activity, map, splitBy, showHr, length }: Omit<SplitsStoryProps, 'theme' | 'maxHr' | 'effects'>) {
+function Splits({
+  activity,
+  map,
+  splitBy,
+  showHr,
+  length,
+  photos,
+}: Omit<SplitsStoryProps, 'theme' | 'maxHr' | 'effects'>) {
   const frame = useCurrentFrame();
   const t = useTheme();
   const p = pacing(length);
@@ -92,18 +104,44 @@ function Splits({ activity, map, splitBy, showHr, length }: Omit<SplitsStoryProp
   const { i, frac } = pointAt(activity, state.t);
   /** Whether the splits play out on screen, rather than the route arriving finished. */
   const journey = p.beat === 'full' || p.beat === 'steps';
-  const totals = state.phase === 'totals' && (
-    <Totals
-      activity={activity}
-      splits={splits}
-      colors={colors}
-      elev={elev}
-      relSpeeds={relativeSpeeds(splits)}
-      showHr={showHr}
-      beat={p.beat}
-      frame={frame - p.outroEnd}
-    />
-  );
+  /** The shortest stories are the totals card alone. */
+  const cardOnly = p.beat === 'totals' || p.beat === 'card';
+  const shots = photos?.length ? photos.slice(0, MAX_PHOTOS) : null;
+  const endingStart = Math.max(0, p.outroEnd);
+  // How far the photo ending has taken over: the map gives way and the route moves to the corner.
+  const outro = !shots
+    ? 0
+    : cardOnly
+      ? 1
+      : interpolate(frame, [endingStart, endingStart + PHOTO_IN_FRAMES], [0, 1], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+          easing: Easing.inOut(Easing.cubic),
+        });
+  // Over a photo the totals are the short block at the bottom; the chart of splits would hide the picture.
+  const totals =
+    state.phase === 'totals' &&
+    (shots ? (
+      <PhotoTotals
+        activity={activity}
+        splits={splits}
+        colors={colors}
+        showHr={showHr}
+        beat={p.beat}
+        frame={frame - p.outroEnd}
+      />
+    ) : (
+      <Totals
+        activity={activity}
+        splits={splits}
+        colors={colors}
+        elev={elev}
+        relSpeeds={relativeSpeeds(splits)}
+        showHr={showHr}
+        beat={p.beat}
+        frame={frame - p.outroEnd}
+      />
+    ));
   const cam = {
     ...map.full,
     s: 1 + PUSH_IN * interpolate(frame, [Math.min(0, p.introEnd), p.drawEnd], [0, 1], { extrapolateRight: 'clamp' }),
@@ -132,11 +170,68 @@ function Splits({ activity, map, splitBy, showHr, length }: Omit<SplitsStoryProp
     strokeLinejoin: 'round',
     vectorEffect: 'non-scaling-stroke',
   } as const;
+  const corner = useMemo(
+    () => (shots ? cornerFit(map.xs, map.ys, splits[0].firstPoint, splits[splits.length - 1].lastPoint) : null),
+    [map, splits, !!shots],
+  );
+  /** Where the route is drawn: on the map, or on its way into the corner over a photo. */
+  const art = corner
+    ? {
+        s: view.s + (corner.s - view.s) * outro,
+        tx: view.tx + (corner.tx - view.tx) * outro,
+        ty: view.ty + (corner.ty - view.ty) * outro,
+      }
+    : view;
   const badge = casing(t);
   const climbedTo = finished ? splits[splits.length - 1].lastPoint - 1 : started ? i : splits[0].firstPoint;
 
-  // The shortest stories are the totals card alone.
-  if (p.beat === 'totals' || p.beat === 'card') return <AbsoluteFill style={storyRoot(t)}>{totals}</AbsoluteFill>;
+  const topPanel = (
+    <TopPanel
+      activity={activity}
+      map={map}
+      splits={splits}
+      colors={colors}
+      state={state}
+      frame={frame}
+      segmentsStart={segments[state.index].f0}
+      titled={!journey}
+      outro={outro}
+      endingStart={endingStart}
+    />
+  );
+  const routeLines = (
+    <g transform={`translate(${art.tx} ${art.ty}) scale(${art.s})`}>
+      <path d={basePath} {...routeStroke} stroke={badge} strokeOpacity={0.85} strokeWidth={14} />
+      <path d={basePath} {...routeStroke} stroke={t.ink} strokeOpacity={0.2} strokeWidth={5} />
+      {splitPaths.map((d, k) => {
+        if (!d) return null;
+        // In a steps story each split flashes as it lands.
+        const landing = p.beat === 'steps' && k === state.index && state.phase === 'draw';
+        const flash = landing
+          ? interpolate(state.sinceStart, [6, 18], [0.7, 0], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+            })
+          : 0;
+        return <RouteStroke key={`c${k}`} d={d} color={colors[k]} width={9} flash={flash} scaleFree />;
+      })}
+    </g>
+  );
+
+  if (cardOnly) {
+    if (!shots) return <AbsoluteFill style={storyRoot(t)}>{totals}</AbsoluteFill>;
+    // With a photo the card keeps its picture of the route, finished and in the corner.
+    return (
+      <AbsoluteFill style={storyRoot(t)}>
+        <PhotoLayer photos={shots} start={0} length={length} />
+        <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, opacity: mapIn }}>
+          {routeLines}
+        </svg>
+        {topPanel}
+        {totals}
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
@@ -165,91 +260,69 @@ function Splits({ activity, map, splitBy, showHr, length }: Omit<SplitsStoryProp
           );
         })}
       </AbsoluteFill>
+      {shots && <PhotoLayer photos={shots} start={endingStart} length={length} />}
 
-      {/* The opacity sits on a div: Remotion's web renderer draws an <svg>'s own inline opacity twice. */}
-      <AbsoluteFill style={{ opacity: mapIn }}>
-        <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
-          <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
-            <path d={basePath} {...routeStroke} stroke={badge} strokeOpacity={0.85} strokeWidth={14} />
-            <path d={basePath} {...routeStroke} stroke={t.ink} strokeOpacity={0.2} strokeWidth={5} />
-            {splitPaths.map((d, k) => {
-              if (!d) return null;
-              // In a steps story each split flashes as it lands.
-              const landing = p.beat === 'steps' && k === state.index && state.phase === 'draw';
-              const flash = landing
-                ? interpolate(state.sinceStart, [6, 18], [0.7, 0], {
-                    extrapolateLeft: 'clamp',
-                    extrapolateRight: 'clamp',
-                  })
-                : 0;
-              return <RouteStroke key={`c${k}`} d={d} color={colors[k]} width={9} flash={flash} scaleFree />;
-            })}
-          </g>
-          {markers.map((m) =>
-            started && (m.split < state.index || finished) ? (
-              <g key={m.split}>
-                <circle
-                  cx={m.x * view.s + view.tx}
-                  cy={m.y * view.s + view.ty}
-                  r={m.label.length > 2 ? 15 : 13}
-                  fill={t.ink}
-                  stroke={badge}
-                  strokeWidth={2}
-                />
-                <text
-                  x={m.x * view.s + view.tx}
-                  y={m.y * view.s + view.ty + 6}
-                  textAnchor="middle"
-                  {...svgDisplay(t, 'bold', 17)}
-                  fill={t.bg}
-                >
-                  {m.label}
-                </text>
-              </g>
-            ) : null,
-          )}
-          {dot && started && !finished && p.beat === 'full' && (
-            <g>
-              <circle cx={dot[0]} cy={dot[1]} r={36} fill={colors[state.index]} opacity={0.18} />
-              <circle cx={dot[0]} cy={dot[1]} r={12} fill={colors[state.index]} stroke={t.ink} strokeWidth={4} />
+      <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0, opacity: mapIn }}>
+        {routeLines}
+        {markers.map((m) =>
+          outro < 1 && started && (m.split < state.index || finished) ? (
+            <g key={m.split} opacity={shots ? 1 - outro : undefined}>
+              <circle
+                cx={m.x * view.s + view.tx}
+                cy={m.y * view.s + view.ty}
+                r={m.label.length > 2 ? 15 : 13}
+                fill={t.ink}
+                stroke={badge}
+                strokeWidth={2}
+              />
+              <text
+                x={m.x * view.s + view.tx}
+                y={m.y * view.s + view.ty + 6}
+                textAnchor="middle"
+                {...svgDisplay(t, 'bold', 17)}
+                fill={t.bg}
+              >
+                {m.label}
+              </text>
             </g>
+          ) : null,
+        )}
+        {dot && started && !finished && p.beat === 'full' && (
+          <g>
+            <circle cx={dot[0]} cy={dot[1]} r={36} fill={colors[state.index]} opacity={0.18} />
+            <circle cx={dot[0]} cy={dot[1]} r={12} fill={colors[state.index]} stroke={t.ink} strokeWidth={4} />
+          </g>
+        )}
+      </svg>
+
+      {topPanel}
+
+      {outro < 1 && (
+        <AbsoluteFill style={{ opacity: shots ? 1 - outro : undefined }}>
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 1000,
+              width: WIDTH,
+              height: HEIGHT - 1000,
+              backgroundImage: fade(t, '0deg', [70, 100]),
+            }}
+          />
+          {elev.has && <Climb meters={elev.gain[climbedTo] - elev.gain[splits[0].firstPoint]} />}
+          {started && journey && (
+            <SplitRows
+              activity={activity}
+              splits={splits}
+              colors={colors}
+              elev={elev}
+              state={state}
+              point={i}
+              showHr={showHr}
+              frame={frame}
+            />
           )}
-        </svg>
-      </AbsoluteFill>
-
-      <TopPanel
-        activity={activity}
-        map={map}
-        splits={splits}
-        colors={colors}
-        state={state}
-        frame={frame}
-        segmentsStart={segments[state.index].f0}
-        titled={!journey}
-      />
-
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 1000,
-          width: WIDTH,
-          height: HEIGHT - 1000,
-          backgroundImage: fade(t, '0deg', [70, 100]),
-        }}
-      />
-      {elev.has && <Climb meters={elev.gain[climbedTo] - elev.gain[splits[0].firstPoint]} />}
-      {started && journey && (
-        <SplitRows
-          activity={activity}
-          splits={splits}
-          colors={colors}
-          elev={elev}
-          state={state}
-          point={i}
-          showHr={showHr}
-          frame={frame}
-        />
+        </AbsoluteFill>
       )}
 
       {totals}
@@ -266,6 +339,8 @@ function TopPanel({
   frame,
   segmentsStart,
   titled,
+  outro,
+  endingStart,
 }: {
   activity: Activity;
   map: StoryMap;
@@ -276,6 +351,9 @@ function TopPanel({
   segmentsStart: number;
   /** Keep the activity title up instead of naming the split being drawn. */
   titled: boolean;
+  /** How far a photo ending has taken over: the panel's backing and clock leave, the title stays. */
+  outro: number;
+  endingStart: number;
 }) {
   const t = useTheme();
   const title = activityTitle(activity);
@@ -284,9 +362,12 @@ function TopPanel({
     month: 'short',
     year: 'numeric',
   });
-  const intro = state.phase === 'intro' || titled;
+  const ending = outro > 0;
+  const intro = state.phase === 'intro' || titled || ending;
   const label = intro ? title : splits[state.index].label;
-  const labelIn = interpolate(frame - (intro ? 0 : segmentsStart), [0, 8], [0, 1], {
+  // A card that opens on a photo has had its title from the start.
+  const since = ending ? endingStart : intro ? 0 : segmentsStart;
+  const labelIn = interpolate(frame - since, [0, 8], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.out(Easing.cubic),
@@ -299,9 +380,12 @@ function TopPanel({
         top: 0,
         width: WIDTH,
         height: 540,
-        backgroundImage: fade(t, '180deg', [45, 100]),
+        backgroundImage: outro > 0 ? undefined : fade(t, '180deg', [45, 100]),
       }}
     >
+      {outro > 0 && outro < 1 && (
+        <AbsoluteFill style={{ backgroundImage: fade(t, '180deg', [45, 100]), opacity: 1 - outro }} />
+      )}
       <div
         style={{
           ...smallCaps(t),
@@ -339,7 +423,7 @@ function TopPanel({
         >
           {label}
         </span>
-        <span style={display(t, 'bold', 132, 120)}>
+        <span style={{ ...display(t, 'bold', 132, 120), opacity: ending ? 1 - outro : undefined }}>
           {formatClock(movingAt(activity, state.t - splits[0].start), activity.moving >= 3600)}
         </span>
       </div>
@@ -589,46 +673,44 @@ function Totals({
           {fastestPace.unit}
         </span>
       </div>
-      <div style={{ marginTop: 16, opacity: appear(22).opacity }}>
-        <svg width={chartW} height={head + chartH + 40}>
-          {splits.map((s, k) => {
-            const grow = countUp(22 + k * stagger);
-            const h = (relSpeeds[k] === null ? 0.12 : 0.3 + 0.7 * relSpeeds[k]!) * chartH * grow;
-            const bx = k * (barW + gap);
-            const top = head + chartH - h;
-            const pace = formatPace(kind, s.speed);
-            const labelIn = interpolate(grow, [0.6, 1], [0, 1], { extrapolateLeft: 'clamp' });
-            return (
-              <g key={k}>
-                <rect x={bx} y={top} width={barW} height={h} rx={Math.min(6, barW / 3)} fill={colors[k]} />
-                {!s.rest && (
-                  <PaceLabel
-                    mode={paceLabels}
-                    pace={pace}
-                    unitInline={splits.length <= UNIT_INLINE_MAX}
-                    sidewaysSize={sidewaysSize}
-                    x={bx}
-                    width={barW}
-                    top={top}
-                    opacity={labelIn}
-                  />
-                )}
-                {(k + 1) % labelEvery === 0 && (
-                  <text
-                    x={bx + barW / 2}
-                    y={head + chartH + 32}
-                    textAnchor="middle"
-                    {...svgDisplay(t, 'medium', 24)}
-                    fill={dim(t, 0.55)}
-                  >
-                    {s.rest ? 'R' : s.label.replace(/^(KM|LAP) /, '')}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+      <svg width={chartW} height={head + chartH + 40} style={{ marginTop: 16, opacity: appear(22).opacity }}>
+        {splits.map((s, k) => {
+          const grow = countUp(22 + k * stagger);
+          const h = (relSpeeds[k] === null ? 0.12 : 0.3 + 0.7 * relSpeeds[k]!) * chartH * grow;
+          const bx = k * (barW + gap);
+          const top = head + chartH - h;
+          const pace = formatPace(kind, s.speed);
+          const labelIn = interpolate(grow, [0.6, 1], [0, 1], { extrapolateLeft: 'clamp' });
+          return (
+            <g key={k}>
+              <rect x={bx} y={top} width={barW} height={h} rx={Math.min(6, barW / 3)} fill={colors[k]} />
+              {!s.rest && (
+                <PaceLabel
+                  mode={paceLabels}
+                  pace={pace}
+                  unitInline={splits.length <= UNIT_INLINE_MAX}
+                  sidewaysSize={sidewaysSize}
+                  x={bx}
+                  width={barW}
+                  top={top}
+                  opacity={labelIn}
+                />
+              )}
+              {(k + 1) % labelEvery === 0 && (
+                <text
+                  x={bx + barW / 2}
+                  y={head + chartH + 32}
+                  textAnchor="middle"
+                  {...svgDisplay(t, 'medium', 24)}
+                  fill={dim(t, 0.55)}
+                >
+                  {s.rest ? 'R' : s.label.replace(/^(KM|LAP) /, '')}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
 
       {/* End title crediting the map data and the tile schema, as the OpenStreetMap (ODbL) and OpenMapTiles (CC-BY) licences require. */}
       <div
