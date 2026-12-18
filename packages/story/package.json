@@ -1,0 +1,47 @@
+{
+  "name": "@endou/story",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Remotion compositions. Render-safe inline styles only: no Tailwind, shadcn or Motion.",
+  "type": "module",
+  "exports": {
+    "./export/exportVideo": "./src/export/exportVideo.ts",
+    "./map/buildMap": "./src/map/buildMap.ts",
+    "./map/tiles": "./src/map/tiles.ts",
+    "./story/LapStory": "./src/story/LapStory.tsx",
+    "./story/PiecesStory": "./src/story/PiecesStory.tsx",
+    "./story/SplitsStory": "./src/story/SplitsStory.tsx",
+    "./story/Story": "./src/story/Story.tsx",
+    "./story/fonts": "./src/story/fonts.ts",
+    "./story/scenes/CartoonPool": "./src/story/scenes/CartoonPool.tsx",
+    "./story/scenes/Indoor": "./src/story/scenes/Indoor.tsx",
+    "./story/scenes/Minimal": "./src/story/scenes/Minimal.tsx",
+    "./story/scenes/Pool": "./src/story/scenes/Pool.tsx",
+    "./story/scenes/Room": "./src/story/scenes/Room.tsx",
+    "./story/scenes/Track": "./src/story/scenes/Track.tsx",
+    "./story/ui": "./src/story/ui.tsx",
+    "./strava/demo": "./src/strava/demo.ts"
+  },
+  "scripts": {
+    "test": "vp test --passWithNoTests"
+  },
+  "dependencies": {
+    "@endou/core": "workspace:*",
+    "@mapbox/vector-tile": "3.0.0",
+    "@remotion/google-fonts": "4.0.534",
+    "@remotion/player": "4.0.534",
+    "@remotion/web-renderer": "4.0.534",
+    "d3-geo": "3.1.1",
+    "pbf": "5.1.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.534"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "3.1.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

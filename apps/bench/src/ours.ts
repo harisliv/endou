@@ -5,11 +5,11 @@ import { createPlayer } from '@endou/engine/player';
 import { startupCheck } from '@endou/engine/startup';
 import { checkStory, overflows } from '@endou/engine/shell';
 import { fontsTest } from './fonts';
-import { buildScene } from './stories';
+import { STORIES } from './stories';
 import type { EngineRunner, StoryInput } from './story';
 
 export async function createRunner(input: StoryInput): Promise<EngineRunner> {
-  const scene = await buildScene(input);
+  const scene = await STORIES[input.story].ours(input);
   return {
     detail: scene.detail,
     async startup() {

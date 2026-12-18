@@ -97,7 +97,7 @@ function cut(r) {
     }
   }
   // Bright stretches: a frame stays on screen until the next one, so a stretch ends at its first dark frame.
-  // The preview plays for 10 s; the phone's home screen and the browser's start
+  // The preview plays for 10 s (a little more on Remotion); the phone's home screen and the browser's start
   // page before the bench can be bright for longer or shorter, so the stretch nearest 10 s is the preview.
   const PREVIEW = 10;
   let best = null;

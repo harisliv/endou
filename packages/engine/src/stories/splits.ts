@@ -13,7 +13,7 @@
 // comes from.
 
 import type { StoryMap } from '@endou/core/map/types';
-import type { AreaLevel, MapOptions } from '../map/buildMap';
+import type { AreaLevel, MapOptions } from '@endou/story/map/buildMap';
 import { movingAt, type Activity } from '@endou/core/model';
 import { computeSplits, elevationProfile, relativeSpeeds, type Split, type SplitBy } from '@endou/core/splits';
 import { layerTransform, routeToScreen } from '@endou/core/story/camera';

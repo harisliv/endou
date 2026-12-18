@@ -111,10 +111,10 @@ export function Terms() {
       <h2>Third-party service providers</h2>
       <p>
         endou relies on third-party service providers, including Strava, Garmin, WorkOS, Convex, Vercel, RevenueCat,
-        Paddle, Apple, Google, Open-Meteo and OpenFreeMap. On their behalf, endou disclaims all warranties, express or
-        implied, including the implied warranties of merchantability, fitness for a particular purpose and
-        non-infringement. Those third-party service providers are not liable to you for any consequential, special,
-        punitive or indirect damages arising from your use of endou.
+        Paddle, Apple, Google, Open-Meteo, OpenFreeMap, Google Fonts and Remotion. On their behalf, endou disclaims all
+        warranties, express or implied, including the implied warranties of merchantability, fitness for a particular
+        purpose and non-infringement. Those third-party service providers are not liable to you for any consequential,
+        special, punitive or indirect damages arising from your use of endou.
       </p>
 
       <h2>The apps</h2>

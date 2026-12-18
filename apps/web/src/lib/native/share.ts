@@ -2,7 +2,7 @@
 // file to the system, so the file is written to the app's cache in pieces (Capacitor Filesystem) and shared
 // from there with the native share sheet (Capacitor Share). From that sheet the athlete picks Instagram, or
 // Save Video (iOS, into Photos: NSPhotoLibraryAddUsageDescription) / Photos or Files (Android: shared through
-// the app's FileProvider, so no storage permission). Takes any Blob: the engine's MP4 or PNG.
+// the app's FileProvider, so no storage permission). Takes any Blob: Remotion's MP4 today, the engine's later.
 
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';

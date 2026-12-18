@@ -1,5 +1,5 @@
-// Where CSS would put a line of text, written down as numbers, so an engine story lands its text where the
-// Remotion stories did (their ui.tsx and inline styles, at commit 5296159684; the golden set holds their frames).
+// Where CSS would put a line of text, written down as numbers, so an engine story lands its text where today's
+// Remotion story does (packages/story/src/story/ui.tsx and the stories' inline styles).
 //
 // The numbers follow Chrome, where today's look was designed: it rounds a font's ascent and descent to whole
 // pixels and rounds the space above them down. Other browsers round differently, which is one of the ways an

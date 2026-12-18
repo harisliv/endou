@@ -6,7 +6,7 @@ import type { Activity } from '@endou/core/model';
 import { DEFAULT_EFFECTS, TOTALS_EFFECTS } from '@endou/core/story/effects';
 import { THEMES, themeFor, type Theme } from '@endou/core/story/themes';
 import { buildActivity } from '@endou/core/strava/group';
-import { demoActivities, demoStreams } from '@endou/core/strava/demo';
+import { demoActivities, demoStreams } from '@endou/story/strava/demo';
 import { textNodes, type Group, type Node } from '../src/drawlist';
 import {
   backdrop,

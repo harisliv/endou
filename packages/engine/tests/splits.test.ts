@@ -14,8 +14,8 @@ import { mapColors, THEMES, themeFor, type Theme, type ThemeFamily } from '@endo
 import { endFrame, HEIGHT, STORY_LENGTHS, WIDTH, type StoryLength } from '@endou/core/story/timeline';
 import { buildActivity } from '@endou/core/strava/group';
 import { OPEN_METEO_CREDIT, weatherDuring, type Weather } from '@endou/core/weather';
-import { routeOnlyMap } from '@endou/engine/map/buildMap';
-import { demoActivities, demoStreams, demoWeather } from '@endou/core/strava/demo';
+import { routeOnlyMap } from '@endou/story/map/buildMap';
+import { demoActivities, demoStreams, demoWeather } from '@endou/story/strava/demo';
 import { textNodes, type Node, type SceneImage } from '../src/drawlist';
 import { checkStory, imageNodes, MAP_CREDIT } from '../src/shell';
 import {

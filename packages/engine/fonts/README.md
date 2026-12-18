@@ -3,7 +3,7 @@
 The only faces a story can use: every family the story themes use (`packages/core/src/story/themes.ts` `FONTS`
 and `BODY_FONTS`, at the weights a theme can ask for) and the faces the design directions draw with. Each is a
 static WOFF2 from [Fontsource](https://fontsource.org) 5.3.1, which repackages the same Google Fonts releases
-the Remotion stories loaded through `@remotion/google-fonts` before the switch (files from
+`@remotion/google-fonts` loads (files from
 `https://cdn.jsdelivr.net/fontsource/fonts/<family>@5.3.1/<subset>-<weight>-<style>.woff2`). Every family comes in
 its Latin subset, and in its Greek subset where Google Fonts has one (Inter, JetBrains Mono, Press Start 2P,
 Syne). The six fallback families (below) come in Latin, Latin Extended and Greek. Fonts ship with the app; nothing

@@ -2,7 +2,7 @@
   "name": "bench",
   "version": "0.0.0",
   "private": true,
-  "description": "Runs one story on our engine, on any browser or web view, and reports what happened. Static files only, so the iOS and Android test shells can bundle it.",
+  "description": "Runs one story on Remotion and on our engine, on any browser or web view, and reports what happened. Static files only, so the iOS and Android test shells can bundle it.",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
@@ -14,9 +14,17 @@
     "@capacitor/filesystem": "9.0.0",
     "@endou/core": "workspace:*",
     "@endou/engine": "workspace:*",
-    "mediabunny": "1.56.1"
+    "@endou/story": "workspace:*",
+    "@remotion/player": "4.0.534",
+    "mediabunny": "1.56.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.534"
   },
   "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

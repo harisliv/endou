@@ -13,8 +13,8 @@
 // the characters a theme's face lacks (Greek in a Latin-only face, Orbitron's middle dot, Polish or Czech letters).
 // Their files load only when a text needs them (fonts.ts).
 //
-// Fontsource 5.3.1 repackages the same Google Fonts releases @remotion/google-fonts loaded for the Remotion stories
-// (whose frames are the golden set the engine is compared against), so widths match between the two.
+// Fontsource 5.3.1 repackages the same Google Fonts releases @remotion/google-fonts loads (Remotion's stories are
+// what the engine's are compared against), so widths match between the two.
 
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

@@ -17,7 +17,6 @@
 //   3d=1                      the options sheet's 3D switch: a route theme drawn as the wireframe
 //   draw=whole                the route drawn whole with its splits chart, not split by split (route stories)
 //   split=laps                split by lap, not by km: a workout shows its groups of reps (route stories)
-//   tilejson=<url>            the map tiles' TileJSON: the golden compare replays recorded tiles from it
 
 import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
 import { legActivity, type Activity } from '@endou/core/model';
@@ -26,7 +25,7 @@ import { THEMES, themeFor, type Theme, type ThemeFamily } from '@endou/core/stor
 import { pacing, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { buildActivity } from '@endou/core/strava/group';
 import { weatherDuring, type Weather } from '@endou/core/weather';
-import { demoActivities, demoStreams, demoWeather } from '@endou/core/strava/demo';
+import { demoActivities, demoStreams, demoWeather } from '@endou/story/strava/demo';
 import type { FontsResult } from './fonts';
 import { STORIES, STORY_KEYS } from './stories';
 
@@ -80,8 +79,6 @@ export const CHECK_FRAMES = params.get('frames')
   : checkFrames(LENGTH);
 
 export async function storyInput(): Promise<StoryInput> {
-  const tileJson = params.get('tilejson');
-  if (tileJson) (await import('@endou/engine/map/tiles')).setTileIndex(tileJson);
   const entry = STORIES[STORY_KEY];
   if (!entry) throw new Error(`No story "${STORY_KEY}"; there are: ${STORY_KEYS.join(', ')}`);
   const demo = params.get('demo') ?? entry.demo;

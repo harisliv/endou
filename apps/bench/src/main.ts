@@ -1,6 +1,6 @@
-// The bench: runs a story on our engine and reports what happened, with no taps.
+// The bench: runs the same story on each engine and reports what happened, with no taps.
 //
-//   index.html?auto=1&label=mac-safari&story=lapTrack&length=30
+//   index.html?auto=1&label=mac-safari&engines=ours,remotion&story=lapTrack&length=30
 //
 // Which story, theme, demo activity, length, effects and frames: see story.ts. Per engine, on a fresh page
 // load so one engine's memory never counts against the other:
@@ -23,14 +23,14 @@ import { CHECK_FRAMES, describeInput, FRAMES, LENGTH, storyInput, type EngineRun
 // Inside the Capacitor app the query comes from run.json (capacitor.ts); the page reloads with it.
 const reloading = await loadRunQuery();
 
-// Remotion was the other engine until the switch; its frames live on as the golden set (lab/matrix/golden).
-// engines= is kept so old queries still run: any name but ours is dropped.
-type EngineId = 'ours';
-const ENGINE_IDS: readonly string[] = ['ours'];
+type EngineId = 'ours' | 'remotion';
+const ENGINE_IDS: readonly string[] = ['ours', 'remotion'];
 const params = new URLSearchParams(location.search);
 const auto = params.has('auto') || location.hash === '#auto';
 const label = params.get('label') ?? 'manual';
-const engines = (params.get('engines') ?? 'ours').split(',').filter((e): e is EngineId => ENGINE_IDS.includes(e));
+const engines = (params.get('engines') ?? 'ours,remotion')
+  .split(',')
+  .filter((e): e is EngineId => ENGINE_IDS.includes(e));
 const previewSeconds = Number(params.get('preview') ?? 8);
 const exportLimit = Number(params.get('limit') ?? 300);
 const only = params.get('tests')?.split(',') ?? null;
@@ -165,7 +165,7 @@ async function deviceInfo() {
 /**
  * Feeds 30 frames to the device's H.264 encoder at three profiles and counts what comes out. A browser can
  * say a profile is supported and then never return a frame, with no error; this shows it. Baseline is
- * what our engine uses, High is what Remotion used to pick.
+ * what our engine uses, High is what Remotion picks.
  */
 async function encoderProbe() {
   if (typeof VideoEncoder === 'undefined') return [{ name: 'none', error: 'no VideoEncoder' }];
@@ -392,7 +392,10 @@ async function runEngine(engine: EngineId) {
   try {
     const input = await storyInput();
     log(describeInput(input));
-    runner = await (await import('./ours')).createRunner(input);
+    runner =
+      engine === 'remotion'
+        ? await (await import('./remotion')).createRunner(input)
+        : await (await import('./ours')).createRunner(input);
   } catch (e) {
     log(`${engine}: could not load: ${errorText(e)}`);
     await report('result', { engine, test: 'load', ok: false, error: errorText(e) });

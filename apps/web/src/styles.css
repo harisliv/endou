@@ -2,7 +2,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-/* App shell only. The story itself is drawn by the engine on a canvas (packages/engine); nothing here reaches it. */
+/* App shell only. Nothing here reaches the story compositions (packages/story), which style themselves inline. */
 
 @theme inline {
   --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -204,66 +204,6 @@
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
-  }
-
-  /* The story's position (Stage's Transport): a native range the player moves directly, never through React.
-     Drawn like components/ui/slider.tsx. --f is the played share, 0 to 1; the thumb stays inside the track. */
-  .scrub {
-    appearance: none;
-    height: 1.5rem;
-    background: transparent;
-    cursor: pointer;
-    touch-action: none;
-    outline: none;
-  }
-  .scrub::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 9999px;
-    background: linear-gradient(
-      to right,
-      var(--primary) calc(6px + (100% - 12px) * var(--f, 0)),
-      var(--muted) calc(6px + (100% - 12px) * var(--f, 0))
-    );
-  }
-  .scrub::-moz-range-track {
-    height: 4px;
-    border-radius: 9999px;
-    background: var(--muted);
-  }
-  .scrub::-moz-range-progress {
-    height: 4px;
-    border-radius: 9999px;
-    background: var(--primary);
-  }
-  .scrub::-webkit-slider-thumb {
-    appearance: none;
-    box-sizing: border-box;
-    width: 12px;
-    height: 12px;
-    margin-top: -4px;
-    border-radius: 9999px;
-    border: 1px solid var(--ring);
-    background: #fff;
-    transition: box-shadow 0.15s;
-  }
-  .scrub::-moz-range-thumb {
-    box-sizing: border-box;
-    width: 12px;
-    height: 12px;
-    border-radius: 9999px;
-    border: 1px solid var(--ring);
-    background: #fff;
-    transition: box-shadow 0.15s;
-  }
-  .scrub:hover::-webkit-slider-thumb,
-  .scrub:active::-webkit-slider-thumb,
-  .scrub:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
-  }
-  .scrub:hover::-moz-range-thumb,
-  .scrub:active::-moz-range-thumb,
-  .scrub:focus-visible::-moz-range-thumb {
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
   }
 }
 

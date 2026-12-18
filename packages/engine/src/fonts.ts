@@ -20,20 +20,6 @@ export type Subset = FaceFile['subset'];
 /** The CSS family a face is registered under, quoted for a canvas font string. */
 export const cssFamily = (id: string) => `"endou-${id}"`;
 
-/**
- * CSS for app UI that shows a face in HTML (the theme gallery's cards): its registered family, weight and style.
- * Load the face first (`loadFaces`); nothing is synthesized, so the card shows the face the story paints with.
- */
-export function faceCss(id: string) {
-  const m = /-(\d{3})(-italic)?$/.exec(id);
-  return {
-    fontFamily: `${cssFamily(id)}, sans-serif`,
-    fontWeight: m ? Number(m[1]) : 400,
-    fontStyle: m?.[2] ? ('italic' as const) : ('normal' as const),
-    fontSynthesis: 'none',
-  };
-}
-
 /** The canvas font string for a face at a size in px. */
 export function fontString(id: string, size: number): string {
   const f = face(id);

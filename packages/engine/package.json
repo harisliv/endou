@@ -13,13 +13,10 @@
   },
   "dependencies": {
     "@endou/core": "workspace:*",
-    "@mapbox/vector-tile": "3.0.0",
-    "d3-geo": "3.1.1",
-    "mediabunny": "1.56.1",
-    "pbf": "5.1.2"
+    "@endou/story": "workspace:*",
+    "mediabunny": "1.56.1"
   },
   "devDependencies": {
-    "@types/d3-geo": "3.1.1",
     "fontkit": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"

@@ -3,8 +3,8 @@
 //   node lab/matrix/summary.mjs --out <dir> [--dist apps/bench/dist] [--ref mac-chrome] <collected dir>…
 //
 // A label <target>~<story> is one story (lab/matrix/ci/stories.txt) on one target; its reference is
-// <ref>~<story>; each story's stills are compared with the reference's (compare.mjs's 8×8 blocks, the cluster
-// shown for reference). Whether a story matches its look is the golden compare's job (lab/matrix/compare.sh).
+// <ref>~<story>. Remotion vs ours uses compare.mjs's tolerance: a frame fails when a cluster of touching
+// differing 8×8 blocks reaches CLUSTER blocks or AREAS of the blocks differ (something moved or vanished).
 //
 // Each collected dir is searched for results.jsonl (written by server.mjs, frames already saved next to
 // it) and device-results.jsonl (written on a phone by the Android shell, frames still inside). Writes
@@ -103,9 +103,8 @@ function gzBytes(name) {
 
 // ---------- per target, per engine ----------
 
-// 'ours-annexb' only appears in results from before Annex B became the engine's one encoder path ('remotion',
-// in results from before the switch, is no longer read).
-const ENGINES = ['ours', 'ours-annexb'];
+// 'ours-annexb' only appears in results from before Annex B became the engine's one encoder path.
+const ENGINES = ['ours', 'remotion', 'ours-annexb'];
 const peak = (xs) => (xs.length ? Math.max(...xs) : null);
 
 function engineSummary(t, engine) {
@@ -222,6 +221,9 @@ for (const t of [...targets.values()].sort((a, b) => a.label.localeCompare(b.lab
   const ref = refFor(t);
   const side = join(OUT, 'look', safe(t.label));
   mkdirSync(side, { recursive: true });
+  const stills = Object.keys(t.frames)
+    .filter((k) => k.startsWith('remotion-still-'))
+    .map((k) => k.replace('remotion-', ''));
   const row = {
     label: t.label,
     device: t.device,
@@ -234,6 +236,14 @@ for (const t of [...targets.values()].sort((a, b) => a.label.localeCompare(b.lab
       .slice(0, 5),
     engines: Object.fromEntries(ENGINES.map((e) => [e, engineSummary(t, e)])),
     look: {
+      // Today's look against the port, on this same browser.
+      remotionVsOurs: worst(
+        stills
+          .filter((k) => t.frames[`ours-${k}`])
+          .map((k) =>
+            compare(t.frames[`remotion-${k}`], t.frames[`ours-${k}`], join(side, `remotion-vs-ours-${k}.png`)),
+          ),
+      ),
       // The same engine on this browser against the reference browser: how far the look drifts between them.
       vsRef:
         ref && ref !== t
@@ -258,9 +268,13 @@ writeFileSync(join(OUT, 'summary.json'), JSON.stringify({ ref: ref?.label ?? nul
 
 const yes = (v) => (v == null ? '–' : v ? 'yes' : 'NO');
 const mb = (b) => (b == null ? '–' : (b / 1e6).toFixed(2));
-// Across browsers the cluster is shown for reference, not judged.
-const lookCell = (l) =>
-  !l ? '–' : l.error ? `error: ${l.error}` : `${l.pixels}% (${l.areas}% areas, cluster ${l.largest})`;
+// Only Remotion vs ours is held to compare.mjs's tolerance; across browsers the cluster is shown for reference.
+const lookCell = (l, judged = false) =>
+  !l
+    ? '–'
+    : l.error
+      ? `error: ${l.error}`
+      : `${l.pixels}% (${l.areas}% areas, cluster ${l.largest})${judged && l.failed ? ` **${l.failed} of ${l.frames} frames moved or lost something**` : ''}`;
 let md = `| target | engine | startup check | export | speed | file | plays | preview | late frames | download (gzip) | peak memory | look vs ${ref?.label ?? 'ref'} |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
 for (const r of summary) {
   for (const e of ENGINES) {
@@ -275,8 +289,7 @@ for (const r of summary) {
     md += `| ${r.label} | ${e} | ${s.startup ? (s.startup.ok ? `ok ${s.startup.ms} ms` : `NO: ${s.startup.reason}`) : '–'} | ${x ? (x.ok ? 'ok' : `NO: ${x.error ?? JSON.stringify(x.file)}`) : s.finished ? '–' : 'did not finish'} | ${x?.realtime ? `${x.seconds} s (${x.realtime}×)` : '–'} | ${x?.MB ? `${x.MB} MB ${x.file?.codec ?? ''}` : '–'} | ${yes(s.playback?.ok)} | ${s.preview ? (s.preview.ok ? `${s.preview.fps} fps` : `NO: ${s.preview.error}`) : '–'} | ${s.preview?.screen ? `${s.preview.screen.late} of ${s.preview.screen.frames}, worst ${s.preview.screen.worstMs} ms` : '–'} | ${s.downloads ? `${mb(s.downloads.ownBytes)} MB (${mb(s.downloads.ownGzip)})${s.downloads.otherFiles ? ` + ${s.downloads.otherFiles} from other sites` : ''}` : '–'} | ${mem ?? '–'} MB | ${lookCell(r.look.vsRef?.[e])} |\n`;
   }
   const sc = r.engines.ours?.shellChecks;
-  if (sc)
-    md += `| ${r.label} | checks | ${sc.ok ? 'shell checks ok' : `shell checks: ${sc.problems.join('; ')}`} | | | | | | | | | |\n`;
+  md += `| ${r.label} | Remotion vs ours | ${sc ? (sc.ok ? 'shell checks ok' : `shell checks: ${sc.problems.join('; ')}`) : ''} | | | | | | | | | ${lookCell(r.look.remotionVsOurs, true)} |\n`;
   // Every face file and fallback run (Greek, Latin Extended) against the browser's widths, within BOX_MARGIN.
   const fo = r.engines.ours?.fonts;
   const pct = (v) => (v == null ? '–' : `${(v * 100).toFixed(2)}%`);

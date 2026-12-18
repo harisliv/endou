@@ -241,10 +241,34 @@ importers:
       '@endou/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@endou/story':
+        specifier: workspace:*
+        version: link:../../packages/story
+      '@remotion/player':
+        specifier: 4.0.534
+        version: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       mediabunny:
         specifier: 1.56.1
         version: 1.56.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      remotion:
+        specifier: 4.0.534
+        version: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: 6.1.2
+        version: 6.1.2(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(typescript@7.0.2))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -263,6 +287,9 @@ importers:
       '@endou/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@endou/story':
+        specifier: workspace:*
+        version: link:../../packages/story
     devDependencies:
       typescript:
         specifier: 'catalog:'
@@ -331,9 +358,12 @@ importers:
       '@endou/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@endou/engine':
+      '@endou/story':
         specifier: workspace:*
-        version: link:../../packages/engine
+        version: link:../../packages/story
+      '@remotion/player':
+        specifier: 4.0.534
+        version: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@revenuecat/purchases-capacitor':
         specifier: 'catalog:'
         version: 15.3.0(@capacitor/core@9.0.0)
@@ -425,25 +455,65 @@ importers:
       '@endou/core':
         specifier: workspace:*
         version: link:../core
-      '@mapbox/vector-tile':
-        specifier: 3.0.0
-        version: 3.0.0
-      d3-geo:
-        specifier: 3.1.1
-        version: 3.1.1
+      '@endou/story':
+        specifier: workspace:*
+        version: link:../story
       mediabunny:
         specifier: 1.56.1
         version: 1.56.1
+    devDependencies:
+      fontkit:
+        specifier: 'catalog:'
+        version: 3.0.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.3.0(@types/node@24.19.2)(@vitest/ui@5.0.5)(esbuild@0.27.0)(jiti@2.7.0)(typescript@7.0.2)
+
+  packages/story:
+    dependencies:
+      '@endou/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mapbox/vector-tile':
+        specifier: 3.0.0
+        version: 3.0.0
+      '@remotion/google-fonts':
+        specifier: 4.0.534
+        version: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@remotion/player':
+        specifier: 4.0.534
+        version: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@remotion/web-renderer':
+        specifier: 4.0.534
+        version: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      d3-geo:
+        specifier: 3.1.1
+        version: 3.1.1
       pbf:
         specifier: 5.1.2
         version: 5.1.2
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      remotion:
+        specifier: 4.0.534
+        version: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@types/d3-geo':
         specifier: 3.1.1
         version: 3.1.1
-      fontkit:
-        specifier: 'catalog:'
-        version: 3.0.0
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -911,6 +981,21 @@ packages:
   '@mapbox/vector-tile@3.0.0':
     resolution: {integrity: sha512-Qf10S1uIHMk20ri/IVBnpS+esUEkVaR5Hftmz88jTInrpmWgPGJfPe3LVjjlE77trLx8tH6qjTG7uWH9hIq/0Q==}
 
+  '@mediabunny/aac-encoder@1.56.1':
+    resolution: {integrity: sha512-a+OY/BctP7zC4G/prHikooOVaoWXMD4+bUyEwHg2dtQiQdIwC6TDJdVYJu5dfrdSNOiAFkv1HKcYEeROdwMezg==}
+    peerDependencies:
+      mediabunny: ^1.0.0
+
+  '@mediabunny/flac-encoder@1.56.1':
+    resolution: {integrity: sha512-zbmorMVlF1izwtlz5mWnu7A1rJLM+V26I0pEFr9Td1EDTwE5uAGRSW+/UZlnjwj1t00Woe3Zonfh9kb7lRRBqg==}
+    peerDependencies:
+      mediabunny: ^1.0.0
+
+  '@mediabunny/mp3-encoder@1.56.1':
+    resolution: {integrity: sha512-p66ovEq6mZt3ejje45NOju84hIJI4v8rHfsmc1D2J34ziV0USE8AdJBzmiwqxl6nZkIAQLNB19HzbVRcQfc51g==}
+    peerDependencies:
+      mediabunny: ^1.0.0
+
   '@modelcontextprotocol/sdk@1.32.1':
     resolution: {integrity: sha512-2DdE+SJDtzLEEWzY1ZjY7Q+VcPhcV1KisD3zI4u0XZyktsjHum1mwbMI+JaulUBi2OZk+KJAi2uPXzxichPkdw==}
     engines: {node: '>=18'}
@@ -1220,6 +1305,24 @@ packages:
 
   '@polka/url@1.0.0-next.29':
     resolution: {integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==}
+
+  '@remotion/google-fonts@4.0.534':
+    resolution: {integrity: sha512-bgXF3QJ5Mkjmnaz1ROm1UfeP0jCJpkv4y6EPoisIVtexqVgwk9Zmp1dMemE81ok38zDLHTqM0/+5msBKWuhg3A==}
+
+  '@remotion/licensing@4.0.534':
+    resolution: {integrity: sha512-pNP8OfY+vbDbjNBLYGoxGyE0SsReRy85G/QTF17mQC86dt2+pzsYlOkG2mq6R4tkt27xaQv8O5EFiJfYYfVkkw==}
+
+  '@remotion/player@4.0.534':
+    resolution: {integrity: sha512-uXkg9qsuYP85eykXTayr8jjSzFJYwtPzYprMfjxnAx9u5C/H726wTE800wGUcDPCDn1SPf6TAg71pmo882Z+jA==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
+  '@remotion/web-renderer@4.0.534':
+    resolution: {integrity: sha512-5JlbHvU4eAA/ymvHLmHHvR+YfkTMnVcInwaNVu2kLyXGEO6HcRmqDwp2hhAGtj212/LvZKKLPLBXbfhHygelIQ==}
+    peerDependencies:
+      react: '>=18.0.0'
+      react-dom: '>=18.0.0'
 
   '@revenuecat/purchases-capacitor@15.3.0':
     resolution: {integrity: sha512-v1QqPHO0avEkvP1Iwnzjwbze3j5h+ETp5zA75yrTo6JA14CTiaw4qgOnZOHgzMgx3MhErocp3Mvp1bOwDR4k4g==}
@@ -3239,6 +3342,12 @@ packages:
     resolution: {integrity: sha512-mFAyJq9vUbSTARLZUvAEf1z3YxlvAwswbmxMx2mPA/MSm4KmpwvwvhsH/NIrZhyOuwD60Lzyw2qh83uCbgTPYw==}
     engines: {node: '>= 4'}
 
+  remotion@4.0.534:
+    resolution: {integrity: sha512-gSfMreFJgncWEHGsIWksicmEGsTrGMIAgZ87WS4e+bIB+nVsAN67UXWbQ88xGwUONm3xzwu9Ty786kFDcgZoaQ==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
   require-from-string@2.0.2:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
@@ -4308,6 +4417,18 @@ snapshots:
       '@types/geojson': 7946.0.16
       pbf: 5.1.2
 
+  '@mediabunny/aac-encoder@1.56.1(mediabunny@1.56.1)':
+    dependencies:
+      mediabunny: 1.56.1
+
+  '@mediabunny/flac-encoder@1.56.1(mediabunny@1.56.1)':
+    dependencies:
+      mediabunny: 1.56.1
+
+  '@mediabunny/mp3-encoder@1.56.1(mediabunny@1.56.1)':
+    dependencies:
+      mediabunny: 1.56.1
+
   '@modelcontextprotocol/sdk@1.32.1(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 2.1.5(hono@4.13.13)
@@ -4481,6 +4602,32 @@ snapshots:
   '@oxlint/plugins@1.88.0': {}
 
   '@polka/url@1.0.0-next.29': {}
+
+  '@remotion/google-fonts@4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      remotion: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+    transitivePeerDependencies:
+      - react
+      - react-dom
+
+  '@remotion/licensing@4.0.534': {}
+
+  '@remotion/player@4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      remotion: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+
+  '@remotion/web-renderer@4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@mediabunny/aac-encoder': 1.56.1(mediabunny@1.56.1)
+      '@mediabunny/flac-encoder': 1.56.1(mediabunny@1.56.1)
+      '@mediabunny/mp3-encoder': 1.56.1(mediabunny@1.56.1)
+      '@remotion/licensing': 4.0.534
+      mediabunny: 1.56.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      remotion: 4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
   '@revenuecat/purchases-capacitor@15.3.0(@capacitor/core@9.0.0)':
     dependencies:
@@ -6235,6 +6382,11 @@ snapshots:
       source-map: 0.6.1
       tiny-invariant: 1.3.3
       tslib: 2.8.1
+
+  remotion@4.0.534(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   require-from-string@2.0.2: {}
 
