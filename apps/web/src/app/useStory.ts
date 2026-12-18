@@ -149,8 +149,8 @@ export function useStory(
     routeActivity && theme && workoutStory(routeActivity, theme, options.splitBy, options.routeDraw)
       ? mainSpan(routeActivity)
       : null;
-  // A route drawn whole fits above its splits chart; the street-map story draws one way only.
-  const draw = theme?.layout === 'map' ? null : options.routeDraw;
+  // A route drawn whole fits above its splits chart.
+  const draw = options.routeDraw;
   // The lap views draw their own venue; only route stories need a map.
   const wantedMap =
     routeActivity && theme
@@ -226,8 +226,6 @@ export function useStory(
     activity,
     story,
     theme,
-    /** The theme as picked, before 3D turns it into the wireframe. */
-    pickedTheme,
     family,
     scene,
     showRoute,
@@ -239,7 +237,6 @@ export function useStory(
     building: !!wantedMap && !currentMap && !mapError,
     mapError,
     setOption: <K extends keyof StoryOptions>(k: K, v: StoryOptions[K]) => setOptions((o) => ({ ...o, [k]: v })),
-    setTheme: (t: Theme) => setPrefs((p) => ({ ...p, themes: { ...p.themes, [t.family]: t.id } })),
     setLength: (length: StoryLength) => setPrefs((p) => ({ ...p, length })),
     effects: prefs.effects,
     setEffect: (section: EffectSection, id: string) =>

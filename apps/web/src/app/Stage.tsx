@@ -18,7 +18,6 @@ import { lapsLand, OptionsSheet } from './OptionsSheet';
 import { PhotosSheet } from './PhotosSheet';
 import { usePremium } from './premium';
 import { LENGTH_HINT, StoryWizard, type Flow } from './StoryWizard';
-import { ThemePicker } from './ThemeGallery';
 import type { PhotosState } from './usePhotos';
 import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
@@ -194,7 +193,6 @@ export function Stage({
     }
   };
 
-  const rendering = exportState.kind === 'rendering';
   const locked = premium.locked({
     theme: theme && family ? { family, id: theme.id } : null,
     // The laps effect only plays where the route pieces land one by one (AnimationRows in OptionsSheet).
@@ -266,9 +264,7 @@ export function Stage({
               <button type="button" className="pill w-9 flex-none p-0" aria-label="Back to activities" onClick={onBack}>
                 <Icon name="home" />
               </button>
-              {theme && family && (
-                <ThemePicker family={family} theme={theme} onChange={s.setTheme} disabled={rendering} />
-              )}
+              <div className="flex-1" />
               {s.activity && (
                 <button
                   type="button"

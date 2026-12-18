@@ -173,15 +173,13 @@ export function RouteRows({ s }: { s: StoryState }) {
       {s.showRoute && s.theme && (
         <Row label="3D">
           <Switch
-            // The Wireframe themes are always 3D.
-            checked={options.threeD || s.theme.layout === 'wire'}
-            disabled={s.pickedTheme?.layout === 'wire'}
+            checked={options.threeD}
             onCheckedChange={(v) => s.setOption('threeD', v)}
             aria-label="3D wireframe"
           />
         </Row>
       )}
-      {s.showRoute && s.theme && s.theme.layout !== 'map' && (
+      {s.showRoute && s.theme && (
         <Row label="Draw route">
           <Choice
             value={options.routeDraw}

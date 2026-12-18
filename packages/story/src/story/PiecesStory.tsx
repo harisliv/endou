@@ -351,7 +351,7 @@ function Pieces({
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
-      <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[ART_CENTER[0], cy]} />
+      <Backdrop opacity={fadeIn * (1 - outro * 0.6)} glowAt={[ART_CENTER[0], cy]} />
       <Basemap map={map} scale={scale} cx={cx} cy={cy} opacity={fadeIn} />
       {shots && <PhotoLayer photos={shots} start={totalsStart} length={length} />}
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
@@ -482,7 +482,7 @@ function Workout({ activity, map, showHr, length, photos }: Omit<PiecesStoryProp
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
-      <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[ART_CENTER[0], cy]} />
+      <Backdrop opacity={fadeIn * (1 - outro * 0.6)} glowAt={[ART_CENTER[0], cy]} />
       <Basemap map={map} scale={scale} cx={cx} cy={cy} opacity={fadeIn} />
       {shots && <PhotoLayer photos={shots} start={totalsStart} length={length} />}
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
@@ -705,7 +705,7 @@ function Whole({
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
-      <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={[WHOLE_OUTRO.center[0], cy]} />
+      <Backdrop opacity={fadeIn * (1 - outro * 0.6)} glowAt={[WHOLE_OUTRO.center[0], cy]} />
       <Basemap map={map} scale={scale} cx={cx} cy={cy} opacity={fadeIn} center={WHOLE_OUTRO.center} />
       {shots && <PhotoLayer photos={shots} start={totalsStart} length={length} />}
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
@@ -1130,7 +1130,7 @@ function Wire({
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
-      <Backdrop frame={frame} opacity={fadeIn * (1 - outro * 0.6)} glowAt={ART_CENTER} />
+      <Backdrop opacity={fadeIn * (1 - outro * 0.6)} glowAt={ART_CENTER} />
       {shots && <PhotoLayer photos={shots} start={totalsStart} length={length} />}
       <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
         <g transform={artTransform} opacity={fadeIn}>

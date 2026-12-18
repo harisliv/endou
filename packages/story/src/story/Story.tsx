@@ -17,12 +17,8 @@ import { renderStory, renderStoryStill, toMp4File, toPngFile } from '../export/e
 import { buildStoryMap, type AreaLevel, type StoryMap } from '../map/buildMap';
 import { LapStory, type LapStoryProps } from './LapStory';
 import { PiecesStory, piecesTotalsStart, wireMapCover, type PiecesStoryProps, type RouteDraw } from './PiecesStory';
-import { SPLITS_LABEL_BOX, SPLITS_ROUTE_BOX, SplitsStory, type SplitsStoryProps } from './SplitsStory';
 
-export type Story =
-  | { kind: 'laps'; props: LapStoryProps }
-  | { kind: 'splits'; props: SplitsStoryProps }
-  | { kind: 'pieces'; props: PiecesStoryProps };
+export type Story = { kind: 'laps'; props: LapStoryProps } | { kind: 'pieces'; props: PiecesStoryProps };
 
 /** What Export makes: the video, or a still of its closing card. */
 export type Format = 'video' | 'image';
@@ -54,20 +50,25 @@ export function routeStory(
   o: StoryOptions,
   draw: RouteDraw = 'splits',
 ): Story {
-  const props = { activity, map, splitBy, ...o };
-  return o.theme.layout === 'map' ? { kind: 'splits', props } : { kind: 'pieces', props: { ...props, draw } };
+  return { kind: 'pieces', props: { activity, map, splitBy, ...o, draw } };
 }
 
 /** Pieces fade the map out around the route so it floats on the theme's background. */
 const PIECES_MAP_FEATHER = 190;
+
+/** Where the map may print its area's names. */
+const MAP_LABEL_BOX: [[number, number], [number, number]] = [
+  [40, 460],
+  [1040, 1110],
+];
 
 /** A pieces story of a workout's laps: its groups land on the map, with their averages underneath. */
 export const workoutStory = (activity: Activity, theme: Theme, splitBy: SplitBy, draw: RouteDraw = 'splits') =>
   theme.layout === 'pieces' && draw === 'splits' && splitBy === 'laps' && isWorkout(activity);
 
 /**
- * Every route theme draws the street map in natural colours; pieces themes fade it out around the route.
- * Wireframe themes draw no basemap: they take the streets and water around the route as thin lines instead.
+ * The pieces draw the street map in natural colours, faded out around the route.
+ * The wireframe draws no basemap: they take the streets and water around the route as thin lines instead.
  * A workout's map fits its main laps, wider, so a warm-up jog to the track doesn't shrink the track.
  * A route drawn whole fits above its splits chart.
  */
@@ -81,7 +82,6 @@ export function buildRouteMap(
     draw = 'splits',
   }: { areaLevel: AreaLevel; trimMeters: number; splitBy: SplitBy; draw?: RouteDraw },
 ): Promise<StoryMap> {
-  const pieces = theme.layout !== 'map';
   const wire = theme.layout === 'wire';
   const workout = workoutStory(activity, theme, splitBy, draw);
   // The wireframe refits the route in 3D itself; the wide box only gives its projection more pixels.
@@ -89,15 +89,15 @@ export function buildRouteMap(
   return buildStoryMap(activity, {
     width: WIDTH,
     height: HEIGHT,
-    routeBox: pieces ? box : SPLITS_ROUTE_BOX,
-    labelBox: SPLITS_LABEL_BOX,
+    routeBox: box,
+    labelBox: MAP_LABEL_BOX,
     areaLevel,
     trimMeters,
     fit: workout ? (mainSpan(activity) ?? undefined) : undefined,
     basemap: !wire,
     sketch: wire ? { cover: (xs, ys) => wireMapCover(activity, xs, ys, draw) } : undefined,
     colors: mapColors(theme),
-    fade: pieces && !wire ? { box, feather: PIECES_MAP_FEATHER } : undefined,
+    fade: !wire ? { box, feather: PIECES_MAP_FEATHER } : undefined,
   });
 }
 
@@ -120,26 +120,21 @@ export async function exportStory(
   if (format === 'image') {
     const end = endFrame(length);
     const blob =
-      story.kind === 'splits'
-        ? await renderStoryStill(SplitsStory, story.props, end, signal)
-        : story.kind === 'pieces'
-          ? await renderStoryStill(PiecesStory, story.props, end, signal)
-          : await renderStoryStill(LapStory, story.props, end, signal);
+      story.kind === 'pieces'
+        ? await renderStoryStill(PiecesStory, story.props, end, signal)
+        : await renderStoryStill(LapStory, story.props, end, signal);
     return toPngFile(blob, `${fileName}.png`);
   }
   const frames = pacing(length).durationFrames;
   const blob =
-    story.kind === 'splits'
-      ? await renderStory(SplitsStory, story.props, frames, onProgress, signal)
-      : story.kind === 'pieces'
-        ? await renderStory(PiecesStory, story.props, frames, onProgress, signal)
-        : await renderStory(LapStory, story.props, frames, onProgress, signal);
+    story.kind === 'pieces'
+      ? await renderStory(PiecesStory, story.props, frames, onProgress, signal)
+      : await renderStory(LapStory, story.props, frames, onProgress, signal);
   return toMp4File(blob, `${fileName}.mp4`);
 }
 
 /** One frame as a PNG blob. */
 export function renderFrame(story: Story, frame: number, signal?: AbortSignal): Promise<Blob> {
-  if (story.kind === 'splits') return renderStoryStill(SplitsStory, story.props, frame, signal);
   if (story.kind === 'pieces') return renderStoryStill(PiecesStory, story.props, frame, signal);
   return renderStoryStill(LapStory, story.props, frame, signal);
 }
@@ -179,14 +174,11 @@ export function StoryPreview({
   const durationInFrames = pacing(length).durationFrames;
   if (format === 'image' || frame !== undefined) {
     const still = { ...stillProps, durationInFrames, frameToDisplay: frame ?? endFrame(length) };
-    if (story.kind === 'splits') return <Thumbnail component={SplitsStory} inputProps={story.props} {...still} />;
     if (story.kind === 'pieces') return <Thumbnail component={PiecesStory} inputProps={story.props} {...still} />;
     return <Thumbnail component={LapStory} inputProps={story.props} {...still} />;
   }
   // A new length starts the story again from the top.
   const player = { ...playerProps, durationInFrames };
-  if (story.kind === 'splits')
-    return <Player key={length} ref={onRef} component={SplitsStory} inputProps={story.props} {...player} />;
   if (story.kind === 'pieces')
     return <Player key={length} ref={onRef} component={PiecesStory} inputProps={story.props} {...player} />;
   return <Player key={length} ref={onRef} component={LapStory} inputProps={story.props} {...player} />;

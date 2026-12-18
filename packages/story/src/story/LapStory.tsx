@@ -17,7 +17,6 @@ import {
   type LapTimeline,
 } from '@endou/core/story/lapTimeline';
 import {
-  IndoorScene,
   lapMetric,
   METRIC_UNIT,
   rideMetric,
@@ -25,12 +24,8 @@ import {
   seriesAt,
   type RideMetric,
   type Series,
-} from './scenes/Indoor';
-import { PoolScene } from './scenes/Pool';
-import { CartoonPool } from './scenes/CartoonPool';
-import { RoomScene } from './scenes/Room';
+} from '@endou/core/story/ride';
 import { MinimalRide, MinimalRun, MinimalSwim, MinimalTreadmill } from './scenes/Minimal';
-import { TrackScene, type SceneBox } from './scenes/Track';
 import { FPS, pacing, pointAt, WIDTH, HEIGHT, type Beat, type StoryLength } from '@endou/core/story/timeline';
 import {
   Backdrop,
@@ -89,12 +84,6 @@ const TITLE: Record<LapScene, string> = {
   pool: 'POOL SWIM',
   indoor: 'INDOOR RIDE',
 };
-const BOX: Record<LapScene, SceneBox> = {
-  track: { x: 50, y: 590, w: 980, h: 620 },
-  treadmill: { x: 50, y: 590, w: 980, h: 620 },
-  pool: { x: 50, y: 590, w: 980, h: 620 },
-  indoor: { x: SIDE, y: 560, w: WIDTH - SIDE * 2, h: 660 },
-};
 
 const effortColor = (t: Theme, lap: Lap) =>
   lap.role === 'main' ? t.accent : lap.role === 'rest' ? dim(t, 0.42) : dim(t, 0.75);
@@ -126,8 +115,6 @@ function Laps({
   );
   const state = lapFrameState(frame, tl);
   const lap = tl.laps[state.lap];
-  const color = effortColor(t, lap);
-  const box = BOX[scene];
 
   const sceneIn = interpolate(frame, [0, SCENE_FADE], [0, 1], {
     extrapolateRight: 'clamp',
@@ -185,46 +172,12 @@ function Laps({
 
   return (
     <AbsoluteFill style={storyRoot(t)}>
-      <Backdrop frame={frame} />
+      <Backdrop />
       <AbsoluteFill style={{ opacity: sceneIn, transform: `translateY(${(1 - sceneIn) * 40}px)` }}>
-        {scene === 'track' && t.scene === 'minimal' && <MinimalRun frame={frame} tl={tl} />}
-        {scene === 'track' && t.scene !== 'minimal' && (
-          <TrackScene
-            box={box}
-            frame={frame}
-            dist={state.dist}
-            lapStartDist={tl.startDist[state.lap]}
-            color={color}
-            resting={resting}
-          />
-        )}
+        {scene === 'track' && <MinimalRun frame={frame} tl={tl} />}
         {scene === 'treadmill' && <MinimalTreadmill frame={frame} tl={tl} />}
-        {scene === 'pool' && t.scene === 'minimal' && <MinimalSwim frame={frame} tl={tl} />}
-        {scene === 'pool' && t.scene === 'cartoon' && (
-          <CartoonPool frame={frame} length={poolLength} dist={state.dist} resting={resting} />
-        )}
-        {scene === 'pool' && t.scene === 'classic' && (
-          <PoolScene box={box} frame={frame} length={poolLength} dist={state.dist} color={color} resting={resting} />
-        )}
-        {scene === 'indoor' && t.scene === 'minimal' && (
-          <MinimalRide frame={frame} tl={tl} series={series} resting={resting} />
-        )}
-        {scene === 'indoor' && t.scene === 'cartoon' && (
-          <RoomScene frame={frame} tl={tl} series={series} metric={metric} t={state.t} resting={resting} />
-        )}
-        {scene === 'indoor' && t.scene === 'classic' && (
-          <IndoorScene
-            box={box}
-            frame={frame}
-            laps={tl.laps}
-            lapFrames={tl.frames}
-            metric={metric}
-            series={series}
-            t={state.t}
-            current={state.lap}
-            color={t.accent}
-          />
-        )}
+        {scene === 'pool' && <MinimalSwim frame={frame} tl={tl} />}
+        {scene === 'indoor' && <MinimalRide frame={frame} tl={tl} series={series} resting={resting} />}
       </AbsoluteFill>
 
       {shots && <PhotoLayer photos={shots} start={endingStart} length={length} scrim={LAP_SCRIM} />}

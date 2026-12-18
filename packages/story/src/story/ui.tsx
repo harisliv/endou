@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from 'react';
 import { Easing, interpolate } from 'remotion';
 import { garminCredit, type Activity } from '@endou/core/model';
 import { DEFAULT_MAX_HR, hrZoneColor } from '@endou/core/hrZones';
-import { alpha, BODY_FONTS, casing, dim, FONTS, isLight, mix, type Theme } from '@endou/core/story/themes';
+import { alpha, BODY_FONTS, casing, dim, FONTS, isLight, type Theme } from '@endou/core/story/themes';
 import { HEIGHT, WIDTH, type Beat } from '@endou/core/story/timeline';
 import { weatherText, type Weather } from '@endou/core/weather';
 import { WEATHER_ICONS, weatherIcon } from '@endou/core/weatherIcons';
@@ -302,31 +302,12 @@ export function fade(t: Theme, direction: '180deg' | '0deg', stops: [number, num
 
 // ---- background ----
 
-/** Small seeded random so textures are the same on every frame and every export. */
-function seeded(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
-
-/** The theme's background: gradient, optional glow and texture, full frame. */
-export function Backdrop({
-  frame,
-  opacity = 1,
-  glowAt = [WIDTH / 2, 960],
-}: {
-  frame: number;
-  opacity?: number;
-  glowAt?: [number, number];
-}) {
+/** The theme's background: gradient, optional glow and the dot texture, full frame. */
+export function Backdrop({ opacity = 1, glowAt = [WIDTH / 2, 960] }: { opacity?: number; glowAt?: [number, number] }) {
   const t = useTheme();
   const ink = t.ink;
   const light = isLight(t);
   const a = light ? 0.09 : 0.07;
-  const shapes = useMemo(() => texture(t), [t]);
-  const drift = frame * 0.6;
 
   return (
     <svg width={WIDTH} height={HEIGHT} style={{ position: 'absolute', inset: 0 }}>
@@ -343,167 +324,15 @@ export function Backdrop({
       {t.bg2 !== t.bg && <rect width={WIDTH} height={HEIGHT} fill="url(#bk-bg)" />}
       {t.glow && <ellipse cx={glowAt[0]} cy={glowAt[1]} rx={620} ry={720} fill="url(#bk-glow)" opacity={opacity} />}
       <g opacity={opacity}>
-        {t.pattern === 'dots' &&
-          shapes.dots.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={2} fill={ink} opacity={a} />)}
-        {t.pattern === 'grid' && <path d={shapes.grid} stroke={ink} strokeOpacity={a} strokeWidth={2} fill="none" />}
-        {t.pattern === 'lines' && <path d={shapes.lines} stroke={ink} strokeOpacity={a} strokeWidth={2} fill="none" />}
-        {t.pattern === 'scanlines' && (
-          <path d={shapes.scan} stroke={ink} strokeOpacity={a * 0.55} strokeWidth={2} fill="none" />
-        )}
-        {t.pattern === 'diagonal' && <path d={shapes.diagonal} fill={ink} opacity={a * 0.7} />}
-        {t.pattern === 'rings' &&
-          shapes.rings.map((r) => (
-            <circle
-              key={r}
-              cx={WIDTH / 2}
-              cy={960}
-              r={r + ((drift * 0.5) % 70)}
-              fill="none"
-              stroke={ink}
-              strokeOpacity={a}
-              strokeWidth={2}
-            />
-          ))}
-        {t.pattern === 'topo' &&
-          shapes
-            .topo(frame)
-            .map((d, i) => <path key={i} d={d} fill="none" stroke={ink} strokeOpacity={a * 1.1} strokeWidth={2} />)}
-        {t.pattern === 'waves' &&
-          shapes
-            .waves(frame)
-            .map((d, i) => <path key={i} d={d} fill="none" stroke={ink} strokeOpacity={a * 1.2} strokeWidth={3} />)}
-        {t.pattern === 'halftone' &&
-          shapes.halftone.map(([x, y, r], i) => (
-            <circle key={i} cx={x} cy={y} r={r} fill={t.accent} opacity={light ? 0.22 : 0.16} />
-          ))}
-        {t.pattern === 'sunburst' && (
-          <g transform={`rotate(${frame * 0.05} ${WIDTH / 2} 1320)`}>
-            <path d={shapes.sunburst} fill={ink} opacity={a * 0.8} />
-          </g>
-        )}
-        {t.pattern === 'stars' &&
-          shapes.stars.map(([x, y, r, ph], i) => (
-            <circle
-              key={i}
-              cx={x}
-              cy={y}
-              r={r}
-              fill={ink}
-              opacity={0.15 + 0.35 * (0.5 + 0.5 * Math.sin(frame * 0.12 + ph))}
-            />
-          ))}
-        {t.pattern === 'confetti' &&
-          shapes.confetti.map(([x, y, rot, c], i) => (
-            <rect
-              key={i}
-              x={-14}
-              y={-5}
-              width={28}
-              height={10}
-              rx={5}
-              fill={t.palette[c % t.palette.length]}
-              opacity={light ? 0.45 : 0.35}
-              transform={`translate(${x} ${(y + drift * (0.4 + (c % 3) * 0.2)) % (HEIGHT + 40)}) rotate(${rot + frame * (c % 2 ? 1 : -1)})`}
-            />
-          ))}
-        {t.pattern === 'polka' &&
-          shapes.polka.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={30} fill={t.palette[0]} opacity={0.16} />)}
-        {t.pattern === 'frame' && (
-          <>
-            <rect
-              x={36}
-              y={36}
-              width={WIDTH - 72}
-              height={HEIGHT - 72}
-              fill="none"
-              stroke={ink}
-              strokeOpacity={0.35}
-              strokeWidth={3}
-            />
-            <rect
-              x={50}
-              y={50}
-              width={WIDTH - 100}
-              height={HEIGHT - 100}
-              fill="none"
-              stroke={ink}
-              strokeOpacity={0.15}
-              strokeWidth={2}
-            />
-          </>
-        )}
+        {t.pattern === 'dots' && DOTS.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={2} fill={ink} opacity={a} />)}
       </g>
     </svg>
   );
 }
 
-function texture(t: Theme) {
-  const rnd = seeded(t.id.length * 7919 + t.name.charCodeAt(0));
-  const dots: [number, number][] = [];
-  for (let y = 30; y < HEIGHT; y += 60) for (let x = 30; x < WIDTH; x += 60) dots.push([x, y]);
-  let grid = '';
-  for (let x = 0; x <= WIDTH; x += 90) grid += `M${x} 0V${HEIGHT}`;
-  for (let y = 0; y <= HEIGHT; y += 90) grid += `M0 ${y}H${WIDTH}`;
-  let lines = '';
-  for (let y = 24; y < HEIGHT; y += 48) lines += `M0 ${y}H${WIDTH}`;
-  let scan = '';
-  for (let y = 0; y < HEIGHT; y += 8) scan += `M0 ${y}H${WIDTH}`;
-  let diagonal = '';
-  for (let x = -HEIGHT; x < WIDTH; x += 90)
-    diagonal += `M${x} ${HEIGHT}L${x + HEIGHT} 0L${x + HEIGHT + 36} 0L${x + 36} ${HEIGHT}Z`;
-  const rings = Array.from({ length: 16 }, (_, i) => 60 + i * 70);
-  const contour = (frame: number, amp: number, gap: number, speed: number) => {
-    const out: string[] = [];
-    for (let k = 0, y0 = 40; y0 < HEIGHT + 40; y0 += gap, k++) {
-      let d = '';
-      for (let x = -20; x <= WIDTH + 20; x += 30) {
-        const y = y0 + amp * Math.sin(x / 170 + k * 0.9 + frame * speed) + amp * 0.5 * Math.sin(x / 61 + k * 2.3);
-        d += `${x === -20 ? 'M' : 'L'}${x} ${y.toFixed(1)}`;
-      }
-      out.push(d);
-    }
-    return out;
-  };
-  const halftone: [number, number, number][] = [];
-  for (let y = 20, row = 0; y < HEIGHT; y += 36, row++)
-    for (let x = row % 2 ? 38 : 20; x < WIDTH; x += 36) {
-      const r = 15 * Math.max(0, (y - HEIGHT * 0.45) / (HEIGHT * 0.55)) ** 1.4;
-      if (r > 0.8) halftone.push([x, y, r]);
-    }
-  let sunburst = '';
-  for (let i = 0; i < 36; i += 2) {
-    const a0 = (i / 36) * Math.PI * 2;
-    const a1 = ((i + 1) / 36) * Math.PI * 2;
-    const R = 2400;
-    sunburst += `M${WIDTH / 2} 1320L${WIDTH / 2 + R * Math.cos(a0)} ${1320 + R * Math.sin(a0)}L${WIDTH / 2 + R * Math.cos(a1)} ${1320 + R * Math.sin(a1)}Z`;
-  }
-  const stars = Array.from(
-    { length: 150 },
-    () => [rnd() * WIDTH, rnd() * HEIGHT, 1 + rnd() * 2.2, rnd() * 6.28] as [number, number, number, number],
-  );
-  const confetti = Array.from(
-    { length: 55 },
-    (_, i) => [rnd() * WIDTH, rnd() * HEIGHT, rnd() * 360, i] as [number, number, number, number],
-  );
-  const polka: [number, number][] = [];
-  for (let y = 40, row = 0; y < HEIGHT + 60; y += 130, row++)
-    for (let x = row % 2 ? 105 : 40; x < WIDTH + 60; x += 130) polka.push([x, y]);
-  return {
-    dots,
-    grid,
-    lines,
-    scan,
-    diagonal,
-    rings,
-    topo: (frame: number) => contour(frame, 26, 64, 0.004),
-    waves: (frame: number) => contour(frame, 14, 56, 0.05),
-    halftone,
-    sunburst,
-    stars,
-    confetti,
-    polka,
-  };
-}
+/** The dot grid behind route stories. */
+const DOTS: [number, number][] = [];
+for (let y = 30; y < HEIGHT; y += 60) for (let x = 30; x < WIDTH; x += 60) DOTS.push([x, y]);
 
 // ---- routes ----
 
@@ -536,67 +365,12 @@ export function RouteStroke({
   const core = (w: number, extra?: React.SVGProps<SVGPathElement>) => (
     <path {...base} stroke={color} strokeWidth={w} {...extra} />
   );
-  let body: React.ReactNode;
-  switch (t.route) {
-    case 'glow':
-      body = (
-        <>
-          {core(width * 4.4, { strokeOpacity: 0.1 })}
-          {core(width * 2.6, { strokeOpacity: 0.22 })}
-          {core(width)}
-          <path
-            {...base}
-            stroke={mix(color, '#ffffff', 0.7)}
-            strokeWidth={Math.max(2, width * 0.32)}
-            strokeOpacity={0.9}
-          />
-        </>
-      );
-      break;
-    case 'outline':
-      body = (
-        <>
-          <path {...base} stroke={t.ink} strokeWidth={width * 1.9} />
-          {core(width)}
-        </>
-      );
-      break;
-    case 'dashed':
-      body = (
-        <>
-          {core(width * 0.9, { strokeOpacity: 0.22 })}
-          {core(width, { strokeDasharray: `${width * 1.6} ${width * 1.5}` })}
-        </>
-      );
-      break;
-    case 'double':
-      body = (
-        <>
-          <path {...base} stroke={under} strokeWidth={width * 2.6} />
-          {core(width * 1.8)}
-          <path {...base} stroke={t.bg} strokeWidth={width * 0.55} />
-        </>
-      );
-      break;
-    case 'chunky':
-      body = (
-        <>
-          <path {...base} stroke={under} strokeWidth={width * 2.8} />
-          {core(width * 1.75)}
-        </>
-      );
-      break;
-    case 'marker':
-      body = core(width * 2, { strokeOpacity: 0.8 });
-      break;
-    default:
-      body = (
-        <>
-          <path {...base} stroke={under} strokeWidth={width * 2} />
-          {core(width)}
-        </>
-      );
-  }
+  const body = (
+    <>
+      <path {...base} stroke={under} strokeWidth={width * 2} />
+      {core(width)}
+    </>
+  );
   return (
     <g>
       {body}

@@ -46,12 +46,12 @@ export function Privacy() {
         <li>
           <b>What we store</b>: your account (email, name), your Strava connection (Strava athlete id, name, profile
           picture link and the access tokens that let endou read your Strava data, encrypted), and your story
-          preferences (the themes and animations you pick, looks you save and the names you give them, the story length,
-          which place names a map shows, whether stories show the weather and, if you enter it, your max heart rate,
-          used only to colour heart-rate zones). Signed out, preferences stay on your device (in the browser&apos;s or
-          the app&apos;s local storage) instead. For an activity whose laps you check, we store the Strava activity id,
-          the lap types you set (warm-up, main, rest, cool-down) and which reps you group together, nothing else about
-          the activity.
+          preferences (the animations you pick, looks you save and the names you give them, the story length, which
+          place names a map shows, whether stories show the weather and, if you enter it, your max heart rate, used only
+          to colour heart-rate zones). Signed out, preferences stay on your device (in the browser&apos;s or the
+          app&apos;s local storage) instead. For an activity whose laps you check, we store the Strava activity id, the
+          lap types you set (warm-up, main, rest, cool-down) and which reps you group together, nothing else about the
+          activity.
         </li>
         <li>
           <b>Staying signed in</b>: a cookie or token kept on your device. We use no advertising or tracking cookies.
@@ -148,8 +148,6 @@ export function Privacy() {
           address and that place with them. Turn off <b>Show weather</b> in the story options and nothing is sent.
         </li>
         <li>
-          {/* TODO(owner) P8: Google Fonts and Remotion are true today. Drop both items (here and in the terms) in the
-              release that moves stories to our own engine, which bundles its fonts. */}
           <b>Google Fonts</b> supplies the typefaces used in videos; your browser downloads them from Google, which sees
           your IP address.
         </li>
