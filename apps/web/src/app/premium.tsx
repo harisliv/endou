@@ -222,7 +222,7 @@ function PremiumSheet({
             </ul>
           )}
           <p className="m-0 text-[13px] leading-snug text-soft">
-            Premium is extra looks for your stories. Your activities, your Strava data and the free themes stay free.
+            Premium is extra looks for your stories. Your activities, your Strava data and the basic story stay free.
           </p>
 
           {premium.active ? (

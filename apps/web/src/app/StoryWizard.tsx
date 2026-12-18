@@ -1,17 +1,9 @@
-// The story wizard: a bottom sheet that walks the athlete through a new story (laps, view, details, theme, length)
+// The story wizard: a bottom sheet that walks the athlete through a new story (laps, view, details, length)
 // and offers to keep the look as a favorite for that kind of session. The story plays above it, so every choice
-// shows at once. A story with a favorite that fits skips it; the Options sheet and theme picker stay for later edits.
+// shows at once. A story with a favorite that fits skips it; the Options sheet stays for later edits.
 
-import {
-  lookFamily,
-  sessionKind,
-  suggestName,
-  viewsFor,
-  type Favorite,
-  type SessionKind,
-} from '@endou/core/story/favorites';
+import { sessionKind, suggestName, viewsFor, type Favorite, type SessionKind } from '@endou/core/story/favorites';
 import { VIEW_LABEL, type View } from '@endou/core/story/select';
-import { themeFor } from '@endou/core/story/themes';
 import { STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -20,7 +12,6 @@ import { Input } from '@/components/ui/input';
 import type { Picked } from './feed';
 import { Icon } from './icons';
 import { AnimationRows, HeartRateRows, RouteRows, WeatherRows } from './OptionsSheet';
-import { ThemePicker } from './ThemeGallery';
 import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
 import { labelsOf, WorkoutEditor, type LapLabels } from './WorkoutEditor';
@@ -31,7 +22,7 @@ import { labelsOf, WorkoutEditor, type LapLabels } from './WorkoutEditor';
  */
 export type Flow = 'setup' | 'choose' | 'save' | 'workout' | 'edit';
 
-type Step = 'pick' | 'workout' | 'view' | 'details' | 'theme' | 'length' | 'animation' | 'save';
+type Step = 'pick' | 'workout' | 'view' | 'details' | 'length' | 'animation' | 'save';
 
 /** What each story length leaves in. */
 export const LENGTH_HINT: Record<StoryLength, string> = {
@@ -120,7 +111,6 @@ function Steps({
               ...(hasLaps && !editing ? (['workout'] as const) : []),
               ...(views.length > 1 ? (['view'] as const) : []),
               ...(s.showRoute || s.scene === 'pool' ? (['details'] as const) : []),
-              ...(s.theme ? (['theme'] as const) : []),
               'length' as const,
               'animation' as const,
               'save' as const,
@@ -190,7 +180,6 @@ function Steps({
     },
     view: { title: 'Where was it?', text: 'Pick how the story shows the session.' },
     details: { title: 'Details', text: 'What the story shows, and what it keeps private.' },
-    theme: { title: 'Theme', text: 'Flip through with the arrows, or open them all.' },
     length: { title: 'Length', text: 'Shorter stories leave beats out rather than play faster.' },
     animation: { title: 'Animation', text: 'How the laps land on the map, and how the totals come in.' },
     save: editing
@@ -232,7 +221,7 @@ function Steps({
                     <Icon name="star" className="size-4 flex-none text-swim" />
                     <span className="flex min-w-0 flex-col">
                       <b className="truncate">{f.name}</b>
-                      <small className="truncate text-xs text-muted-foreground">{describe(f, s)}</small>
+                      <small className="truncate text-xs text-muted-foreground">{describe(f)}</small>
                     </span>
                   </button>
                   <button
@@ -278,12 +267,6 @@ function Steps({
           </div>
         )}
 
-        {step === 'theme' && s.theme && s.family && (
-          <div className="flex">
-            <ThemePicker family={s.family} theme={s.theme} onChange={s.setTheme} disabled={false} />
-          </div>
-        )}
-
         {step === 'length' && s.story && (
           <>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Story length">
@@ -292,7 +275,7 @@ function Steps({
                   key={l}
                   type="button"
                   role="radio"
-                  aria-checked={s.story!.length === l}
+                  aria-checked={s.story!.props.length === l}
                   className="pill min-w-[56px] bg-panel tabular-nums aria-checked:bg-white/90 aria-checked:text-background"
                   onClick={() => s.setLength(l)}
                 >
@@ -301,7 +284,7 @@ function Steps({
               ))}
             </div>
             <p className="m-0 text-[13px] text-muted-foreground">
-              {s.story.length} seconds: {LENGTH_HINT[s.story.length]}.
+              {s.story.props.length} seconds: {LENGTH_HINT[s.story.props.length]}.
             </p>
             <HeartRateRows s={s} />
             <WeatherRows s={s} />
@@ -311,9 +294,10 @@ function Steps({
         {step === 'animation' && s.story && (
           <>
             <AnimationRows s={s} />
-            {s.story.length <= 15 && (
+            {s.story.props.length <= 15 && (
               <p className="m-0 text-[13px] text-muted-foreground">
-                {s.story.length} s stories start with the laps already in place; pick 20 s or 30 s to see them land.
+                {s.story.props.length} s stories start with the laps already in place; pick 20 s or 30 s to see them
+                land.
               </p>
             )}
           </>
@@ -363,12 +347,9 @@ function Steps({
   );
 }
 
-/** "Laps on a track · Chalk · 20 s", under a favorite's name. */
-function describe(f: Favorite, s: StoryState) {
-  const leg = s.options.routeLeg ?? s.legsWithRoutes[0] ?? null;
-  const family = lookFamily(f.look.view, leg !== null && s.activity ? s.activity.legs[leg].kind : null);
-  const theme = family ? themeFor(family, f.look.theme).name : null;
-  return [VIEW_LABEL[f.look.view], theme, `${f.look.length} s`].filter(Boolean).join(' · ');
+/** "Laps on a track · 20 s", under a favorite's name. */
+function describe(f: Favorite) {
+  return `${VIEW_LABEL[f.look.view]} · ${f.look.length} s`;
 }
 
 function ViewCard({ view, selected, onPick }: { view: View; selected: boolean; onPick: () => void }) {

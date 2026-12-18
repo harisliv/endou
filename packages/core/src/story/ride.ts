@@ -70,13 +70,6 @@ export function seriesAt(series: Series, t: number): number | null {
   return a.v + (b.v - a.v) * f;
 }
 
-/** A round step for a chart's gridlines: about a quarter of `max`. */
-export function niceStep(max: number) {
-  const raw = max / 4;
-  const p = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) ?? raw;
-}
-
 /** Per-frame effort (0..1) and cumulative crank turns, so the legs speed up and slow down smoothly. */
 export function rideMotion(tl: LapTimeline, series: Series) {
   const sorted = series.map((s) => s.v).sort((a, b) => a - b);

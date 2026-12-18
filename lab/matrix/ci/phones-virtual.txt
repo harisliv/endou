@@ -1,2 +1,0 @@
-# Firebase Test Lab virtual devices, to check the game-loop run itself before spending real-phone runs.
-model=MediumPhone.arm,version=34

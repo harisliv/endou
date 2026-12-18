@@ -4,7 +4,6 @@
 import { DEFAULT_EFFECTS, validEffects, type StoryEffects } from '@endou/core/story/effects';
 import type { Favorite } from '@endou/core/story/favorites';
 import { DEFAULT_MAP_NAMES, validMapNames, type MapNames } from '@endou/core/story/mapNames';
-import { DEFAULT_RUN_STORY, validRunStory, type RunStory } from '@endou/core/story/splitRun';
 import type { ThemeFamily } from '@endou/core/story/themes';
 import { STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
 
@@ -21,8 +20,6 @@ export type Preferences = {
   weather: boolean;
   /** Which names the wireframe's map shows. */
   mapNames: MapNames;
-  /** Which story a run's route plays as. */
-  runStory: RunStory;
 };
 
 const KEYS = {
@@ -33,7 +30,6 @@ const KEYS = {
   effects: 'endou.effects',
   weather: 'endou.weather',
   mapNames: 'endou.mapNames',
-  runStory: 'endou.runStory',
 } as const;
 
 export const validMaxHr = (v: number) => v >= 100 && v <= 240;
@@ -75,7 +71,6 @@ export function loadLocalPreferences(): Preferences {
     effects: validEffects(readJson(KEYS.effects, DEFAULT_EFFECTS)),
     weather: read(KEYS.weather) !== 'off',
     mapNames: validMapNames(readJson(KEYS.mapNames, DEFAULT_MAP_NAMES)),
-    runStory: validRunStory(read(KEYS.runStory) ?? DEFAULT_RUN_STORY),
   };
 }
 
@@ -87,5 +82,4 @@ export function saveLocalPreferences(p: Preferences) {
   write(KEYS.effects, JSON.stringify(p.effects));
   write(KEYS.weather, p.weather ? 'on' : 'off');
   write(KEYS.mapNames, JSON.stringify(p.mapNames));
-  write(KEYS.runStory, p.runStory);
 }

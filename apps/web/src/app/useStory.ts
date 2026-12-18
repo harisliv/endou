@@ -1,31 +1,31 @@
 // Everything that decides the story on the stage: the picked activity, its view, leg and theme,
-// the story options and the map. Turns them into an engine story (@endou/engine/story makeStory) for the preview
-// and the export; the map's tiles and the theme's fonts load before its first frame.
+// the story options and the map. Turns them into a Story for the preview and export.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_MAX_HR } from '@endou/core/hrZones';
-import { isWorkout, withWorkout, type WorkoutLabels } from '@endou/core/laps';
+import { isWorkout, mainSpan, withWorkout, type WorkoutLabels } from '@endou/core/laps';
 import { legActivity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { EffectSection } from '@endou/core/story/effects';
 import { reachMeters, type MapNames } from '@endou/core/story/mapNames';
-import type { RunStory } from '@endou/core/story/splitRun';
-import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } from '@endou/core/story/favorites';
+import type { StoryPhoto } from '@endou/core/story/photos';
+import {
+  favoritesFor,
+  lookFamily,
+  lookThreeD,
+  sameLook,
+  sessionKind,
+  type Favorite,
+  type StoryLook,
+} from '@endou/core/story/favorites';
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
 import type { StoryLength } from '@endou/core/story/timeline';
 import { weatherDuring } from '@endou/core/weather';
-import type { LoadedMap } from '@endou/engine/map';
-import {
-  makeStory,
-  mapKey,
-  prepareStory,
-  storyMapOptions,
-  type AreaLevel,
-  type RouteDraw,
-  type Story,
-  type StoryRequest,
-} from '@endou/engine/story';
+import type { AreaLevel, StoryMap } from '@endou/story/map/buildMap';
+import { loadThemeFonts } from '@endou/story/story/fonts';
+import { buildRouteMap, lapStory, mapKey, routeStory, workoutStory, type Story } from '@endou/story/story/Story';
+import type { RouteDraw } from '@endou/story/story/PiecesStory';
 import { SAMPLE_KEY, type Picked } from './feed';
 import { validMaxHr, type Preferences } from './prefs';
 import type { SetPreferences } from './usePreferences';
@@ -62,12 +62,15 @@ export function useStory(
   labels: WorkoutLabels | null | undefined,
   prefs: Preferences,
   setPrefs: SetPreferences,
+  /** The photos the athlete chose to end the story on. */
+  photos: StoryPhoto[],
 ) {
   const base = picked?.activity ?? null;
   // The athlete's confirmed lap roles and groups replace the suggested ones.
   const activity = useMemo(() => base && withWorkout(base, labels ?? null), [base, labels]);
   const [options, setOptions] = useState<StoryOptions>(DEFAULT_OPTIONS);
-  const [map, setMap] = useState<{ key: string; map: LoadedMap } | null>(null);
+  const [map, setMap] = useState<{ key: string; map: StoryMap } | null>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
   // The favorite the story follows, for the activity it was applied to.
   const [applied, setApplied] = useState<{ key: string; id: string } | null>(null);
 
@@ -87,6 +90,7 @@ export function useStory(
       trimMeters: look.trimMeters,
       showHr: look.showHr,
       poolLength: look.poolLength,
+      threeD: lookThreeD(look),
     }));
     const routeKind = routeLeg !== null ? activity.legs[routeLeg].kind : null;
     const lookFam = lookFamily(look.view, routeKind);
@@ -135,24 +139,56 @@ export function useStory(
 
   const family = familyFor(scene, routeActivity?.legs[0].kind ?? null);
   const pickedTheme: Theme | null = family ? themeFor(family, prefs.themes[family]) : null;
-  // 3D draws any route theme as the wireframe; the Wireframe themes always are.
+  // 3D draws the route theme as the wireframe.
   const theme: Theme | null = useMemo(
-    () =>
-      pickedTheme && options.threeD && !scene && pickedTheme.layout !== 'wire'
-        ? { ...pickedTheme, layout: 'wire' }
-        : pickedTheme,
+    () => (pickedTheme && options.threeD && !scene ? { ...pickedTheme, layout: 'wire' } : pickedTheme),
     [pickedTheme, options.threeD, scene],
   );
+  const themeMapKey = theme ? mapKey(theme) : '';
+
+  useEffect(() => {
+    if (theme) loadThemeFonts(theme).catch(() => {});
+  }, [theme]);
+
+  // A workout's map fits its main laps, so it follows the roles and the split.
+  const fit =
+    routeActivity && theme && workoutStory(routeActivity, theme, options.splitBy, options.routeDraw)
+      ? mainSpan(routeActivity)
+      : null;
+  // A route drawn whole fits above its splits chart.
+  const draw = options.routeDraw;
+  // The lap views draw their own venue; only route stories need a map.
+  const wantedMap =
+    routeActivity && theme
+      ? JSON.stringify([picked?.key, options.routeLeg, options.areaLevel, options.trimMeters, themeMapKey, fit, draw])
+      : null;
+  const requested = useRef<string | null>(null);
+  useEffect(() => {
+    // Themes with the same layout and map colours share one map, so a theme change often needs no rebuild.
+    if (!wantedMap || !routeActivity || !theme || requested.current === wantedMap) return;
+    requested.current = wantedMap;
+    setMapError(null);
+    buildRouteMap(routeActivity, theme, {
+      areaLevel: options.areaLevel,
+      trimMeters: options.trimMeters,
+      splitBy: options.splitBy,
+      draw: options.routeDraw,
+    })
+      .then((m) => requested.current === wantedMap && setMap({ key: wantedMap, map: m }))
+      .catch((e) => {
+        if (requested.current !== wantedMap) return;
+        requested.current = null;
+        setMapError(`Map failed: ${e instanceof Error ? e.message : String(e)}`);
+      });
+  }, [wantedMap, routeActivity, theme, options.areaLevel, options.trimMeters, options.splitBy, options.routeDraw]);
+  const currentMap = map && map.key === wantedMap ? map.map : null;
+
   // Zones need the athlete's max heart rate; until they enter it, never assume one below what this activity reached.
   const maxHr = prefs.maxHr ?? Math.max(DEFAULT_MAX_HR, activity?.maxHr ?? 0);
 
-  // What the engine's story factory is asked for: a lap view of the activity, or the route of one leg.
-  const request: StoryRequest | null = useMemo(() => {
-    const storyActivity = scene ? activity : routeActivity;
-    if (!storyActivity || !theme) return null;
-    return {
-      activity: storyActivity,
-      view: scene ?? 'route',
+  const story: Story | null = useMemo(() => {
+    if (!activity || !theme) return null;
+    const o = {
       theme,
       length: prefs.length,
       showHr: options.showHr,
@@ -160,75 +196,30 @@ export function useStory(
       effects: prefs.effects,
       weather,
       mapNames: prefs.mapNames,
-      runStory: prefs.runStory,
-      splitBy: options.splitBy,
-      routeDraw: options.routeDraw,
-      poolLength: options.poolLength,
-      areaLevel: options.areaLevel,
-      trimMeters: options.trimMeters,
+      photos: photos.length ? photos : undefined,
     };
+    if (scene) return lapStory(activity, scene, options.poolLength, o);
+    if (!routeActivity || !currentMap) return null;
+    return routeStory(routeActivity, currentMap, options.splitBy, o, options.routeDraw);
   }, [
     activity,
-    routeActivity,
-    scene,
     theme,
     prefs.length,
     prefs.effects,
     prefs.mapNames,
-    prefs.runStory,
     options,
     maxHr,
+    scene,
+    routeActivity,
+    currentMap,
     weather,
+    photos,
   ]);
-
-  // Only route stories need a map. Themes with the same layout and map colours share one, so a theme change often
-  // needs no rebuild. The tiles never fail the story: without them it draws on the theme's background.
-  const routeMapKey = request && mapKey(request);
-  const wantedMap = routeMapKey ? JSON.stringify([picked?.key, options.routeLeg, routeMapKey]) : null;
-  const requested = useRef<string | null>(null);
-  useEffect(() => {
-    if (!wantedMap || !request || requested.current === wantedMap) return;
-    requested.current = wantedMap;
-    // The map builder (vector tiles, projection) loads with the first route story.
-    void import('@endou/engine/map')
-      .then(({ loadStoryMap }) => loadStoryMap(request.activity, storyMapOptions(request)!))
-      .then((m) => requested.current === wantedMap && setMap({ key: wantedMap, map: m }));
-  }, [wantedMap, request]);
-  const currentMap = map && map.key === wantedMap ? map.map : null;
-
-  // The theme's faces (metrics and Latin files) load before the story is laid out. They ship with the app.
-  const fontKey = theme ? `${theme.font}|${theme.body}` : null;
-  const [fonts, setFonts] = useState<{ ready: Set<string>; error: string | null }>({ ready: new Set(), error: null });
-  useEffect(() => {
-    if (!theme || !fontKey || fonts.ready.has(fontKey)) return;
-    let live = true;
-    prepareStory({ theme }).then(
-      () => setFonts((f) => ({ ready: new Set(f.ready).add(fontKey), error: null })),
-      (e) => live && setFonts((f) => ({ ...f, error: `Fonts failed: ${e instanceof Error ? e.message : String(e)}` })),
-    );
-    return () => {
-      live = false;
-    };
-  }, [fontKey]);
-  const fontsReady = !!fontKey && fonts.ready.has(fontKey);
-
-  const built: Story | null = useMemo(() => {
-    if (!request || !fontsReady) return null;
-    if (request.view === 'route' && !currentMap) return null;
-    return makeStory(request, request.view === 'route' ? currentMap : null);
-  }, [request, fontsReady, currentMap]);
-
-  // While a new theme's fonts load, the story it replaces stays up (the same activity only).
-  const [held, setHeld] = useState<{ key: string | undefined; story: Story } | null>(null);
-  useEffect(() => {
-    if (built) setHeld({ key: picked?.key, story: built });
-  }, [built]);
-  const mapPending = !!wantedMap && !currentMap;
-  const story = built ?? (!fontsReady && !mapPending && held && held.key === picked?.key ? held.story : null);
 
   const look: StoryLook | null = theme && {
     view: scene ?? 'route',
     theme: theme.id,
+    threeD: !scene && options.threeD,
     length: prefs.length,
     splitBy: options.splitBy,
     areaLevel: options.areaLevel,
@@ -242,8 +233,6 @@ export function useStory(
     activity,
     story,
     theme,
-    /** The theme as picked, before 3D turns it into the wireframe. */
-    pickedTheme,
     family,
     scene,
     showRoute,
@@ -252,12 +241,9 @@ export function useStory(
     legsWithRoutes,
     options,
     maxHr,
-    /** The map is being drawn (the tiles load), or the theme's fonts. */
-    building: mapPending,
-    preparing: !!request && !fontsReady && !fonts.error,
-    mapError: fonts.error,
+    building: !!wantedMap && !currentMap && !mapError,
+    mapError,
     setOption: <K extends keyof StoryOptions>(k: K, v: StoryOptions[K]) => setOptions((o) => ({ ...o, [k]: v })),
-    setTheme: (t: Theme) => setPrefs((p) => ({ ...p, themes: { ...p.themes, [t.family]: t.id } })),
     setLength: (length: StoryLength) => setPrefs((p) => ({ ...p, length })),
     effects: prefs.effects,
     setEffect: (section: EffectSection, id: string) =>
@@ -270,9 +256,6 @@ export function useStory(
     mapNames: prefs.mapNames,
     reachMeters: (reach: MapNames['reach']) => (routeActivity ? reachMeters(routeActivity.points, reach) : null),
     setMapNames: (change: Partial<MapNames>) => setPrefs((p) => ({ ...p, mapNames: { ...p.mapNames, ...change } })),
-    /** Which story a run's route plays as. */
-    runStory: prefs.runStory,
-    setRunStory: (runStory: RunStory) => setPrefs((p) => ({ ...p, runStory })),
 
     /** The favorites that fit this activity. */
     matches,
@@ -281,8 +264,7 @@ export function useStory(
     /** The story as it looks now, as a favorite would keep it. */
     look,
     /** Whether the story has moved away from its favorite since it was applied. */
-    favoriteChanged:
-      !!favorite && !!look && (Object.keys(look) as (keyof StoryLook)[]).some((k) => favorite.look[k] !== look[k]),
+    favoriteChanged: !!favorite && !!look && !sameLook(favorite.look, look),
     applyFavorite: (f: Favorite) => {
       if (!base || !picked) return;
       setApplied({ key: picked.key, id: f.id });

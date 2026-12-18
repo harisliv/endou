@@ -18,8 +18,10 @@ export type SessionKind = {
 /** Everything a story looks like apart from the activity: what a favorite brings back. */
 export type StoryLook = {
   view: View;
-  /** Theme id within the view's family. */
+  /** Theme id within the view's family (one theme now, Afterglow; older favorites name a removed one). */
   theme: string;
+  /** A route shown as the 3D wireframe. Left out by favorites saved before the switch was kept with them. */
+  threeD?: boolean;
   length: StoryLength;
   splitBy: SplitBy;
   areaLevel: 'city' | 'neighbourhood' | 'hidden';
@@ -29,6 +31,24 @@ export type StoryLook = {
 };
 
 export type Favorite = { id: string; name: string; kind: SessionKind; look: StoryLook };
+
+/** The four Wireframe themes a favorite could be saved with before there was one theme: they meant 3D. */
+const OLD_WIRE_THEME = /-(wireframe|hologram|vector|drafting-table)$/;
+
+/** Whether a look shows its route in 3D, for favorites saved with or without `threeD`. */
+export const lookThreeD = (look: StoryLook): boolean =>
+  look.view === 'route' && (look.threeD ?? OLD_WIRE_THEME.test(look.theme));
+
+/** Whether two looks would make the same story: the theme id is left out, since every family has one theme. */
+export const sameLook = (a: StoryLook, b: StoryLook): boolean =>
+  a.view === b.view &&
+  a.length === b.length &&
+  a.splitBy === b.splitBy &&
+  a.areaLevel === b.areaLevel &&
+  a.trimMeters === b.trimMeters &&
+  a.showHr === b.showHr &&
+  a.poolLength === b.poolLength &&
+  lookThreeD(a) === lookThreeD(b);
 
 export function sessionKind(activity: Activity): SessionKind {
   const sports = activity.legs.flatMap((l) => (l.kind === 'transition' ? [] : [l.kind]));

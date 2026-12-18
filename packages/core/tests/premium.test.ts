@@ -11,7 +11,8 @@ import {
   withoutLocked,
 } from '../src/story/premium';
 
-const FAKE = TEST_PREMIUM_ITEMS;
+// One theme ships (Afterglow), so the theme lock is tested on a made-up theme id.
+const FAKE = ['theme:run:run-neon-night', 'theme:track:track-ink', ...TEST_PREMIUM_ITEMS];
 
 describe('premium catalogue', () => {
   test('nothing is Premium in production until the owner decides', () => {
@@ -20,7 +21,7 @@ describe('premium catalogue', () => {
   });
 
   test('the test entries name real themes and effects', () => {
-    for (const key of FAKE) {
+    for (const key of TEST_PREMIUM_ITEMS) {
       const [kind, a, b] = key.split(':');
       if (kind === 'theme') expect(THEMES[a as keyof typeof THEMES].some((t) => t.id === b)).toBe(true);
       if (kind === 'effect') expect((a === 'laps' ? LAP_EFFECTS : TOTALS_EFFECTS).some((e) => e.id === b)).toBe(true);

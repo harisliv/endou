@@ -1,5 +1,7 @@
 # Our own video engine, templates and the creators studio
 
+> **Superseded (2026-12-18).** The engine was built, then rolled back: stories are Remotion compositions again (`packages/story`), with one theme (Afterglow). Kept for history; nothing here describes the code.
+
 Written 2026-11-30. Replaces Remotion with an engine of our own, turns stories into published templates, and adds a private studio to design them. Read `CLAUDE.md` and `docs/research/2026-10-strava-limits-and-stack.md` first; their rules still apply. Packaging, sign-in and payments: `docs/plans/2026-12-app-stack-and-payments.md`.
 
 ## Why

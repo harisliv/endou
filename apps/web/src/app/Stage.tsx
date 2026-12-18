@@ -1,34 +1,33 @@
 // The story stage: the story fills the screen at 9:16 with its controls laid over it. In browse mode
 // it keeps playing, dimmed, behind the activity list; in story mode the controls fade while it plays untouched.
 
+import type { PlayerRef } from '@remotion/player';
 import { endFrame, FPS, STORY_LENGTHS, type StoryLength } from '@endou/core/story/timeline';
-import type { Player } from '@endou/engine/player';
+import { checkExportSupport, canShareFile, downloadFile, shareFile } from '@endou/story/export/exportVideo';
+import { isNativeApp } from '../lib/native/plugin';
+import { shareInApp } from '../lib/native/share';
+import { loadThemeFonts } from '@endou/story/story/fonts';
+import { exportStory, StoryPreview, totalsFrame, type Format } from '@endou/story/story/Story';
 import { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
 import { Toggle, ToggleGroup } from '@/components/animate-ui/components/base/toggle-group';
 import { Progress } from '@/components/ui/progress';
-import { canShareFile, downloadFile, shareFile } from '../lib/files';
-import { isNativeApp } from '../lib/native/plugin';
-import { shareInApp } from '../lib/native/share';
-import { canMakeVideos, exportStory, type Format } from './exportStory';
+import { Slider } from '@/components/ui/slider';
 import type { Picked } from './feed';
 import { Icon } from './icons';
 import { lapsLand, OptionsSheet } from './OptionsSheet';
+import { PhotosSheet } from './PhotosSheet';
 import { usePremium } from './premium';
-import { Preview } from './Preview';
 import { LENGTH_HINT, StoryWizard, type Flow } from './StoryWizard';
-import { ThemePicker } from './ThemeGallery';
+import type { PhotosState } from './usePhotos';
 import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
 
 type ExportState =
   | { kind: 'idle' }
-  | { kind: 'checking' }
   | { kind: 'rendering'; progress: number }
   | { kind: 'ready'; file: File }
   | { kind: 'done'; message: string }
-  | { kind: 'error'; message: string }
-  /** The startup check failed: this device has no working video encoder. */
-  | { kind: 'unsupported'; reason: string };
+  | { kind: 'error'; message: string };
 
 export function Stage({
   mode,
@@ -37,6 +36,7 @@ export function Stage({
   error,
   s,
   workout,
+  photos,
   onBack,
 }: {
   mode: 'browse' | 'story';
@@ -45,14 +45,16 @@ export function Stage({
   error: string | null;
   s: StoryState;
   workout: Workout;
+  photos: PhotosState;
   onBack: () => void;
 }) {
   const { story, theme, family } = s;
   const premium = usePremium();
   const [format, setFormat] = useState<Format>('video');
-  const [player, setPlayer] = useState<Player | null>(null);
+  const [player, setPlayer] = useState<PlayerRef | null>(null);
   const [playing, setPlaying] = useState(true);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [wizard, setWizard] = useState<{ flow: Flow; open: boolean }>({ flow: 'setup', open: false });
   const openWizard = (flow: Flow) => {
     setOptionsOpen(false);
@@ -73,40 +75,58 @@ export function Stage({
 
   useEffect(() => {
     if (!player) return;
-    setPlaying(player.playing);
-    return player.onPlayState(setPlaying);
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    player.addEventListener('play', onPlay);
+    player.addEventListener('pause', onPause);
+    setPlaying(player.isPlaying());
+    return () => {
+      player.removeEventListener('play', onPlay);
+      player.removeEventListener('pause', onPause);
+    };
   }, [player]);
 
   // A new effect plays straight away: a lap effect from the top, a totals effect from just before the totals card.
-  const effects = s.effects;
+  const effects = story?.props.effects;
   const lastEffects = useRef(effects);
   useEffect(() => {
     const was = lastEffects.current;
     lastEffects.current = effects;
-    if (!player || !story || format !== 'video') return;
+    if (!player || !story || !was || !effects || format !== 'video') return;
     if (was.laps === effects.laps && was.totals === effects.totals) return;
-    const from = was.laps !== effects.laps ? 0 : Math.max(0, story.totalsFrame - FPS);
-    player.seek(from);
+    const from = was.laps !== effects.laps ? 0 : Math.max(0, totalsFrame(story) - FPS);
+    // Seeking a playing player leaves it set to resume, which would undo the next Pause tap.
+    player.pause();
+    player.seekTo(from);
     player.play();
-  }, [effects.laps, effects.totals]);
+  }, [effects?.laps, effects?.totals]);
 
-  // The startup check (a real test encode, cached per browser version) runs once the athlete opens a story, so
-  // Export rarely has to wait for it.
+  // New photos play once their sheet is out of the way, from just before they arrive.
+  const shown = story?.props.photos;
+  const lastShown = useRef(shown);
   useEffect(() => {
-    if (mode !== 'story') return;
-    const t = window.setTimeout(() => void canMakeVideos(), 1500);
-    return () => window.clearTimeout(t);
-  }, [mode]);
+    if (photosOpen) return;
+    const was = lastShown.current;
+    lastShown.current = shown;
+    if (!player || !story || !shown || was === shown || format !== 'video') return;
+    player.pause();
+    player.seekTo(Math.max(0, totalsFrame(story) - FPS));
+    player.play();
+  }, [shown, photosOpen]);
 
   // A rendered file goes stale as soon as the story settings change.
   useEffect(() => {
     setExportState((e) => (e.kind === 'ready' || e.kind === 'done' ? { kind: 'idle' } : e));
   }, [story, format]);
 
+  // Another activity drops the photos chosen for this one, so their sheet closes with it.
+  useEffect(() => setPhotosOpen(false), [picked?.key]);
+
   // Leaving the story closes the sheets.
   useEffect(() => {
     if (mode !== 'browse') return;
     setOptionsOpen(false);
+    setPhotosOpen(false);
     setWizard((w) => ({ ...w, open: false }));
   }, [mode]);
 
@@ -123,20 +143,18 @@ export function Stage({
   }, [mode, picked, s.activity, s.matches, workout.labels]);
 
   const onExport = async () => {
-    if (!story) return;
-    // A still is drawn on a canvas, so only video needs the device's encoder, and its startup check.
-    if (format === 'video') {
-      setExportState({ kind: 'checking' });
-      const check = await canMakeVideos();
-      if (!check.ok) {
-        setExportState({ kind: 'unsupported', reason: check.reason ?? 'The video encoder did not work.' });
-        return;
-      }
+    if (!story || !theme) return;
+    // A still is drawn on a canvas, so only video needs WebCodecs.
+    const unsupported = format === 'video' ? await checkExportSupport() : null;
+    if (unsupported) {
+      setExportState({ kind: 'error', message: unsupported });
+      return;
     }
     const ac = new AbortController();
     abortRef.current = ac;
     setExportState({ kind: 'rendering', progress: 0 });
     try {
+      await loadThemeFonts(theme);
       const file = await exportStory(
         story,
         format,
@@ -175,13 +193,12 @@ export function Stage({
     }
   };
 
-  const rendering = exportState.kind === 'rendering' || exportState.kind === 'checking';
   const locked = premium.locked({
     theme: theme && family ? { family, id: theme.id } : null,
     // The laps effect only plays where the route pieces land one by one (AnimationRows in OptionsSheet).
     effects: { laps: lapsLand(s) ? s.effects.laps : '', totals: s.effects.totals },
     format,
-    length: story?.length,
+    length: story?.props.length,
   });
   const status = error ?? s.mapError;
   const asleep =
@@ -191,6 +208,7 @@ export function Stage({
     format === 'video' &&
     playing &&
     !optionsOpen &&
+    !photosOpen &&
     !wizard.open &&
     exportState.kind === 'idle' &&
     !status;
@@ -208,24 +226,18 @@ export function Stage({
         style={{ opacity: mode === 'browse' ? 0.85 : 1 }}
       >
         {story ? (
-          <Preview story={story} still={format === 'image'} onPlayer={setPlayer} />
+          <StoryPreview story={story} format={format} onRef={setPlayer} />
         ) : (
           mode === 'story' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 p-6 text-center text-muted-foreground">
-              {(loading || s.building || s.preparing) && (
+              {(loading || s.building) && (
                 <span
                   className="size-7 animate-spin rounded-full border-[3px] border-line border-t-swim"
                   aria-label="Loading"
                 />
               )}
               <span>
-                {loading
-                  ? 'Getting your activity…'
-                  : s.building
-                    ? 'Drawing map…'
-                    : s.preparing
-                      ? 'Getting the story ready…'
-                      : 'No story for this activity yet.'}
+                {loading ? 'Getting your activity…' : s.building ? 'Drawing map…' : 'No story for this activity yet.'}
               </span>
             </div>
           )
@@ -252,9 +264,7 @@ export function Stage({
               <button type="button" className="pill w-9 flex-none p-0" aria-label="Back to activities" onClick={onBack}>
                 <Icon name="home" />
               </button>
-              {theme && family && (
-                <ThemePicker family={family} theme={theme} onChange={s.setTheme} disabled={rendering} />
-              )}
+              <div className="flex-1" />
               {s.activity && (
                 <button
                   type="button"
@@ -294,15 +304,7 @@ export function Stage({
                 className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/55 to-transparent p-2.5 pt-6 pb-[calc(10px+env(safe-area-inset-bottom))] transition-opacity duration-300 *:pointer-events-auto"
                 style={{ opacity: asleep ? 0 : 1 }}
               >
-                {exportState.kind === 'checking' ? (
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="size-4 flex-none animate-spin rounded-full border-2 border-line border-t-swim"
-                      aria-hidden="true"
-                    />
-                    <span className="flex-1 text-sm text-white">Checking this device can make videos…</span>
-                  </div>
-                ) : exportState.kind === 'rendering' ? (
+                {exportState.kind === 'rendering' ? (
                   <div className="flex items-center gap-2">
                     <Progress value={exportState.progress * 100} className="flex-1" aria-label="Export progress" />
                     <span className="min-w-10 text-right text-sm text-white tabular-nums">
@@ -330,7 +332,36 @@ export function Stage({
                     <FormatToggle format={format} onChange={setFormat} />
                     <div className="flex items-center gap-2">
                       {format === 'video' && (
-                        <Transport player={player} playing={playing} length={story.length} onLength={s.setLength} />
+                        <Transport
+                          player={player}
+                          playing={playing}
+                          length={s.story!.props.length}
+                          onLength={s.setLength}
+                        />
+                      )}
+                      {picked && (
+                        <button
+                          type="button"
+                          className={`pill flex-none gap-1.5 px-3 aria-expanded:bg-white/90 aria-expanded:text-background ${format === 'image' ? 'h-11 text-[15px]' : ''}`}
+                          aria-expanded={photosOpen}
+                          aria-label={photos.chosen.length ? `Photos, ${photos.chosen.length} chosen` : 'Photos'}
+                          onClick={() => setPhotosOpen(true)}
+                        >
+                          {/* Beside the transport on the narrowest phones, the word gives its room to the slider. */}
+                          {format === 'video' ? (
+                            <>
+                              <Icon name="photo" className="size-[18px] min-[360px]:hidden" />
+                              <span className="max-[359px]:hidden">Photos</span>
+                            </>
+                          ) : (
+                            'Photos'
+                          )}
+                          {photos.chosen.length > 0 && (
+                            <span className="flex size-[18px] items-center justify-center rounded-full bg-swim text-[11px] font-bold text-primary-foreground">
+                              {photos.chosen.length}
+                            </span>
+                          )}
+                        </button>
                       )}
                       {locked.length > 0 ? (
                         // Previewing a Premium look is free; exporting it asks for Premium (Convex's flag).
@@ -360,11 +391,6 @@ export function Stage({
                 )}
                 {exportState.kind === 'done' && <Note>{exportState.message}</Note>}
                 {exportState.kind === 'error' && <Note error>Export failed: {exportState.message}</Note>}
-                {exportState.kind === 'unsupported' && (
-                  <Note error>
-                    This device can&apos;t make videos. {exportState.reason} You can still export the image.
-                  </Note>
-                )}
               </div>
             )}
 
@@ -377,6 +403,7 @@ export function Stage({
                 onWizard={openWizard}
               />
             )}
+            {picked && <PhotosSheet open={photosOpen} onOpenChange={setPhotosOpen} photos={photos} />}
             {picked && (
               <StoryWizard
                 flow={wizard.flow}
@@ -432,25 +459,21 @@ function Transport({
   length,
   onLength,
 }: {
-  player: Player | null;
+  player: PlayerRef | null;
   playing: boolean;
   length: StoryLength;
   onLength: (l: StoryLength) => void;
 }) {
-  // The scrubber follows the player straight from its frame callback: the playhead never goes through React state,
-  // so neither playing nor scrubbing re-renders anything.
-  const range = useRef<HTMLInputElement>(null);
-  const max = endFrame(length);
+  // Frame updates stay in here so the rest of the app doesn't re-render 30 times a second.
+  const [frame, setFrame] = useState(0);
   useEffect(() => {
-    const el = range.current;
-    if (!el) return;
-    const show = (frame: number) => {
-      el.value = String(frame);
-      el.style.setProperty('--f', String(frame / max));
-    };
-    show(player?.frame ?? 0);
-    return player?.onFrame(show);
-  }, [player, max]);
+    if (!player) return;
+    // A new length mounts a new player, which starts from the top.
+    setFrame(player.getCurrentFrame());
+    const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
+    player.addEventListener('frameupdate', onFrame);
+    return () => player.removeEventListener('frameupdate', onFrame);
+  }, [player]);
   return (
     <>
       <button
@@ -461,16 +484,17 @@ function Transport({
       >
         <Icon name={playing ? 'pause' : 'play'} />
       </button>
-      <input
-        ref={range}
-        type="range"
-        className="scrub min-w-0 flex-1"
+      <Slider
+        className="min-w-0 flex-1 py-3"
         min={0}
-        max={max}
-        step={1}
-        defaultValue={0}
+        max={endFrame(length)}
+        value={frame}
         aria-label="Position"
-        onInput={(e) => player?.seek(Number(e.currentTarget.value))}
+        onValueChange={(v) => {
+          const f = typeof v === 'number' ? v : v[0];
+          setFrame(f);
+          player?.seekTo(f);
+        }}
       />
       {/* Shorter stories leave animations out rather than play faster. */}
       <button

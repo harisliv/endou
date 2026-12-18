@@ -40,16 +40,10 @@ export function premiumKey(item: PremiumItem): PremiumKey {
 export const PREMIUM_ITEMS: readonly PremiumKey[] = [];
 
 /**
- * A made-up Premium theme, effect and format for development and preview builds (`?premium-test`) and tests,
+ * A made-up Premium effect and format for development and preview builds (`?premium-test`) and tests,
  * so the locks and the Premium sheet can be seen while the production list is empty. Never used in production.
  */
-export const TEST_PREMIUM_ITEMS: readonly PremiumKey[] = [
-  'theme:run:run-neon-night',
-  'theme:track:track-ink',
-  'effect:laps:zoom',
-  'effect:totals:stamp',
-  'format:image',
-];
+export const TEST_PREMIUM_ITEMS: readonly PremiumKey[] = ['effect:laps:zoom', 'effect:totals:stamp', 'format:image'];
 
 export const isPremium = (item: PremiumItem, items: readonly PremiumKey[] = PREMIUM_ITEMS) =>
   items.includes(premiumKey(item));

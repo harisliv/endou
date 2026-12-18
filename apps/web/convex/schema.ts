@@ -6,9 +6,6 @@ export const lapRole = v.union(v.literal('warmup'), v.literal('main'), v.literal
 /** Animation effect ids per story section (`StoryEffects` in @endou/core/story/effects). */
 export const storyEffects = v.object({ laps: v.string(), totals: v.string() });
 
-/** Which story a run's route plays as (`RunStory` in @endou/core/story/splitRun). */
-export const runStory = v.union(v.literal('pieces'), v.literal('splitBySplit'));
-
 /** Which names the wireframe's map shows (`MapNames` in @endou/core/story/mapNames). */
 export const mapNames = v.object({
   reach: v.string(),
@@ -26,6 +23,7 @@ export const favorite = v.object({
   look: v.object({
     view: v.string(),
     theme: v.string(),
+    threeD: v.optional(v.boolean()),
     length: v.number(),
     splitBy: v.string(),
     areaLevel: v.string(),
@@ -101,8 +99,6 @@ export default defineSchema({
     weather: v.optional(v.boolean()),
     /** Which names the wireframe's map shows; absent on older rows, which means the defaults. */
     mapNames: v.optional(mapNames),
-    /** Which story a run's route plays as (`RunStory` in @endou/core/story/splitRun); absent means the pieces. */
-    runStory: v.optional(runStory),
   }).index('by_user', ['userId']),
 
   // Lap roles the athlete confirmed for one story; deleted with the Strava connection or the activity.

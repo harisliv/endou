@@ -33,18 +33,25 @@ export function Privacy() {
           <b>If you connect Strava</b> (permissions <code>read</code> and <code>activity:read</code>): your name and
           profile picture link; your activity list (title, sport, start time, duration, distance, start and end
           coordinates, average heart rate, indoor flag, recording device); and, only for the activities you pick, the
-          time, GPS track, distance, speed, heart rate, power and lap data. Strava does not give us your privacy-zone
-          points or activities set to &quot;Only You&quot;.
+          time, GPS track, distance, speed, heart rate, power and lap data; and, when you open <b>Photos</b> on a story,
+          that activity&apos;s Strava cover photo. Strava does not give us your privacy-zone points or activities set to
+          &quot;Only You&quot;.
+        </li>
+        <li>
+          <b>Photos in your videos</b>: the Strava cover photo passes through our backend to your device and is not
+          kept. Photos you add from your own device are never uploaded: they are read and drawn into the video entirely
+          on your device. Neither kind is saved by endou, and both are dropped when you move to another activity or
+          close the app.
         </li>
         <li>
           <b>What we store</b>: your account (email, name), your Strava connection (Strava athlete id, name, profile
           picture link and the access tokens that let endou read your Strava data, encrypted), and your story
-          preferences (the themes and animations you pick, looks you save and the names you give them, the story length,
-          which place names a map shows, whether stories show the weather and, if you enter it, your max heart rate,
-          used only to colour heart-rate zones). Signed out, preferences stay on your device (in the browser&apos;s or
-          the app&apos;s local storage) instead. For an activity whose laps you check, we store the Strava activity id,
-          the lap types you set (warm-up, main, rest, cool-down) and which reps you group together, nothing else about
-          the activity.
+          preferences (the animations you pick, looks you save and the names you give them, the story length, which
+          place names a map shows, whether stories show the weather and, if you enter it, your max heart rate, used only
+          to colour heart-rate zones). Signed out, preferences stay on your device (in the browser&apos;s or the
+          app&apos;s local storage) instead. For an activity whose laps you check, we store the Strava activity id, the
+          lap types you set (warm-up, main, rest, cool-down) and which reps you group together, nothing else about the
+          activity.
         </li>
         <li>
           <b>Staying signed in</b>: a cookie or token kept on your device. We use no advertising or tracking cookies.
@@ -60,9 +67,9 @@ export function Privacy() {
           on your account whether you have Premium, from which store, which product and when you bought it.
         </li>
         <li>
-          <b>What we never store</b>: your activities, activity lists, GPS tracks, laps or any other workout data. They
-          pass through our backend to your browser when you make a story, are used only there, and are gone when you
-          close the page.
+          <b>What we never store</b>: your activities, activity lists, GPS tracks, laps, photos or any other workout
+          data. They pass through our backend to your browser when you make a story, are used only there, and are gone
+          when you close the page.
         </li>
         <li>
           <b>Videos</b> are rendered in your browser and saved to your device. We never receive them. You alone decide
@@ -106,7 +113,7 @@ export function Privacy() {
         </li>
         <li>
           <b>Convex, Inc.</b> runs our backend and database in the US: it stores what is listed under &quot;What we
-          store&quot; and relays your requests to Strava without storing activity data.
+          store&quot; and relays your requests to Strava, including the cover photo, without storing activity data.
         </li>
         <li>
           <b>Vercel Inc.</b> hosts the endou website. It sees standard request data, such as your IP address.
@@ -139,6 +146,15 @@ export function Privacy() {
           <b>Open-Meteo</b> supplies the weather shown on stories of outdoor activities. Your browser sends them the
           activity&apos;s date and a point from the middle of the route rounded to about 1 km, which shares your IP
           address and that place with them. Turn off <b>Show weather</b> in the story options and nothing is sent.
+        </li>
+        <li>
+          <b>Google Fonts</b> supplies the typefaces used in videos; your browser downloads them from Google, which sees
+          your IP address.
+        </li>
+        <li>
+          <b>Remotion</b>, the video library, receives a licence-counting event when you export a video: your IP
+          address, our site&apos;s domain and whether it was a video or an image. No video content or activity data is
+          sent.
         </li>
         <li>
           <b>Garmin</b>: when an activity was recorded on a Garmin device, the video names the device, as Garmin

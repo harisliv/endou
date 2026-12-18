@@ -4,6 +4,8 @@ import { buildActivity } from '../src/strava/group';
 import {
   favoritesFor,
   lookFamily,
+  lookThreeD,
+  sameLook,
   sessionKind,
   suggestName,
   type Favorite,
@@ -103,5 +105,24 @@ describe('suggestName', () => {
     expect(suggestName({ sport: 'run', indoor: false, intervals: true }, 'route')).toBe('Outdoor intervals');
     expect(suggestName({ sport: 'swim', indoor: true, intervals: false }, 'pool')).toBe('Pool swim');
     expect(suggestName({ sport: 'bike', indoor: true, intervals: false }, 'indoor')).toBe('Indoor ride');
+  });
+});
+
+describe('3D in a favorite', () => {
+  test('kept with the look; older favorites saved with a Wireframe theme meant 3D', () => {
+    expect(lookThreeD(look({ threeD: true }))).toBe(true);
+    expect(lookThreeD(look({ threeD: false, theme: 'run-hologram' }))).toBe(false);
+    expect(lookThreeD(look({ theme: 'run-wireframe' }))).toBe(true);
+    expect(lookThreeD(look({ theme: 'bike-drafting-table' }))).toBe(true);
+    expect(lookThreeD(look({ theme: 'run-neon-night' }))).toBe(false);
+    // Lap views have no route to draw in 3D.
+    expect(lookThreeD(look({ view: 'track', threeD: true }))).toBe(false);
+  });
+
+  test('sameLook ignores the theme id and notices the 3D switch', () => {
+    expect(sameLook(look({ theme: 'run-neon-night' }), look({ theme: 'run-afterglow', threeD: false }))).toBe(true);
+    expect(sameLook(look({ theme: 'run-wireframe' }), look({ theme: 'run-afterglow', threeD: true }))).toBe(true);
+    expect(sameLook(look({ threeD: true }), look({ threeD: false }))).toBe(false);
+    expect(sameLook(look({ length: 20 }), look())).toBe(false);
   });
 });

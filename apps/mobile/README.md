@@ -8,8 +8,7 @@ Capacitor 9 shells around the website's own static build (`apps/web/dist`): one 
 
 The native projects (`ios/`, `android/`, Capacitor's CLI and native plugin packages) stay out of the website's
 package, its Vite build and its Vercel deploy. `apps/web` only carries the JavaScript halves it calls
-(`@capacitor/core`, `app`, `filesystem`, `share`), behind `isNativeApp()`. The same shell also wraps the engine
-bench (`ENDOU_WEB_DIR=../bench/dist`), so the bench runs in the real Capacitor runtime with nothing copied.
+(`@capacitor/core`, `app`, `filesystem`, `share`), behind `isNativeApp()`.
 
 ## Sign-in: our own PKCE flow, not WorkOS's native SDKs
 
@@ -60,7 +59,7 @@ Instagram. Android: Photos, Files or Instagram through the app's FileProvider, s
 
 `@revenuecat/purchases-capacitor` (StoreKit on iOS, Play Billing on Android) sells the one-time Premium unlock and
 offers Restore Purchases; `apps/web/src/lib/purchases/native.ts` drives it with the WorkOS user id as RevenueCat's
-app user id. Convex holds the flag, set from RevenueCat's webhook (`docs/launch/payments.md`). CI calls the plugin
+app user id. Convex holds the flag, set from RevenueCat's webhook (`docs/launch/payments.md`). A test build calls the plugin
 from `/native-lab?step=premium` and screenshots the sheet (`?demo&premium-test&premium-sheet`, a pretend store).
 Before a real sandbox purchase: the In-App Purchase capability in Xcode, the product in each store, and the
 `VITE_REVENUECAT_APPLE_KEY` / `VITE_REVENUECAT_GOOGLE_KEY` public keys in `apps/web/.env.local` at build time.
@@ -75,8 +74,7 @@ open ios/App/App.xcodeproj                                # or: xcodebuild -sche
 ```
 
 Debug builds open a link at launch without the "Open in endou?" alert: `SIMCTL_CHILD_ENDOU_LINK='endou://<domain>/?demo' xcrun simctl launch <device> app.endou`.
-CI: `lab/matrix/ci/capacitor-ios.sh` and `capacitor-android.sh`, in `.github/workflows/engine-matrix.yml`
-(`[cap-ios]`, `[cap-android]`, and with `[mac]`, `[android]`); APKs by `lab/capacitor/build-android.sh`.
+A debug APK for testing: `lab/capacitor/build-android.sh`.
 
 ## What the owner sets up
 
@@ -100,6 +98,6 @@ Apple / Google, before a release: the bundle id `app.endou` in App Store Connect
    signed in to the Connect Strava step. Kill the app and open it again: still signed in.
 3. **Connect Strava**: Strava opens in the sheet; after Authorize you are back in the app with your activities.
 4. Make a story and Export, then Share: the share sheet offers Save Video / Instagram; save one and open it in Photos.
-   The video comes from the engine (H.264 Baseline, behind its startup check); a device that fails the check
-   says it can't make videos and still exports the Image.
+   On iOS the video export is Remotion's, which stalled there in earlier tests (issue #11, H.264 High); the Image
+   export and the share path work. Check the video on a phone before release.
 5. Account → Sign out: back to the start screen; kill and reopen: still signed out.

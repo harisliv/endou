@@ -75,6 +75,6 @@ Without any of this, the agent can only check the wiring: `lab/payments/mock-rev
 
 ## Trying the sheet without RevenueCat
 
-Development and preview builds take `?premium-test`: a made-up set of Premium items (`TEST_PREMIUM_ITEMS`: two themes, two effects, image export) and a pretend store with "Test price" that charges nothing and unlocks nothing. `?premium-sheet` opens the sheet at launch. CI's Capacitor jobs use both for the app screenshots, and `/native-lab?step=premium` calls the RevenueCat plugin over the bridge.
+Development and preview builds take `?premium-test`: a made-up set of Premium items (`TEST_PREMIUM_ITEMS`: two effects and image export) and a pretend store with "Test price" that charges nothing and unlocks nothing. `?premium-sheet` opens the sheet at launch. A test build in the apps can use both for screenshots, and `/native-lab?step=premium` calls the RevenueCat plugin over the bridge (no CI job runs the apps since the engine's device matrix was removed).
 
 ![The Premium sheet on a phone-width website](img/premium-sheet-web.png) ![The Premium sheet in the iOS app (CI simulator)](img/premium-sheet-ios.png)

@@ -7,13 +7,11 @@
 name: app check
 on:
   push:
-    branches: [app/spa, build/launch, main, 'story/**']
+    branches: [app/spa, build/launch, main]
     paths:
       - 'apps/web/**'
       - 'packages/**'
       - 'lab/app-check/**'
-      - 'lab/matrix/server.mjs'
-      - 'lab/matrix/run.mjs'
       - 'scripts/**'
       - 'vercel.json'
       - 'pnpm-lock.yaml'
@@ -68,9 +66,9 @@ jobs:
       - name: Headless Chrome on Linux
         run: |
           mkdir -p out
-          node lab/matrix/server.mjs --root apps/web/dist --out out --spa &
+          node lab/app-check/server.mjs --root apps/web/dist --out out --spa &
           sleep 2
-          node lab/matrix/run.mjs --out out --timeout 180 --path __probe.html --label linux-chrome -- \
+          node lab/app-check/run.mjs --out out --timeout 180 --path __probe.html --label linux-chrome -- \
             google-chrome --headless=new --no-sandbox --no-first-run --user-data-dir="$PWD/profile" --window-size=1200,1000 "{url}"
           node lab/app-check/summary.mjs out linux-chrome
 
