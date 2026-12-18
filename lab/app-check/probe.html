@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Checks the static web app build (apps/web/dist) in a real browser. CI copies this page into the build as
-  /__probe.html and serves it with `node lab/matrix/server.mjs --spa`; lab/matrix/run.mjs opens it and waits for
+  /__probe.html and serves it with `node lab/app-check/server.mjs --spa`; lab/app-check/run.mjs opens it and waits for
   "done". Each check posts one line to /report (out/results.jsonl), and the summary goes to the job log.
 
   1. Deep links load from a plain static server: /privacy and /terms (static pages, no script), and the client

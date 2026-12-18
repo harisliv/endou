@@ -6,10 +6,10 @@ mkdir -p "$OUT"
 sw_vers | tee "$OUT/macos-setup.txt"
 defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString | tee -a "$OUT/macos-setup.txt"
 
-node lab/matrix/server.mjs --root dist --out "$OUT" --spa &
+node lab/app-check/server.mjs --root dist --out "$OUT" --spa &
 SERVER=$!
 sleep 2
-node lab/matrix/run.mjs --out "$OUT" --timeout 180 --path __probe.html --label mac-safari --match 'Safari|com\.apple\.WebKit' -- open -a Safari "{url}"
+node lab/app-check/run.mjs --out "$OUT" --timeout 180 --path __probe.html --label mac-safari --match 'Safari|com\.apple\.WebKit' -- open -a Safari "{url}"
 osascript -e 'quit app "Safari"' 2>/dev/null || pkill -x Safari || true
 
 kill $SERVER 2>/dev/null || true

@@ -1,6 +1,6 @@
-// Serves the built bench and collects what it reports. No dependencies, so it runs on any CI machine.
+// Serves a static build and collects what its page reports. No dependencies, so it runs on any CI machine.
 //
-//   node lab/matrix/server.mjs --root apps/bench/dist --out out [--port 8799] [--spa]
+//   node lab/app-check/server.mjs --root apps/web/dist --out out [--port 8799] [--spa]
 //
 //   --spa                serve the web app the way vercel.json does: a path that is no file (and not under
 //                        /assets) gets index.html, so client routes load on a plain static server.
@@ -17,7 +17,7 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : fallback;
 };
-const ROOT = resolve(arg('root', 'apps/bench/dist'));
+const ROOT = resolve(arg('root', 'apps/web/dist'));
 const OUT = resolve(arg('out', 'out'));
 const PORT = Number(arg('port', 8799));
 const SPA = process.argv.includes('--spa');
@@ -102,4 +102,4 @@ createServer(async (req, res) => {
   } catch (e) {
     res.writeHead(500).end(String(e));
   }
-}).listen(PORT, '0.0.0.0', () => console.log(`bench on http://localhost:${PORT} (${ROOT}) → ${OUT}`));
+}).listen(PORT, '0.0.0.0', () => console.log(`serving on http://localhost:${PORT} (${ROOT}) → ${OUT}`));

@@ -1,13 +1,13 @@
-// Opens the bench in one browser, waits for it to finish, and samples the browser's memory meanwhile.
+// Opens a page in one browser, waits for it to finish, and samples the browser's memory meanwhile.
 // The server (server.mjs) must already be running with the same --out.
 //
-//   node lab/matrix/run.mjs --label mac-chrome --out out --match "Google Chrome" -- <command to open the URL…>
+//   node lab/app-check/run.mjs --label mac-chrome --out out --match "Google Chrome" -- <command to open the URL…>
 //
-// "{url}" in the command is replaced by the bench URL. --match is a regular expression on process names;
+// "{url}" in the command is replaced by the page URL. --match is a regular expression on process names;
 // the resident memory of every matching process is added up once a second (out/memory-<label>.jsonl).
 // --browser-log <file> sends the browser's output to <file> instead of ours and runs it in its own process group,
 // which is killed whole at the end (TERM, then KILL after 5 s), so no helper process outlives the run or keeps
-// our output open (lab/matrix/compare.sh).
+// our output open.
 import { spawn, execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, openSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -26,7 +26,7 @@ const host = arg('host', 'localhost');
 const timeoutMs = Number(arg('timeout', 900)) * 1000;
 const match = arg('match', null);
 const extra = arg('query', '');
-// The page to open: the bench by default; the web app check opens its probe (lab/app-check/probe.html).
+// The page to open; the web app check opens its probe (lab/app-check/probe.html).
 const page = arg('path', 'index.html');
 // For Android: add up the memory of the device's processes whose names match, through adb.
 const adbMatch = arg('adb-match', null);
