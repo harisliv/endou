@@ -146,19 +146,16 @@ export function routeHeader(kit: Kit, activity: Activity, map: StoryMap) {
     fade: null,
     clockSample: formatClock(activity.moving, hours),
   });
-  /** `fade` takes the title and the clock out for the card; `titleIn`, when given, keeps the title on its own. */
-  const draw = (seconds: number, fade: number, labelIn: number, titleIn = fade) =>
+  return (seconds: number, fade: number, labelIn: number) =>
     header.draw({
       label: title,
-      labelIn: titleIn,
+      labelIn: fade,
       labelRise: 0,
       clock: formatClock(seconds, hours),
       clockIn: fade,
       captionIn: labelIn,
       weatherIn: labelIn,
     });
-  /** Where the header ends: under the device credit, or under the weather when it drops to its own line. */
-  return Object.assign(draw, { bottom: header.bottom });
 }
 
 /** Distance counting up and the average pace, under the artwork while it comes together (LiveStats). */

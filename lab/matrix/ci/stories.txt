@@ -14,5 +14,3 @@ splitsNoMap story=splits&length=30&tiles=off
 pieces story=pieces&length=30
 wire story=wire&length=30
 wire-notiles story=wire&tiles=off&length=30
-splitBySplit story=splitBySplit&length=30&weather=1
-splitBySplit-notiles story=splitBySplit&tiles=off&length=30

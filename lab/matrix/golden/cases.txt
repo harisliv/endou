@@ -5,8 +5,7 @@
 #                                        tiles, draw, split). Frames per length are in lab/matrix/golden.mjs.
 #
 # Each label is <name>-<length>s and its frames are lab/matrix/golden/<label>/<frame>.png. One story per view
-# at every length, then each family's other scenes and options at the longest and the shortest. Cases the owner
-# approved on our engine after the switch (lab/matrix/golden/README.md says which) were rendered with GOLDEN_ENGINE=ours.
+# at every length, then each family's other scenes and options at the longest and the shortest.
 lapTrack 30,20,15,10,5 story=lapTrack&weather=1
 lapTreadmill 30,20,15,10,5 story=lapTreadmill
 lapPool 30,20,15,10,5 story=lapPool
@@ -32,5 +31,3 @@ piecesNoMap 30,5 story=pieces&tiles=off&theme=run-neon-night
 wireNoTiles 30,5 story=wire&tiles=off
 wire3d 30,5 story=wire&theme=run-paper-trail&3d=1
 wireBike 30,5 story=wire&demo=Gravel Loop
-splitBySplit 30,5 story=splitBySplit&weather=1
-splitBySplitNoMap 30,5 story=splitBySplit&tiles=off&theme=run-track-spikes

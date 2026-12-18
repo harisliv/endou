@@ -6,7 +6,7 @@ import type { Activity } from '@endou/core/model';
 import type { LapScene } from '@endou/core/story/lapTimeline';
 import { THEMES, type Theme, type ThemeFamily } from '@endou/core/story/themes';
 import type { Scene } from '@endou/engine/drawlist';
-import type { RunStory, StoryView } from '@endou/engine/story';
+import type { StoryView } from '@endou/engine/story';
 import type { StoryInput } from './story';
 
 export type StoryEntry = {
@@ -21,8 +21,6 @@ export type StoryEntry = {
   /** The theme used when the URL names none; default the family's first. */
   theme?: string;
   view: StoryView;
-  /** A run's route story: Split by split instead of the pieces. */
-  runStory?: RunStory;
 };
 
 /** The pool the demo swims are drawn in (the app's default). */
@@ -54,8 +52,6 @@ export const STORIES: Record<string, StoryEntry> = {
     demo: 'Morning Run',
     view: 'route',
   },
-  /** Split by split: a runner runs the route km by km over the faded street map (runs only, any run theme). */
-  splitBySplit: { family: 'run', demo: 'Morning Run', theme: 'run-afterglow', view: 'route', runStory: 'splitBySplit' },
   /** The wireframe: the family's own wireframe themes by default; any route theme with 3d=1. */
   wire: {
     family: 'run',
@@ -89,7 +85,6 @@ export async function buildScene(input: StoryInput): Promise<Scene & { detail?: 
     weather: input.weather,
     splitBy: input.splitBy,
     routeDraw: input.routeDraw,
-    runStory: STORIES[input.story].runStory,
     poolLength: POOL_LENGTH,
     areaLevel: 'city' as const,
     trimMeters: 200,

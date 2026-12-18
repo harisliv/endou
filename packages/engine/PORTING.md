@@ -4,9 +4,6 @@ How a story is built on the engine (`packages/engine/src/stories/*.ts`), how it 
 and the rules it must follow. Every story was ported from the app's Remotion compositions, which were removed on
 2026-12-16 (their sources are at commit `5296159684`, `packages/story/src/story/`). `src/stories/lap.ts` (LapStory)
 is the reference story; `src/story.ts` is the one factory the app, the bench and the tests build stories through.
-`src/stories/splitBySplit.ts` (Split by split, 2026-12-16) is the first story made on the engine rather than ported:
-it has no golden frames until the owner approves its look (then `golden.sh` with `GOLDEN_ENGINE=ours`, see
-`lab/matrix/golden/README.md`).
 
 ## The shape of a story
 
