@@ -9,7 +9,15 @@ import type { SplitBy } from '@endou/core/splits';
 import type { EffectSection } from '@endou/core/story/effects';
 import { reachMeters, type MapNames } from '@endou/core/story/mapNames';
 import type { StoryPhoto } from '@endou/core/story/photos';
-import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } from '@endou/core/story/favorites';
+import {
+  favoritesFor,
+  lookFamily,
+  lookThreeD,
+  sameLook,
+  sessionKind,
+  type Favorite,
+  type StoryLook,
+} from '@endou/core/story/favorites';
 import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
 import type { StoryLength } from '@endou/core/story/timeline';
@@ -82,6 +90,7 @@ export function useStory(
       trimMeters: look.trimMeters,
       showHr: look.showHr,
       poolLength: look.poolLength,
+      threeD: lookThreeD(look),
     }));
     const routeKind = routeLeg !== null ? activity.legs[routeLeg].kind : null;
     const lookFam = lookFamily(look.view, routeKind);
@@ -130,12 +139,9 @@ export function useStory(
 
   const family = familyFor(scene, routeActivity?.legs[0].kind ?? null);
   const pickedTheme: Theme | null = family ? themeFor(family, prefs.themes[family]) : null;
-  // 3D draws any route theme as the wireframe; the Wireframe themes always are.
+  // 3D draws the route theme as the wireframe.
   const theme: Theme | null = useMemo(
-    () =>
-      pickedTheme && options.threeD && !scene && pickedTheme.layout !== 'wire'
-        ? { ...pickedTheme, layout: 'wire' }
-        : pickedTheme,
+    () => (pickedTheme && options.threeD && !scene ? { ...pickedTheme, layout: 'wire' } : pickedTheme),
     [pickedTheme, options.threeD, scene],
   );
   const themeMapKey = theme ? mapKey(theme) : '';
@@ -213,6 +219,7 @@ export function useStory(
   const look: StoryLook | null = theme && {
     view: scene ?? 'route',
     theme: theme.id,
+    threeD: !scene && options.threeD,
     length: prefs.length,
     splitBy: options.splitBy,
     areaLevel: options.areaLevel,
@@ -257,8 +264,7 @@ export function useStory(
     /** The story as it looks now, as a favorite would keep it. */
     look,
     /** Whether the story has moved away from its favorite since it was applied. */
-    favoriteChanged:
-      !!favorite && !!look && (Object.keys(look) as (keyof StoryLook)[]).some((k) => favorite.look[k] !== look[k]),
+    favoriteChanged: !!favorite && !!look && !sameLook(favorite.look, look),
     applyFavorite: (f: Favorite) => {
       if (!base || !picked) return;
       setApplied({ key: picked.key, id: f.id });

@@ -23,6 +23,7 @@ export const favorite = v.object({
   look: v.object({
     view: v.string(),
     theme: v.string(),
+    threeD: v.optional(v.boolean()),
     length: v.number(),
     splitBy: v.string(),
     areaLevel: v.string(),

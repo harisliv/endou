@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 import { api } from './_generated/api';
 import schema from './schema';
 
-// Nothing is Premium in production yet; these tests use the made-up entries (a run theme, two effects, image).
+// Nothing is Premium in production yet; these tests use the made-up entries (two effects and image export).
 vi.mock('@endou/core/story/premium', async (original) => {
   const real = await original<typeof import('@endou/core/story/premium')>();
   return { ...real, PREMIUM_ITEMS: real.TEST_PREMIUM_ITEMS };
@@ -282,15 +282,16 @@ describe('refresh, preferences, delete', () => {
     const ann = as('ann');
     await ann.mutation(api.users.ensure, {});
     const prefs = {
-      theme: { run: 'run-neon-night', track: 'track-paper' },
+      theme: { run: 'run-afterglow', track: 'track-afterglow' },
       storyLength: 20,
       maxHr: null,
       favorites: [],
       effects: { laps: 'zoom', totals: 'pop' },
     };
     await ann.mutation(api.preferences.set, prefs);
+    // The one theme is never Premium, so it is kept whole.
+    expect((await ann.query(api.preferences.get, {}))?.theme).toEqual(prefs.theme);
     expect(await ann.query(api.preferences.get, {})).toMatchObject({
-      theme: { track: 'track-paper' },
       storyLength: 20,
       effects: { laps: 'slide', totals: 'pop' },
     });
@@ -298,7 +299,7 @@ describe('refresh, preferences, delete', () => {
     await webhook(purchase('ann'));
     await ann.mutation(api.preferences.set, prefs);
     expect(await ann.query(api.preferences.get, {})).toMatchObject({
-      theme: { run: 'run-neon-night', track: 'track-paper' },
+      theme: prefs.theme,
       effects: { laps: 'zoom', totals: 'pop' },
     });
   });

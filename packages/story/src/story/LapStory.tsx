@@ -1,5 +1,5 @@
-// The lap story: instead of a map, the session plays out on a track, in a
-// pool or as a power chart, one lap at a time, ending on a table of laps.
+// The lap story: instead of a map, the session plays out as line figures on a track, a treadmill, in a
+// pool or on an indoor trainer, one lap at a time, ending on a table of laps.
 
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from 'remotion';

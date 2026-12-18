@@ -1,5 +1,5 @@
 // Per-frame motion of the lap views' line figures (the runner, the treadmill belt, the swimmer, the rider's speed
-// lines), shared by both engines so the figures move the same frame by frame. Every table is summed in 32-bit
+// lines), so the figures move the same frame by frame in the preview and the export. Every table is summed in 32-bit
 // floats, once per story; a frame only looks its values up. Plain TypeScript: no DOM, no React.
 
 import { lapFrameState, type LapTimeline } from './lapTimeline';

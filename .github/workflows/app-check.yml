@@ -12,8 +12,6 @@ on:
       - 'apps/web/**'
       - 'packages/**'
       - 'lab/app-check/**'
-      - 'lab/app-check/server.mjs'
-      - 'lab/app-check/run.mjs'
       - 'scripts/**'
       - 'vercel.json'
       - 'pnpm-lock.yaml'
