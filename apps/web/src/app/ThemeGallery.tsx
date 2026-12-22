@@ -336,7 +336,7 @@ export function ThemePicker({
   family: ThemeFamily;
   theme: Theme;
   onChange: (t: Theme) => void;
-  disabled: boolean;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const list = THEMES[family];

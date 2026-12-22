@@ -5,51 +5,28 @@ import { formatClock, formatDistance } from '@endou/core/story/format';
 import { byStart, chainProblem, sportLabel } from '@endou/core/strava/group';
 import type { StravaActivity } from '@endou/core/strava/types';
 import { useEffect, useMemo, useState } from 'react';
-import type { ActivityFeed } from './feed';
 import { Icon } from './icons';
 import { SportIcon, sportIconOf } from './SportIcon';
+import type { Activities } from './useActivities';
 
 export function ActivityList({
-  feed,
+  list,
   current,
   onOpen,
 }: {
-  feed: ActivityFeed;
+  list: Activities;
   /** Key of the activity (or joined ids) playing in the story. */
   current: string | null;
   onOpen: (list: StravaActivity[]) => void;
 }) {
-  const [activities, setActivities] = useState<StravaActivity[]>([]);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
+  const { activities, hasMore, busy, error } = list;
   const [multisport, setMultisport] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  const loadPage = async (next: number) => {
-    setBusy('Loading activities…');
-    setError(null);
-    try {
-      const res = await feed.list(next);
-      setActivities((prev) => (next === 1 ? res.activities : [...prev, ...res.activities]));
-      setHasMore(res.hasMore);
-      setPage(next);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  // The list stays mounted in story mode, so going back never refetches (Strava's quota is shared by everyone).
+  // An emptied list (another account signed in) takes the ticks with it.
   useEffect(() => {
-    setActivities([]);
-    setSelected([]);
-    void loadPage(1);
-    // A new feed (sign-in, sign-out) starts the list over.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [feed]);
+    if (!activities.length) setSelected([]);
+  }, [activities]);
 
   const chosen = useMemo(() => activities.filter((a) => selected.includes(a.id)).sort(byStart), [activities, selected]);
 
@@ -166,14 +143,14 @@ export function ActivityList({
         <button
           type="button"
           className="glass mt-3.5 h-12 rounded-2xl font-semibold text-swim"
-          disabled={!!busy}
-          onClick={() => loadPage(page + 1)}
+          disabled={busy}
+          onClick={() => void list.loadMore()}
         >
           Load more
         </button>
       )}
 
-      {busy && <p className="text-shadow px-1.5 pt-2 text-center text-soft">{busy}</p>}
+      {busy && <p className="text-shadow px-1.5 pt-2 text-center text-soft">Loading activities…</p>}
       {error && <p className="text-shadow px-1.5 pt-2 text-center text-hr">{error}</p>}
       <p className="mt-3.5 text-center text-[11px] text-soft">Powered by Strava</p>
 
