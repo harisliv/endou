@@ -1,15 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
-import type { LegKind } from '@endou/core/model';
-import { riderLine, runnerPose, sportGlyph, swimmerPose } from '@endou/core/sportIcons';
 import { formatClock, formatDistance, formatPace } from '@endou/core/story/format';
 import { nameCaps } from '@endou/core/story/mapNames';
 import { PHOTO_IN_FRAMES } from '@endou/core/story/photos';
 import { clamp, prismBeat, prismModel, type PrismModel } from '@endou/core/story/prism';
 import { alpha, dim, mix, type Theme } from '@endou/core/story/themes';
-import { activityTitle, endFrame, FPS, HEIGHT, pacing, WIDTH } from '@endou/core/story/timeline';
+import { activityTitle, endFrame, HEIGHT, pacing, WIDTH } from '@endou/core/story/timeline';
 import type { PiecesStoryProps } from './PiecesStory';
 import { PhotoLayer } from './photos';
+import { paintAthlete } from './prismAthlete';
 import { paintPrism, prismColor } from './prismArt';
 import {
   CreditRow,
@@ -37,54 +36,6 @@ const figure = (t: Theme, px: number) => ({
   letterSpacing: '0.005em',
   whiteSpace: 'nowrap' as const,
 });
-
-function Athlete({ kind, frame, color }: { kind: LegKind; frame: number; color: string }) {
-  const t = useTheme();
-  const turns = frame / FPS;
-  const phase = turns * 3 * Math.PI + Math.PI / 2;
-  const run = runnerPose(phase, 0.94, 224);
-  const swim = swimmerPose(turns, 126);
-  if (kind === 'other') return null;
-  return (
-    <svg
-      width={315}
-      height={180}
-      viewBox="-180 0 455 260"
-      stroke={color}
-      fill="none"
-      strokeWidth={14}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ position: 'absolute', right: SIDE, top: 318 }}
-    >
-      {[0, 1, 2].map((i) => {
-        const u = (((turns * 2 + i / 3) % 1) + 1) % 1;
-        return <path key={i} d={`M${10 - u * 110} ${91 + i * 32}h-60`} opacity={0.75 * (1 - u)} strokeWidth={8} />;
-      })}
-      {kind === 'bike' ? (
-        sportGlyph('bike').marks.map((m, i) => <path key={i} d={i === 0 ? riderLine(phase) : m.d} />)
-      ) : kind === 'swim' ? (
-        <g>
-          {swim.under.map((d, i) => (
-            <path key={i} d={d} opacity={0.54} />
-          ))}
-          <path d={swim.body} />
-          {swim.over.map((d, i) => (
-            <path key={i} d={d} />
-          ))}
-          <circle cx={swim.head.x} cy={swim.head.y} r={swim.head.r} fill={t.bg} />
-        </g>
-      ) : (
-        <g>
-          {run.lines.map((d, i) => (
-            <path key={i} d={d} />
-          ))}
-          <circle cx={run.head.x} cy={run.head.y} r={run.head.r} />
-        </g>
-      )}
-    </svg>
-  );
-}
 
 function Disciplines({ model, progress }: { model: PrismModel; progress: number }) {
   const t = useTheme();
@@ -151,11 +102,15 @@ export function PrismStory({ activity, map, length, splitBy, photos, showHr }: P
   const { race, tracks, splits } = model;
   const { progress, index, yaw, ending, part, journey } = prismBeat(model, frame, length);
   const photo = photos?.length ? (p.outroEnd === 0 ? 1 : clamp((frame - p.outroEnd) / PHOTO_IN_FRAMES)) : 0;
+  const athlete = tracks[race ? index : 0].athlete;
+  const color = race ? prismColor(t, index) : t.accent;
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const ctx = canvas.current?.getContext('2d');
-    if (ctx) paintPrism(ctx, t, model, yaw, progress, photo);
-  }, [t, model, yaw, progress, photo]);
+    if (!ctx) return;
+    paintPrism(ctx, t, model, yaw, progress, photo);
+    paintAthlete(ctx, t, athlete, frame - endFrame(length), color);
+  }, [t, model, yaw, progress, photo, athlete, frame, length, color]);
   const { appear } = useCardEntrances(frame - p.outroEnd, p.beat);
   const hrColor = useHrColor();
   const leg = tracks[0].leg;
@@ -169,7 +124,6 @@ export function PrismStory({ activity, map, length, splitBy, photos, showHr }: P
   const current = splits[index];
   const pace = formatPace(leg.kind, done ? activity.distance / Math.max(1, activity.moving) : (current?.speed ?? 0));
   const hr = done ? activity.avgHr : race ? tracks[index].leg.avgHr : current.avgHr;
-  const sport = race ? tracks[index].leg.kind : leg.kind;
   const time = formatClock(
     done
       ? activity.moving
@@ -259,7 +213,7 @@ export function PrismStory({ activity, map, length, splitBy, photos, showHr }: P
       >
         <div
           style={{
-            ...figure(t, Math.min(238, 1460 / distance.value.length)),
+            ...figure(t, Math.min(238, 955 / distance.value.length)),
             lineHeight: '220px',
           }}
         >
@@ -267,9 +221,6 @@ export function PrismStory({ activity, map, length, splitBy, photos, showHr }: P
         </div>
         <div style={{ ...figure(t, 118), color: prismColor(t, 1) }}>{distance.unit.toUpperCase()}</div>
       </div>
-      {distance.value.length <= 4 && (
-        <Athlete kind={sport} frame={frame - endFrame(length)} color={race ? prismColor(t, index) : t.accent} />
-      )}
       <CreditRow activity={activity} style={{ position: 'absolute', left: SIDE, right: SIDE, top: 527 }} />
       {race ? (
         <Disciplines model={model} progress={progress} />

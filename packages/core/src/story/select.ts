@@ -75,11 +75,7 @@ export function familyFor(
   return routeKind === 'bike' ? 'bike' : routeKind === 'swim' ? 'swim' : 'run';
 }
 
-/** One separate ribbon per discipline, in race order. Transitions count towards the finish clock. */
-export function isTriathlon(activity: Activity): boolean {
-  const sports = activity.legs.filter((leg) => leg.kind !== 'transition');
-  return sports.length === 3 && sports[0].kind === 'swim' && sports[1].kind === 'bike' && sports[2].kind === 'run';
-}
+export { isTriathlon } from '../model';
 
 export type Route3D = 'prism' | 'atlas' | 'wire';
 export const isPrism = (layout?: string): layout is 'prism' | 'atlas' => layout === 'prism' || layout === 'atlas';
