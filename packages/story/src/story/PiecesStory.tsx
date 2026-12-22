@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame } from 'remotion';
+import { isPrism } from '@endou/core/story/select';
 import { groupLetter, isWorkout, lapGroups, mainSpan, type LapGroup } from '@endou/core/laps';
 import { movingAt, type Activity } from '@endou/core/model';
 import { lapStarts, type LapEffect, type StoryEffects } from '@endou/core/story/effects';
@@ -63,6 +64,7 @@ import {
   wireView,
   wireYaw,
 } from '@endou/core/story/wire';
+import { PrismStory } from './PrismStory';
 import { cornerFit, PHOTO_ART_BOX, PhotoLayer } from './photos';
 import {
   Backdrop,
@@ -149,13 +151,16 @@ const showsGroups = ({
 
 /** Frame the totals card arrives: a workout's at 6 s, the others' at 10 s, or sooner in a shorter story. */
 export function piecesTotalsStart(props: Pick<PiecesStoryProps, 'activity' | 'splitBy' | 'theme' | 'draw' | 'length'>) {
+  if (isPrism(props.theme.layout)) return pacing(props.length).outroEnd;
   const start = showsGroups(props) ? WORKOUT_TOTALS_START : TOTALS_START;
   return Math.max(0, Math.min(start, pacing(props.length).outroEnd));
 }
 
 export const PiecesStory: React.FC<PiecesStoryProps> = ({ theme, maxHr, effects, weather, ...props }) => (
   <StoryProviders theme={theme} maxHr={maxHr} effects={effects} weather={weather}>
-    {theme.layout === 'wire' ? (
+    {isPrism(theme.layout) ? (
+      <PrismStory {...props} />
+    ) : theme.layout === 'wire' ? (
       <Wire {...props} />
     ) : props.draw === 'whole' ? (
       <Whole {...props} />

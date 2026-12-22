@@ -1,3 +1,4 @@
+import { atlasMaps } from './atlas';
 import { geoMercator } from 'd3-geo';
 import type { Activity } from '@endou/core/model';
 import { LATIN } from '@endou/core/story/mapNames';
@@ -29,6 +30,8 @@ export type MapOptions = {
   fit?: [number, number];
   /** False skips drawing the street map; only the route projection and place name are built. */
   basemap?: boolean;
+  /** Separate flat, circular map under every Prism ribbon. */
+  atlas?: boolean;
   /**
    * Also collect the streets and water around the route as thin lines (`StoryMap.sketch`), for the wireframe,
    * out to `cover`: the route-space area its screen shows, given the route's projected points.
@@ -183,16 +186,19 @@ const PLACE_CLASSES: Record<Exclude<AreaLevel, 'hidden'>, string[]> = {
 };
 
 export async function buildStoryMap(activity: Activity, opts: MapOptions): Promise<StoryMap> {
-  const total = activity.points[activity.points.length - 1]?.dist ?? 0;
-  // Trimming hides home; a swim cannot reveal it, so swim points are never trimmed.
-  const isSwim = new Uint8Array(activity.points.length);
-  for (const leg of activity.legs) if (leg.kind === 'swim') isSwim.fill(1, leg.firstPoint, leg.lastPoint);
-  const visible = activity.points.map(
-    (p, i) =>
-      p.lat !== null &&
-      p.lon !== null &&
-      (isSwim[i] === 1 || (p.dist >= opts.trimMeters && p.dist <= total - opts.trimMeters)),
-  );
+  // Trim each discipline exactly as it would be trimmed when viewed on its own. Transition
+  // ranges overlap their neighbours and must never put a hidden endpoint back in the picture.
+  const visible = new Uint8Array(activity.points.length);
+  for (const leg of activity.legs) {
+    if (leg.kind === 'transition') continue;
+    const start = activity.points[leg.firstPoint]?.dist ?? 0;
+    const end = activity.points[leg.lastPoint - 1]?.dist ?? 0;
+    for (let i = leg.firstPoint; i < leg.lastPoint; i++) {
+      const p = activity.points[i];
+      if (p.lat === null || p.lon === null) continue;
+      if (leg.kind === 'swim' || (p.dist - start >= opts.trimMeters && end - p.dist >= opts.trimMeters)) visible[i] = 1;
+    }
+  }
   const [fitFrom, fitTo] = opts.fit ?? [0, activity.points.length];
   const inFit = (i: number) => visible[i] && i >= fitFrom && i < fitTo;
   const fitted = activity.points.some((_, i) => inFit(i));
@@ -237,7 +243,14 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
       z: labelZ,
     })),
   );
-  const labelFeatures = await fetchTiles(labelTiles);
+  // A standalone ribbon can still play when the optional place-name lookup is unavailable.
+  const labelOnly = opts.basemap === false && !opts.sketch;
+  const atlas = opts.atlas ? atlasMaps(activity, master, xs, ys) : undefined;
+  const labelFeatures = labelOnly
+    ? opts.areaLevel === 'hidden'
+      ? []
+      : await fetchTiles(labelTiles).catch(() => [])
+    : await fetchTiles(labelTiles);
   const waterName = pickWaterName(labelFeatures, center);
 
   const layers = await Promise.all(
@@ -290,6 +303,7 @@ export async function buildStoryMap(activity: Activity, opts: MapOptions): Promi
     xs,
     ys,
     areaName: opts.areaLevel === 'hidden' ? null : pickArea(allLabels, center, opts.areaLevel),
+    atlas: await atlas,
     sketch: opts.sketch ? await sketchMap(master, xs, ys, labelFeatures, opts.sketch.cover(xs, ys)) : undefined,
   };
 }

@@ -256,6 +256,17 @@ function demos(): Demo[] {
       seed: 9,
     }),
   );
+  add(
+    'Long Run',
+    'Run',
+    BASE - 5 * DAY,
+    build(BASE - 5 * DAY, kmLaps(21098, 3.42, 141), {
+      gps: loop(CENTER, 21098, 1.65),
+      step: 2,
+      seed: 12,
+      altitude: true,
+    }),
+  );
   return list.sort((a, b) => Date.parse(b.summary.start) - Date.parse(a.summary.start));
 }
 

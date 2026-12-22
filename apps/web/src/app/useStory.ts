@@ -10,7 +10,17 @@ import type { EffectSection } from '@endou/core/story/effects';
 import { reachMeters, type MapNames } from '@endou/core/story/mapNames';
 import type { StoryPhoto } from '@endou/core/story/photos';
 import { favoritesFor, lookFamily, sessionKind, type Favorite, type StoryLook } from '@endou/core/story/favorites';
-import { familyFor, lapScenesFor, openingStory, routeLegs, type View } from '@endou/core/story/select';
+import {
+  DEFAULT_3D,
+  familyFor,
+  isPrism,
+  isTriathlon,
+  lapScenesFor,
+  openingStory,
+  routeLegs,
+  type Route3D,
+  type View,
+} from '@endou/core/story/select';
 import { themeFor, type Theme } from '@endou/core/story/themes';
 import type { StoryLength } from '@endou/core/story/timeline';
 import { weatherDuring } from '@endou/core/weather';
@@ -31,8 +41,10 @@ export type StoryOptions = {
   trimMeters: number;
   showHr: boolean;
   poolLength: number;
-  /** Draw the route story as the 3D wireframe in the theme's own colours and type. */
+  /** Draw the route story in 3D in the theme's own colours and type. */
   threeD: boolean;
+  style3D: Route3D;
+  singleLeg: boolean;
   /** Draw the route split by split, or whole as one line with its splits charted under it. */
   routeDraw: RouteDraw;
 };
@@ -46,6 +58,8 @@ const DEFAULT_OPTIONS: StoryOptions = {
   showHr: true,
   poolLength: 25,
   threeD: false,
+  style3D: DEFAULT_3D,
+  singleLeg: false,
   routeDraw: 'splits',
 };
 
@@ -82,6 +96,8 @@ export function useStory(
       trimMeters: look.trimMeters,
       showHr: look.showHr,
       poolLength: look.poolLength,
+      threeD: !!look.style3D,
+      style3D: look.style3D ?? DEFAULT_3D,
     }));
     const routeKind = routeLeg !== null ? activity.legs[routeLeg].kind : null;
     const lookFam = lookFamily(look.view, routeKind);
@@ -99,6 +115,7 @@ export function useStory(
     setOptions((o) => ({
       ...o,
       ...openingStory(base),
+      singleLeg: false,
       splitBy: isWorkout(base) ? 'laps' : 'distance',
       poolLength: 25,
     }));
@@ -111,12 +128,21 @@ export function useStory(
   const legsWithRoutes = useMemo(() => (activity ? routeLegs(activity) : []), [activity]);
   const scene = options.view !== 'route' && lapScenes.includes(options.view) ? options.view : null;
   const showRoute = !scene && options.routeLeg !== null && legsWithRoutes.includes(options.routeLeg);
-  // A multisport route story covers one leg, as an activity of its own.
-  const routeActivity = useMemo(
+  const family = familyFor(scene, showRoute ? (activity?.legs[options.routeLeg!]?.kind ?? null) : null);
+  const pickedTheme: Theme | null = family ? themeFor(family, prefs.themes[family]) : null;
+  const theme = useMemo<Theme | null>(
     () =>
-      activity && showRoute ? (activity.legs.length > 1 ? legActivity(activity, options.routeLeg!) : activity) : null,
-    [activity, showRoute, options.routeLeg],
+      pickedTheme && !scene && (options.threeD || pickedTheme.layout === 'wire')
+        ? { ...pickedTheme, layout: options.style3D }
+        : pickedTheme,
+    [pickedTheme, options.threeD, options.style3D, scene],
   );
+  const canShowRace = !!activity && showRoute && isPrism(theme?.layout) && isTriathlon(activity);
+  const fullRace = canShowRace && !options.singleLeg;
+  const routeActivity = useMemo(() => {
+    if (!activity || !showRoute) return null;
+    return fullRace || activity.legs.length === 1 ? activity : legActivity(activity, options.routeLeg!);
+  }, [activity, showRoute, fullRace, options.routeLeg]);
 
   // Weather shows on stories of an activity recorded outdoors that stay outdoors: its route, or laps on a track.
   const weatherFits = !!picked?.weather && (showRoute || scene === 'track');
@@ -128,16 +154,6 @@ export function useStory(
     [weatherHours.hours, weatherActivity],
   );
 
-  const family = familyFor(scene, routeActivity?.legs[0].kind ?? null);
-  const pickedTheme: Theme | null = family ? themeFor(family, prefs.themes[family]) : null;
-  // 3D draws any route theme as the wireframe; the Wireframe themes always are.
-  const theme: Theme | null = useMemo(
-    () =>
-      pickedTheme && options.threeD && !scene && pickedTheme.layout !== 'wire'
-        ? { ...pickedTheme, layout: 'wire' }
-        : pickedTheme,
-    [pickedTheme, options.threeD, scene],
-  );
   const themeMapKey = theme ? mapKey(theme) : '';
 
   useEffect(() => {
@@ -150,11 +166,19 @@ export function useStory(
       ? mainSpan(routeActivity)
       : null;
   // A route drawn whole fits above its splits chart; the street-map story draws one way only.
-  const draw = theme?.layout === 'map' ? null : options.routeDraw;
+  const draw = theme?.layout === 'map' || isPrism(theme?.layout) ? null : options.routeDraw;
   // The lap views draw their own venue; only route stories need a map.
   const wantedMap =
     routeActivity && theme
-      ? JSON.stringify([picked?.key, options.routeLeg, options.areaLevel, options.trimMeters, themeMapKey, fit, draw])
+      ? JSON.stringify([
+          picked?.key,
+          fullRace ? 'race' : options.routeLeg,
+          options.areaLevel,
+          options.trimMeters,
+          themeMapKey,
+          fit,
+          draw,
+        ])
       : null;
   const requested = useRef<string | null>(null);
   useEffect(() => {
@@ -213,6 +237,7 @@ export function useStory(
   const look: StoryLook | null = theme && {
     view: scene ?? 'route',
     theme: theme.id,
+    ...(isPrism(theme.layout) || theme.layout === 'wire' ? { style3D: theme.layout } : {}),
     length: prefs.length,
     splitBy: options.splitBy,
     areaLevel: options.areaLevel,
@@ -226,7 +251,17 @@ export function useStory(
     activity,
     story,
     theme,
-    /** The theme as picked, before 3D turns it into the wireframe. */
+    canShowRace,
+    fullRace,
+    selectLeg: (leg: number | null) =>
+      setOptions((o) => ({
+        ...o,
+        // Changing sport can also change the picked theme. Keep the 3D race controls available.
+        threeD: o.threeD || canShowRace,
+        singleLeg: leg !== null,
+        routeLeg: leg ?? o.routeLeg,
+      })),
+    /** The theme as picked, before the 3D override. */
     pickedTheme,
     family,
     scene,
@@ -261,7 +296,9 @@ export function useStory(
     look,
     /** Whether the story has moved away from its favorite since it was applied. */
     favoriteChanged:
-      !!favorite && !!look && (Object.keys(look) as (keyof StoryLook)[]).some((k) => favorite.look[k] !== look[k]),
+      !!favorite &&
+      !!look &&
+      (Object.keys({ ...favorite.look, ...look }) as (keyof StoryLook)[]).some((k) => favorite.look[k] !== look[k]),
     applyFavorite: (f: Favorite) => {
       if (!base || !picked) return;
       setApplied({ key: picked.key, id: f.id });

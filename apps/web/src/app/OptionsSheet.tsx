@@ -6,7 +6,7 @@ import { effectSeconds, LAP_EFFECTS, TOTALS_EFFECTS, type Effect } from '@endou/
 import type { Activity } from '@endou/core/model';
 import { NAME_COUNTS, NAME_REACHES, PEAK_MIN_M, type NameReach } from '@endou/core/story/mapNames';
 import { splitUnit, type SplitBy } from '@endou/core/splits';
-import { VIEW_LABEL, type View } from '@endou/core/story/select';
+import { isPrism, VIEW_LABEL, type View } from '@endou/core/story/select';
 import { formatClock, formatDistance } from '@endou/core/story/format';
 import { SKY_LABEL, weatherText, type Weather } from '@endou/core/weather';
 import type { AreaLevel } from '@endou/story/map/buildMap';
@@ -148,16 +148,19 @@ export function RouteRows({ s }: { s: StoryState }) {
           />
         </Row>
       )}
-      {s.showRoute && s.legsWithRoutes.length > 1 && (
+      {s.showRoute && (s.legsWithRoutes.length > 1 || s.canShowRace) && (
         <Row label="Leg">
           <Choice
-            value={String(options.routeLeg)}
-            onChange={(v) => s.setOption('routeLeg', Number(v))}
-            items={s.legsWithRoutes.map((i) => ({ value: String(i), label: legLabel(i) }))}
+            value={s.fullRace ? 'race' : String(options.routeLeg)}
+            onChange={(v) => s.selectLeg(v === 'race' ? null : Number(v))}
+            items={[
+              ...(s.canShowRace ? [{ value: 'race', label: 'All' }] : []),
+              ...s.legsWithRoutes.map((i) => ({ value: String(i), label: legLabel(i) })),
+            ]}
           />
         </Row>
       )}
-      {s.showRoute && routeActivity && routeActivity.laps.length > 1 && (
+      {s.showRoute && !s.fullRace && routeActivity && routeActivity.laps.length > 1 && (
         <Row label="Split by">
           <Choice
             value={options.splitBy}
@@ -173,14 +176,27 @@ export function RouteRows({ s }: { s: StoryState }) {
         <Row label="3D">
           <Switch
             // The Wireframe themes are always 3D.
-            checked={options.threeD || s.theme.layout === 'wire'}
+            checked={isPrism(s.theme.layout) || s.theme.layout === 'wire'}
             disabled={s.pickedTheme?.layout === 'wire'}
             onCheckedChange={(v) => s.setOption('threeD', v)}
-            aria-label="3D wireframe"
+            aria-label="3D route"
           />
         </Row>
       )}
-      {s.showRoute && s.theme && s.theme.layout !== 'map' && (
+      {s.showRoute && (isPrism(s.theme?.layout) || s.theme?.layout === 'wire') && (
+        <Row label="3D style">
+          <Choice
+            value={options.style3D}
+            onChange={(v) => s.setOption('style3D', isPrism(v) ? v : 'wire')}
+            items={[
+              { value: 'prism', label: 'Prism' },
+              { value: 'atlas', label: 'Prism Atlas' },
+              { value: 'wire', label: 'Wireframe' },
+            ]}
+          />
+        </Row>
+      )}
+      {s.showRoute && (s.theme?.layout === 'pieces' || s.theme?.layout === 'wire') && (
         <Row label="Draw route">
           <Choice
             value={options.routeDraw}

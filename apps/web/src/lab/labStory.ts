@@ -2,7 +2,7 @@
 // against the old app still for still (the old app has the same function in legacy/src/lab.ts).
 
 import { legActivity, type Activity } from '@endou/core/model';
-import { familyFor, openingStory, type View } from '@endou/core/story/select';
+import { DEFAULT_3D, familyFor, isTriathlon, openingStory, type View } from '@endou/core/story/select';
 import { themeFor } from '@endou/core/story/themes';
 import type { StoryLength } from '@endou/core/story/timeline';
 import { buildActivity } from '@endou/core/strava/group';
@@ -16,6 +16,7 @@ export type LabParams = {
   demo: string;
   view?: View;
   leg?: number;
+  threeD?: boolean | 'atlas';
   themeId?: string;
   length: StoryLength;
 };
@@ -43,8 +44,10 @@ export async function labStory(p: LabParams): Promise<Story> {
     return lapStory(activity, view, 25, { ...options, theme });
   }
   const leg = p.leg ?? opening.routeLeg!;
-  const routeActivity = activity.legs.length > 1 ? legActivity(activity, leg) : activity;
-  const theme = themeFor(familyFor(null, routeActivity.legs[0].kind)!, p.themeId);
+  const race = p.threeD && p.leg === undefined && isTriathlon(activity);
+  const routeActivity = !race && activity.legs.length > 1 ? legActivity(activity, leg) : activity;
+  const picked = themeFor(familyFor(null, activity.legs[leg].kind)!, p.themeId);
+  const theme = p.threeD ? { ...picked, layout: p.threeD === 'atlas' ? ('atlas' as const) : DEFAULT_3D } : picked;
   await loadThemeFonts(theme);
   const map = await buildRouteMap(routeActivity, theme, { areaLevel: 'city', trimMeters: 200, splitBy: 'distance' });
   return routeStory(routeActivity, map, 'distance', { ...options, theme });

@@ -4,7 +4,7 @@
 import { isWorkout } from '../laps';
 import type { Activity, LegKind } from '../model';
 import type { SplitBy } from '../splits';
-import { familyFor, hintedScene, lapScenesFor, routeLegs, VIEW_LABEL, type View } from './select';
+import { familyFor, hintedScene, lapScenesFor, routeLegs, VIEW_LABEL, type Route3D, type View } from './select';
 import type { ThemeFamily } from './themes';
 import type { StoryLength } from './timeline';
 
@@ -20,6 +20,7 @@ export type StoryLook = {
   view: View;
   /** Theme id within the view's family. */
   theme: string;
+  style3D?: Route3D;
   length: StoryLength;
   splitBy: SplitBy;
   areaLevel: 'city' | 'neighbourhood' | 'hidden';

@@ -2,6 +2,7 @@
 // The app previews it with StoryPreview and exports it with exportStory.
 
 import { Player, Thumbnail, type PlayerRef } from '@remotion/player';
+import { isPrism } from '@endou/core/story/select';
 import type { Activity } from '@endou/core/model';
 import type { SplitBy } from '@endou/core/splits';
 import type { LapScene } from '@endou/core/story/lapTimeline';
@@ -46,7 +47,7 @@ export function lapStory(activity: Activity, scene: LapScene, poolLength: number
   return { kind: 'laps', props: { activity, scene, poolLength, ...o } };
 }
 
-/** A route story for one leg (already cut out with legActivity) on its map. */
+/** A route story for a single leg or the full Prism triathlon. */
 export function routeStory(
   activity: Activity,
   map: StoryMap,
@@ -66,7 +67,7 @@ export const workoutStory = (activity: Activity, theme: Theme, splitBy: SplitBy,
   theme.layout === 'pieces' && draw === 'splits' && splitBy === 'laps' && isWorkout(activity);
 
 /**
- * Every route theme draws the street map in natural colours; pieces themes fade it out around the route.
+ * Flat themes draw a street map in natural colours. Prism Atlas gets a separate street network for each leg.
  * Wireframe themes draw no basemap: they take the streets and water around the route as thin lines instead.
  * A workout's map fits its main laps, wider, so a warm-up jog to the track doesn't shrink the track.
  * A route drawn whole fits above its splits chart.
@@ -83,9 +84,10 @@ export function buildRouteMap(
 ): Promise<StoryMap> {
   const pieces = theme.layout !== 'map';
   const wire = theme.layout === 'wire';
+  const prism = isPrism(theme.layout);
   const workout = workoutStory(activity, theme, splitBy, draw);
-  // The wireframe refits the route in 3D itself; the wide box only gives its projection more pixels.
-  const box = workout || wire ? WORKOUT_ROUTE_BOX : draw === 'whole' ? WHOLE_ROUTE_BOX : PIECES_ROUTE_BOX;
+  // Both 3D styles refit the route themselves. The wide box gives the projection more pixels.
+  const box = workout || wire || prism ? WORKOUT_ROUTE_BOX : draw === 'whole' ? WHOLE_ROUTE_BOX : PIECES_ROUTE_BOX;
   return buildStoryMap(activity, {
     width: WIDTH,
     height: HEIGHT,
@@ -94,15 +96,17 @@ export function buildRouteMap(
     areaLevel,
     trimMeters,
     fit: workout ? (mainSpan(activity) ?? undefined) : undefined,
-    basemap: !wire,
+    basemap: !wire && !prism,
+    atlas: theme.layout === 'atlas',
     sketch: wire ? { cover: (xs, ys) => wireMapCover(activity, xs, ys, draw) } : undefined,
     colors: mapColors(theme),
-    fade: pieces && !wire ? { box, feather: PIECES_MAP_FEATHER } : undefined,
+    fade: pieces && !wire && !prism ? { box, feather: PIECES_MAP_FEATHER } : undefined,
   });
 }
 
 /** The key that decides whether a theme change needs a new map: its layout and its map colours. */
-export const mapKey = (theme: Theme) => `${theme.layout}:${JSON.stringify(mapColors(theme))}`;
+export const mapKey = (theme: Theme) =>
+  isPrism(theme.layout) ? theme.layout : `${theme.layout}:${JSON.stringify(mapColors(theme))}`;
 
 /** Frame the story's totals card arrives, where a change of totals effect shows first. */
 export const totalsFrame = (story: Story) =>

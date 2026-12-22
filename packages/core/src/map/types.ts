@@ -49,7 +49,19 @@ export type SketchLabel = {
 /** The map around the route for the wireframe: lines, tinted areas and names. */
 export type Sketch = { lines: SketchLine[]; areas: SketchArea[]; labels: SketchLabel[] };
 
+export type AtlasMap = {
+  /** Paths on one disc, in the same centred, north-up coordinates as its Prism ribbon. */
+  water: number[][];
+  parks: number[][];
+  streets: number[][];
+  roads: number[][];
+  highways: number[][];
+  rivers: number[][];
+};
+
 export type StoryMap = {
+  /** One map per discipline in activity order. A fully hidden track gets no map. */
+  atlas?: (AtlasMap | null)[];
   /** Sorted from widest (s = 1) to most zoomed in. */
   layers: MapLayer[];
   /** Screen point the camera centre is drawn at. */

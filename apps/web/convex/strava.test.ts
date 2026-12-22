@@ -229,6 +229,7 @@ describe('Strava reads', () => {
         sportType: 'Run',
         start: '2026-10-14T07:00:00Z',
         elapsed: 60,
+        moving: 60,
         distance: 200,
         startLatLng: [1, 2],
         endLatLng: null,
@@ -381,6 +382,37 @@ describe('cover photo', () => {
   });
 });
 
+test('a saved 3D story retains its style alongside older favorites', async () => {
+  const { as } = setup();
+  const ann = as('ann');
+  await ann.mutation(api.users.ensure, {});
+  const favorite = {
+    id: 'run',
+    name: 'Long run',
+    kind: { sport: 'run', indoor: false, intervals: false },
+    look: {
+      view: 'route',
+      theme: 'run-afterglow',
+      length: 20,
+      splitBy: 'distance',
+      areaLevel: 'hidden',
+      trimMeters: 200,
+      showHr: true,
+      poolLength: 25,
+    },
+  };
+  const favorites = [
+    favorite,
+    ...(['prism', 'atlas', 'wire'] as const).map((style3D) => ({
+      ...favorite,
+      id: style3D,
+      look: { ...favorite.look, style3D },
+    })),
+  ];
+  await ann.mutation(api.preferences.set, { theme: {}, storyLength: 20, maxHr: null, favorites });
+  expect((await ann.query(api.preferences.get, {}))?.favorites).toEqual(favorites);
+});
+
 describe('disconnect, deauthorize, delete', () => {
   test('Disconnect revokes and deletes the connection and lap roles; the account and preferences stay', async () => {
     const { t, as } = setup();
@@ -400,6 +432,7 @@ describe('disconnect, deauthorize, delete', () => {
       favorites: [],
       effects: null,
       weather: null,
+      mapNames: null,
     });
   });
 

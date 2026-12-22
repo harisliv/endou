@@ -134,9 +134,9 @@ export type Theme = {
   family: ThemeFamily;
   /**
    * Route families: pieces flying together over the map, the route drawn split by split on it,
-   * or the wireframe: the route lifted into 3D by its altitude over a ground grid, with no map.
+   * or a 3D route as a wireframe or a sculpted Prism ribbon.
    */
-  layout: 'pieces' | 'map' | 'wire';
+  layout: 'pieces' | 'map' | 'wire' | 'prism' | 'atlas';
   /** Lap views: flat line figures, the cartoon scenes, or the original chart and stadium views. */
   scene: 'minimal' | 'cartoon' | 'classic';
   /**
@@ -562,7 +562,7 @@ const ROUTE_FAMILIES: ThemeFamily[] = ['run', 'bike', 'swim'];
 export function describeTheme(t: Theme): { look: string; type: string } {
   let look: string;
   if (ROUTE_FAMILIES.includes(t.family)) {
-    const base = { map: 'Street map', pieces: 'Route pieces', wire: 'Wireframe 3D' }[t.layout];
+    const base = { map: 'Street map', pieces: 'Route pieces', wire: 'Wireframe 3D', prism: 'Prism 3D', atlas: 'Prism Atlas 3D' }[t.layout];
     look = `${base} · ${t.pattern === 'plain' ? ROUTE_LABEL[t.route] : `${PATTERN_LABEL[t.pattern]}, ${ROUTE_LABEL[t.route]}`}`;
   } else if (t.scene === 'minimal') {
     look = `Line figures · ${{ solid: 'solid', dashed: 'dashed', dots: 'dotted' }[t.line?.ground ?? 'solid']} lane`;
