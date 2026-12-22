@@ -63,6 +63,8 @@ export type SceneHints = {
   pool?: boolean;
   indoor?: boolean;
   treadmill?: boolean;
+  /** A bike leg isolated from a swim-bike-run race. */
+  triathlonBike?: boolean;
 };
 
 /** Where the data came from; drives the attribution the story must show. */
@@ -91,6 +93,11 @@ export type Activity = {
   hasGps: boolean;
 };
 
+export function isTriathlon(activity: Activity): boolean {
+  const sports = activity.legs.filter((leg) => leg.kind !== 'transition');
+  return sports.length === 3 && sports[0].kind === 'swim' && sports[1].kind === 'bike' && sports[2].kind === 'run';
+}
+
 /** One leg of a multisport activity as a single-sport activity of its own, with time and distance from zero. */
 export function legActivity(activity: Activity, index: number): Activity {
   const leg = activity.legs[index];
@@ -112,7 +119,7 @@ export function legActivity(activity: Activity, index: number): Activity {
     legs: [{ ...leg, start: 0, end: leg.end - leg.start, firstPoint: 0, lastPoint: points.length }],
     points,
     laps,
-    hints: {},
+    hints: leg.kind === 'bike' && isTriathlon(activity) ? { triathlonBike: true } : {},
     isMultisport: false,
     hasGps: points.some((p) => p.lat !== null),
   };

@@ -1,5 +1,5 @@
 import type { StoryMap } from '../map/types';
-import type { Activity, Leg } from '../model';
+import { isTriathlon, type Activity, type Leg } from '../model';
 import { computeSplits, relativeSpeeds, type SplitBy } from '../splits';
 import { depth, project, type View } from './scenes/perspective';
 import { endFrame, MAX_FRAMES, pacing, stepProgress, type StoryLength } from './timeline';
@@ -109,6 +109,7 @@ function atlasLens(radius: number, race: boolean, row: number) {
 export function prismModel(activity: Activity, map: StoryMap, by: SplitBy) {
   const sports = activity.legs.filter((l) => l.kind !== 'transition');
   const race = sports.length > 1;
+  const triathlon = isTriathlon(activity) || activity.hints.triathlonBike;
   const splits = race ? [] : computeSplits(activity, by);
   const tracks = sports.map((leg, i) => {
     const { vertices, radius } = ribbon(activity, map, leg, race);
@@ -126,7 +127,8 @@ export function prismModel(activity: Activity, map: StoryMap, by: SplitBy) {
         heightScale = Math.min(heightScale, (ceiling - back) / (z * camera.focal * Math.cos(camera.pitch)));
       }
     }
-    return { leg, before, vertices, atlas, radius, lens: camera, heightScale };
+    const athlete = leg.kind === 'bike' && triathlon ? ('tt' as const) : leg.kind;
+    return { leg, athlete, before, vertices, atlas, radius, lens: camera, heightScale };
   });
   return { race, tracks, splits, speeds: relativeSpeeds(splits) };
 }
