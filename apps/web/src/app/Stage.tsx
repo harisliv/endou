@@ -8,8 +8,8 @@ import { loadThemeFonts } from '@endou/story/story/fonts';
 import { exportStory, StoryPreview, totalsFrame, type Format } from '@endou/story/story/Story';
 import { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
 import { Toggle, ToggleGroup } from '@/components/animate-ui/components/base/toggle-group';
-import { Progress } from '@/components/ui/progress';
 import { Slider } from '@/components/ui/slider';
+import { ExportScreen, type ExportScreenState, type PreviousActivity } from './ExportScreen';
 import type { Picked } from './feed';
 import { Icon } from './icons';
 import { OptionsSheet } from './OptionsSheet';
@@ -20,12 +20,7 @@ import type { PhotosState } from './usePhotos';
 import type { StoryState } from './useStory';
 import type { Workout } from './useWorkout';
 
-type ExportState =
-  | { kind: 'idle' }
-  | { kind: 'rendering'; progress: number }
-  | { kind: 'ready'; file: File }
-  | { kind: 'done'; message: string }
-  | { kind: 'error'; message: string };
+type ExportState = { kind: 'idle' } | ExportScreenState | { kind: 'error'; message: string };
 
 export function Stage({
   mode,
@@ -36,6 +31,7 @@ export function Stage({
   workout,
   photos,
   onBack,
+  previous,
 }: {
   mode: 'browse' | 'story';
   picked: Picked | null;
@@ -45,6 +41,8 @@ export function Stage({
   workout: Workout;
   photos: PhotosState;
   onBack: () => void;
+  /** The activity before this one, offered once an export is done; null when there is none. */
+  previous: PreviousActivity | null;
 }) {
   const { story, theme, family } = s;
   const [format, setFormat] = useState<Format>('video');
@@ -111,17 +109,19 @@ export function Stage({
     player.play();
   }, [shown, photosOpen]);
 
-  // A rendered file goes stale as soon as the story settings change.
+  // A rendered file goes stale as soon as the story settings or the activity change.
   useEffect(() => {
     setExportState((e) => (e.kind === 'ready' || e.kind === 'done' ? { kind: 'idle' } : e));
-  }, [story, format]);
+  }, [story, format, picked?.key]);
 
   // Another activity drops the photos chosen for this one, so their sheet closes with it.
   useEffect(() => setPhotosOpen(false), [picked?.key]);
 
-  // Leaving the story closes the sheets.
+  // Leaving the story closes the sheets and stops an export. A file not shared yet waits for the way back.
   useEffect(() => {
     if (mode !== 'browse') return;
+    abortRef.current?.abort();
+    setExportState((e) => (e.kind === 'done' ? { kind: 'idle' } : e));
     setOptionsOpen(false);
     setPhotosOpen(false);
     setWizard((w) => ({ ...w, open: false }));
@@ -149,14 +149,20 @@ export function Stage({
     }
     const ac = new AbortController();
     abortRef.current = ac;
-    setExportState({ kind: 'rendering', progress: 0 });
+    setOptionsOpen(false);
+    setPhotosOpen(false);
+    setExportState({ kind: 'rendering', format, percent: 0 });
     try {
       await loadThemeFonts(theme);
       const file = await exportStory(
         story,
         format,
         picked?.name || 'story',
-        (progress) => setExportState({ kind: 'rendering', progress }),
+        // Whole percents only, so the page redraws at most a hundred times during a render.
+        (progress) => {
+          const percent = Math.round(progress * 100);
+          setExportState((e) => (e.kind === 'rendering' && e.percent !== percent ? { ...e, percent } : e));
+        },
         ac.signal,
       );
       // Sharing needs a fresh tap, so phones get a Share button instead of sharing here.
@@ -186,7 +192,10 @@ export function Stage({
     }
   };
 
-  const rendering = exportState.kind === 'rendering';
+  // While a story renders and until its file is dealt with, a light screen takes the stage and the story is
+  // unmounted: playing it as well would slow the render down.
+  const exporting =
+    mode === 'story' && exportState.kind !== 'idle' && exportState.kind !== 'error' ? exportState : null;
   const status = error ?? s.mapError;
   const asleep =
     mode === 'story' &&
@@ -212,7 +221,7 @@ export function Stage({
         className="relative aspect-[1080/1920] w-[min(100cqw,100cqh*9/16)] transition-opacity duration-300"
         style={{ opacity: mode === 'browse' ? 0.85 : 1 }}
       >
-        {story ? (
+        {exporting ? null : story ? (
           <StoryPreview story={story} format={format} onRef={setPlayer} />
         ) : (
           mode === 'story' && (
@@ -231,7 +240,22 @@ export function Stage({
         )}
       </div>
 
-      {mode === 'story' && (
+      {exporting && (
+        <ViewTransition default="controls">
+          <ExportScreen
+            state={exporting}
+            icon={picked?.icon ?? 'other'}
+            onCancel={() => abortRef.current?.abort()}
+            onShare={onShare}
+            onClose={() => setExportState({ kind: 'idle' })}
+            onHome={onBack}
+            previous={previous}
+            error={error}
+          />
+        </ViewTransition>
+      )}
+
+      {mode === 'story' && !exporting && (
         <ViewTransition default="controls">
           <div className="pointer-events-none absolute inset-0">
             {/* While the controls are hidden, the first tap only brings them back. */}
@@ -251,9 +275,7 @@ export function Stage({
               <button type="button" className="pill w-9 flex-none p-0" aria-label="Back to activities" onClick={onBack}>
                 <Icon name="home" />
               </button>
-              {theme && family && (
-                <ThemePicker family={family} theme={theme} onChange={s.setTheme} disabled={rendering} />
-              )}
+              {theme && family && <ThemePicker family={family} theme={theme} onChange={s.setTheme} />}
               {s.activity && (
                 <button
                   type="button"
@@ -293,82 +315,49 @@ export function Stage({
                 className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/55 to-transparent p-2.5 pt-6 pb-[calc(10px+env(safe-area-inset-bottom))] transition-opacity duration-300 *:pointer-events-auto"
                 style={{ opacity: asleep ? 0 : 1 }}
               >
-                {exportState.kind === 'rendering' ? (
-                  <div className="flex items-center gap-2">
-                    <Progress value={exportState.progress * 100} className="flex-1" aria-label="Export progress" />
-                    <span className="min-w-10 text-right text-sm text-white tabular-nums">
-                      {Math.round(exportState.progress * 100)}%
-                    </span>
-                    <button type="button" className="pill" onClick={() => abortRef.current?.abort()}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : exportState.kind === 'ready' ? (
-                  <div className="flex items-center gap-2">
+                <FormatToggle format={format} onChange={setFormat} />
+                <div className="flex items-center gap-2">
+                  {format === 'video' && (
+                    <Transport
+                      player={player}
+                      playing={playing}
+                      length={s.story!.props.length}
+                      onLength={s.setLength}
+                    />
+                  )}
+                  {picked && (
                     <button
                       type="button"
-                      className="pill h-11 flex-1 border-transparent bg-swim text-[15px] text-primary-foreground"
-                      onClick={() => onShare(exportState.file)}
+                      className={`pill flex-none gap-1.5 px-3 aria-expanded:bg-white/90 aria-expanded:text-background ${format === 'image' ? 'h-11 text-[15px]' : ''}`}
+                      aria-expanded={photosOpen}
+                      aria-label={photos.chosen.length ? `Photos, ${photos.chosen.length} chosen` : 'Photos'}
+                      onClick={() => setPhotosOpen(true)}
                     >
-                      Share to Instagram
-                    </button>
-                    <button type="button" className="pill" onClick={() => downloadFile(exportState.file)}>
-                      Save
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <FormatToggle format={format} onChange={setFormat} />
-                    <div className="flex items-center gap-2">
-                      {format === 'video' && (
-                        <Transport
-                          player={player}
-                          playing={playing}
-                          length={s.story!.props.length}
-                          onLength={s.setLength}
-                        />
+                      {/* Beside the transport on the narrowest phones, the word gives its room to the slider. */}
+                      {format === 'video' ? (
+                        <>
+                          <Icon name="photo" className="size-[18px] min-[360px]:hidden" />
+                          <span className="max-[359px]:hidden">Photos</span>
+                        </>
+                      ) : (
+                        'Photos'
                       )}
-                      {picked && (
-                        <button
-                          type="button"
-                          className={`pill flex-none gap-1.5 px-3 aria-expanded:bg-white/90 aria-expanded:text-background ${format === 'image' ? 'h-11 text-[15px]' : ''}`}
-                          aria-expanded={photosOpen}
-                          aria-label={photos.chosen.length ? `Photos, ${photos.chosen.length} chosen` : 'Photos'}
-                          onClick={() => setPhotosOpen(true)}
-                        >
-                          {/* Beside the transport on the narrowest phones, the word gives its room to the slider. */}
-                          {format === 'video' ? (
-                            <>
-                              <Icon name="photo" className="size-[18px] min-[360px]:hidden" />
-                              <span className="max-[359px]:hidden">Photos</span>
-                            </>
-                          ) : (
-                            'Photos'
-                          )}
-                          {photos.chosen.length > 0 && (
-                            <span className="flex size-[18px] items-center justify-center rounded-full bg-swim text-[11px] font-bold text-primary-foreground">
-                              {photos.chosen.length}
-                            </span>
-                          )}
-                        </button>
+                      {photos.chosen.length > 0 && (
+                        <span className="flex size-[18px] items-center justify-center rounded-full bg-swim text-[11px] font-bold text-primary-foreground">
+                          {photos.chosen.length}
+                        </span>
                       )}
-                      <button
-                        type="button"
-                        className={`pill border-transparent bg-swim text-primary-foreground ${format === 'image' ? 'h-11 flex-1 text-[15px]' : ''}`}
-                        onClick={onExport}
-                      >
-                        {format === 'image' ? 'Export image' : 'Export'}
-                      </button>
-                    </div>
-                  </>
-                )}
-                {exportState.kind === 'ready' && (
-                  <Note>
-                    {exportState.file.type === 'image/png' ? 'Image' : 'Video'} ready. Pick Instagram, then Story.
-                  </Note>
-                )}
-                {exportState.kind === 'done' && <Note>{exportState.message}</Note>}
-                {exportState.kind === 'error' && <Note error>Export failed: {exportState.message}</Note>}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={`pill border-transparent bg-swim text-primary-foreground ${format === 'image' ? 'h-11 flex-1 text-[15px]' : ''}`}
+                    onClick={onExport}
+                  >
+                    {format === 'image' ? 'Export image' : 'Export'}
+                  </button>
+                </div>
+                {exportState.kind === 'error' && <ExportError>Export failed: {exportState.message}</ExportError>}
               </div>
             )}
 
@@ -400,12 +389,8 @@ export function Stage({
   );
 }
 
-function Note({ children, error }: { children: React.ReactNode; error?: boolean }) {
-  return (
-    <p className={`m-0 text-[13px] [text-shadow:0_1px_2px_rgba(0,0,0,0.6)] ${error ? 'text-rose-200' : 'text-white'}`}>
-      {children}
-    </p>
-  );
+function ExportError({ children }: { children: React.ReactNode }) {
+  return <p className="m-0 text-[13px] text-rose-200 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">{children}</p>;
 }
 
 /** Video or image: what the preview shows and what Export makes. */

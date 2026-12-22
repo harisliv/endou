@@ -266,6 +266,109 @@
   }
 }
 
+/*
+ * The export screen's 3D figure. Only transform and opacity move, so the compositor plays it while the main thread
+ * renders the video.
+ */
+@layer components {
+  .export-scene {
+    --size: min(50cqw, 26cqh);
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    align-items: center;
+    justify-content: center;
+    perspective: calc(var(--size) * 5);
+    pointer-events: none;
+  }
+  .export-world {
+    position: relative;
+    width: var(--size);
+    height: var(--size);
+    transform: rotateX(-14deg);
+    transform-style: preserve-3d;
+  }
+  .export-figure {
+    position: absolute;
+    inset: 0;
+    color: var(--sport);
+    transform-style: preserve-3d;
+    animation: export-turn 5.6s cubic-bezier(0.6, 0.12, 0.4, 0.88) infinite;
+  }
+  .export-figure > span {
+    position: absolute;
+    inset: 0;
+  }
+  .export-orbit {
+    position: absolute;
+    inset: -45%;
+    color: var(--sport);
+    transform: rotateZ(-16deg) rotateX(78deg);
+    transform-style: preserve-3d;
+  }
+  .export-orbit-back {
+    inset: -30%;
+    color: #fff;
+    transform: rotateZ(24deg) rotateX(70deg);
+  }
+  .export-orbit > svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    animation: export-orbit 2.6s linear infinite;
+  }
+  .export-orbit-back > svg {
+    animation-duration: 3.8s;
+    animation-direction: reverse;
+  }
+  .export-ripple {
+    position: absolute;
+    inset: -60%;
+    border: 1.5px solid var(--sport);
+    border-radius: 50%;
+    opacity: 0;
+    animation: export-ripple 3.6s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .export-figure,
+    .export-orbit > svg,
+    .export-ripple {
+      animation: none;
+    }
+    .export-figure {
+      transform: rotateY(-32deg);
+    }
+  }
+}
+/* Lingers at three-quarter view and hurries past edge-on, where the gaps between the layers would show. */
+@keyframes export-turn {
+  from {
+    transform: rotateY(-32deg);
+  }
+  50% {
+    transform: rotateY(148deg);
+  }
+  to {
+    transform: rotateY(328deg);
+  }
+}
+@keyframes export-orbit {
+  to {
+    transform: rotateZ(360deg);
+  }
+}
+/* On the floor under the figure, running outward. */
+@keyframes export-ripple {
+  from {
+    opacity: 0.8;
+    transform: translateY(28%) rotateX(90deg) scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(28%) rotateX(90deg) scale(1);
+  }
+}
+
 /* Theme gallery: a sheet of theme cards over the whole screen, two to a row. */
 @layer components {
   .gallery {

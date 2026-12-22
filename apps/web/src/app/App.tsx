@@ -20,6 +20,7 @@ import { Icon } from './icons';
 import type { Preferences } from './prefs';
 import { SportIcon } from './SportIcon';
 import { Stage } from './Stage';
+import { useActivities } from './useActivities';
 import { usePhotos } from './usePhotos';
 import type { SetPreferences } from './usePreferences';
 import { useStory } from './useStory';
@@ -48,7 +49,9 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
   const photos = usePhotos(picked);
   const s = useStory(picked, workout.labels, prefs, setPrefs, photos.chosen);
 
+  const modeRef = useRef<Mode>('browse');
   const go = useCallback((next: Mode) => {
+    modeRef.current = next;
     startTransition(() => {
       addTransitionType(next === 'story' ? 'to-story' : 'to-browse');
       setMode(next);
@@ -73,17 +76,28 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
   // Without a feed (signed out, or Strava not connected) the sample plays behind the gate, and the
   // athlete's story goes. Until an activity is picked, the sample plays behind the list too.
   const feed = session.feed;
+  const list = useActivities(feed);
   useEffect(() => {
     if (!feed) {
+      modeRef.current = 'browse';
       setMode('browse');
       pickRef.current = null;
     }
     if (!pickRef.current) pick(SAMPLE_KEY, loadSample());
   }, [feed, pick]);
 
-  const open = (list: StravaActivity[]) => {
+  const open = (chosen: StravaActivity[]) => {
     if (!feed) return;
-    pick(list.map((a) => a.id).join('+'), pickActivities(feed, list));
+    pick(chosen.map((a) => a.id).join('+'), pickActivities(feed, chosen));
+  };
+
+  // After an export: the activity before this one in the list, which may be on the next page.
+  const previous = picked ? list.previousOf(picked.ids) : null;
+  const openPrevious = async () => {
+    if (previous !== 'more') return previous && open([previous]);
+    const from = pickRef.current;
+    const [first] = await list.loadMore();
+    if (first && pickRef.current === from && modeRef.current === 'story') open([first]);
   };
 
   const sample = picked?.key === SAMPLE_KEY;
@@ -101,6 +115,14 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
           workout={workout}
           photos={photos}
           onBack={() => go('browse')}
+          previous={
+            previous && {
+              name: previous === 'more' ? null : previous.name,
+              loading: loading || list.busy,
+              error: list.error,
+              open: () => void openPrevious(),
+            }
+          }
         />
 
         {/* Hidden rather than unmounted in story mode, so the list keeps its activities. */}
@@ -132,7 +154,7 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
             <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-16 pb-4">
               {/* The list stays mounted while signed in, so going back to it never refetches. */}
               {feed ? (
-                <ActivityList feed={feed} current={picked && !sample ? picked.key : null} onOpen={open} />
+                <ActivityList list={list} current={picked && !sample ? picked.key : null} onOpen={open} />
               ) : (
                 session.gate
               )}

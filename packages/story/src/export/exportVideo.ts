@@ -37,6 +37,8 @@ export async function renderStory<P extends Record<string, unknown>>(
     videoBitrate: 'high',
     muted: true,
     licenseKey,
+    // The export screen moves without the main thread, so give the page a turn only often enough for Cancel.
+    pageResponsiveness: 'low',
     onProgress: (p) => onProgress(p.progress),
     signal: signal ?? null,
   });

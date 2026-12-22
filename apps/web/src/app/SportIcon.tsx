@@ -22,38 +22,59 @@ export function sportIconOf(list: StravaActivity[]): SportIconName {
   return 'other';
 }
 
-/** The sport as a glyph in its colour, drawn as large as the row allows. */
-export function SportIcon({ icon, label }: { icon: SportIconName; label: string }) {
-  const sport = SPORT_OF[icon];
+/** The icon's marks alone, in its sport's colours, or a darker shade of them. */
+export function SportMarks({ icon, shaded }: { icon: SportIconName; shaded?: boolean }) {
   const glyph = sportGlyph(icon);
   const w = ICON_STROKE / glyph.scale;
   return (
-    <span
-      className="flex size-11 flex-none items-center justify-center"
-      style={{ color: sport ? `var(--${sport})` : 'var(--muted-foreground)' }}
-      role="img"
-      aria-label={label}
-      title={label}
-    >
-      <svg viewBox="0 0 256 256" aria-hidden="true" className="size-full" strokeLinecap="round" strokeLinejoin="round">
-        <g transform={`translate(${glyph.x} ${glyph.y}) scale(${glyph.scale})`}>
-          {glyph.marks.map((m, i) => {
-            const paint = m.sport ? `var(--${m.sport}, currentColor)` : 'currentColor';
-            if (m.kind === 'outline')
-              return <path key={i} d={m.d} fill={paint} stroke={w > ICON_STROKE ? paint : undefined} strokeWidth={w - ICON_STROKE} />;
+    <svg viewBox="0 0 256 256" aria-hidden="true" className="size-full" strokeLinecap="round" strokeLinejoin="round">
+      <g transform={`translate(${glyph.x} ${glyph.y}) scale(${glyph.scale})`}>
+        {glyph.marks.map((m, i) => {
+          const color = m.sport ? `var(--${m.sport}, currentColor)` : 'currentColor';
+          const paint = shaded ? `color-mix(in srgb, ${color} 42%, #05070b)` : color;
+          if (m.kind === 'outline')
             return (
               <path
                 key={i}
                 d={m.d}
-                fill={m.kind === 'solid' ? paint : 'none'}
-                stroke={paint}
-                strokeWidth={w}
-                strokeDasharray={m.dash}
+                fill={paint}
+                stroke={w > ICON_STROKE ? paint : undefined}
+                strokeWidth={w - ICON_STROKE}
               />
             );
-          })}
-        </g>
-      </svg>
+          return (
+            <path
+              key={i}
+              d={m.d}
+              fill={m.kind === 'solid' ? paint : 'none'}
+              stroke={paint}
+              strokeWidth={w}
+              strokeDasharray={m.dash}
+            />
+          );
+        })}
+      </g>
+    </svg>
+  );
+}
+
+/** The CSS colour of an icon's sport. */
+export const sportColor = (icon: SportIconName) => {
+  const sport = SPORT_OF[icon];
+  return sport ? `var(--${sport})` : 'var(--muted-foreground)';
+};
+
+/** The sport as a glyph in its colour, drawn as large as the row allows. */
+export function SportIcon({ icon, label }: { icon: SportIconName; label: string }) {
+  return (
+    <span
+      className="flex size-11 flex-none items-center justify-center"
+      style={{ color: sportColor(icon) }}
+      role="img"
+      aria-label={label}
+      title={label}
+    >
+      <SportMarks icon={icon} />
     </span>
   );
 }
