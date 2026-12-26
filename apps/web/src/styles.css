@@ -267,105 +267,119 @@
 }
 
 /*
- * The export screen's 3D figure. Only transform and opacity move, so the compositor plays it while the main thread
- * renders the video.
+ * The export screen's night road (ExportRoad.tsx). Only transform and opacity move, so the compositor plays it while
+ * the main thread renders the video. `--u` is one unit of the scene, which is 390 wide and 792 tall and covers the
+ * screen.
  */
 @layer components {
-  .export-scene {
-    --size: min(50cqw, 26cqh);
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    align-items: center;
-    justify-content: center;
-    perspective: calc(var(--size) * 5);
-    pointer-events: none;
+  .export {
+    --u: max(100cqw / 390, 100cqh / 792);
+    --horizon: 59%;
+    isolation: isolate;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 80% 47% at 50% var(--horizon), #8160dd55, transparent 90%),
+      linear-gradient(#080a13, #111329 var(--horizon), #090b18 68%, #070811);
   }
-  .export-world {
-    position: relative;
-    width: var(--size);
-    height: var(--size);
-    transform: rotateX(-14deg);
-    transform-style: preserve-3d;
-  }
-  .export-figure {
+  .export-ground {
     position: absolute;
-    inset: 0;
-    color: var(--sport);
-    transform-style: preserve-3d;
-    animation: export-turn 5.6s cubic-bezier(0.6, 0.12, 0.4, 0.88) infinite;
+    inset: var(--horizon) 0 0;
+    overflow: hidden;
+    background:
+      linear-gradient(#a7a5ed16, transparent 26%), radial-gradient(ellipse 60% 50% at 50% 0, #9b78ff22, transparent);
   }
-  .export-figure > span {
+  /* Haze where the road meets the sky, and the horizon line. */
+  .export-ground::after {
+    content: '';
     position: absolute;
-    inset: 0;
+    inset: 0 0 auto;
+    height: 18%;
+    background:
+      linear-gradient(90deg, transparent, #bbaeff44 25%, #f7edff 50%, #bbaeff44 75%, transparent) top / 100% 1px
+        no-repeat,
+      linear-gradient(#37305d, #342c5f96 33%, transparent);
   }
-  .export-orbit {
+  .export-camera,
+  .export-stretch {
     position: absolute;
-    inset: -45%;
-    color: var(--sport);
-    transform: rotateZ(-16deg) rotateX(78deg);
-    transform-style: preserve-3d;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
   }
-  .export-orbit-back {
-    inset: -30%;
-    color: #fff;
-    transform: rotateZ(24deg) rotateX(70deg);
+  .export-camera {
+    left: 50%;
   }
-  .export-orbit > svg {
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    animation: export-orbit 2.6s linear infinite;
-  }
-  .export-orbit-back > svg {
-    animation-duration: 3.8s;
-    animation-direction: reverse;
-  }
-  .export-ripple {
+  .export-stretch > svg {
     position: absolute;
-    inset: -60%;
-    border: 1.5px solid var(--sport);
-    border-radius: 50%;
+    top: calc(var(--u) * 50);
+    left: calc(var(--u) * -300);
+    width: calc(var(--u) * 600);
+    max-width: none;
+    height: calc(var(--u) * 230);
+  }
+  .export-light {
+    position: absolute;
+    width: calc(var(--u) * 78);
+    height: calc(var(--u) * 78);
+    margin: calc(var(--u) * -39);
     opacity: 0;
-    animation: export-ripple 3.6s linear infinite;
+    background: radial-gradient(closest-side, #fff 9%, #f7efffaa 14%, #cdadff99 20%, #8e51ff55 41%, transparent);
+  }
+  /* The light on the horizon, which grows with the progress. */
+  .export-dawn {
+    position: absolute;
+    inset: calc(var(--horizon) - 13%) 0 auto;
+    height: 26%;
+    background:
+      radial-gradient(ellipse 38% 1.5% at center, #fff, #be9fff88 24%, transparent 98%),
+      radial-gradient(ellipse 47% 25% at center, #ffeaff, #bc91ffc9 10%, #8344ff38 40%, transparent 98%),
+      radial-gradient(ellipse closest-side, #8959ff66, transparent);
+    transition: opacity 0.55s linear;
   }
   @media (prefers-reduced-motion: reduce) {
-    .export-figure,
-    .export-orbit > svg,
-    .export-ripple {
-      animation: none;
-    }
-    .export-figure {
-      transform: rotateY(-32deg);
+    .export-dawn {
+      transition: none;
     }
   }
-}
-/* Lingers at three-quarter view and hurries past edge-on, where the gaps between the layers would show. */
-@keyframes export-turn {
-  from {
-    transform: rotateY(-32deg);
+  .export-spark {
+    position: absolute;
+    top: var(--horizon);
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+      0 0 6px 2px #fff,
+      0 0 20px 6px #b084ff;
   }
-  50% {
-    transform: rotateY(148deg);
+  /* Darkens the road under the buttons. */
+  .export-fade {
+    position: absolute;
+    inset: auto 0 0;
+    height: 22%;
+    background: linear-gradient(transparent, #070811d9 43%, #070811fa 70%, #070811);
   }
-  to {
-    transform: rotateY(328deg);
+  .export-counter {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: calc(var(--digit) * 0.06);
+    --digit: min(22cqw, 13cqh);
+    height: var(--digit);
   }
-}
-@keyframes export-orbit {
-  to {
-    transform: rotateZ(360deg);
+  .export-counter > svg {
+    width: auto;
+    height: 100%;
+    fill: currentColor;
+    fill-rule: evenodd;
   }
-}
-/* On the floor under the figure, running outward. */
-@keyframes export-ripple {
-  from {
-    opacity: 0.8;
-    transform: translateY(28%) rotateX(90deg) scale(0.2);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(28%) rotateX(90deg) scale(1);
+  .export-counter > svg:last-child {
+    height: 56%;
+    color: #b7a0ff;
   }
 }
 
