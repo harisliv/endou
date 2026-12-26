@@ -338,6 +338,11 @@
       radial-gradient(ellipse closest-side, #8959ff66, transparent);
     transition: opacity 0.55s linear;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .export-dawn {
+      transition: none;
+    }
+  }
   .export-spark {
     position: absolute;
     top: var(--horizon);

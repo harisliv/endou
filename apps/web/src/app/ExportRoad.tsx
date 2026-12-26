@@ -86,33 +86,61 @@ export const ExportRoad = memo(function ExportRoad({ moving }: { moving: boolean
       sample(24, (t) => ({ transform: `skewX(${Math.atan(0.18 * Math.sin(t * 2 * Math.PI))}rad)` })),
       { ...loop, duration: CYCLE * 2 },
     );
-    // Lights run up the road to the horizon, twice per stretch.
+    // A light runs up the road to the horizon, twice per stretch.
     const unit = el.querySelector('svg')!.clientWidth / 600;
-    el.querySelectorAll('.export-light').forEach((light, i) => {
-      const size = [1, 0.72, 0.48][i];
-      const delay = -1330 + i * 48;
-      light.animate(
-        sample(60, (t) => {
-          const u = (2 * t) % 1;
-          const y = 238 * 0.085 ** u;
-          const x = bend(y / RATIO ** (START + t + delay / CYCLE)) * y;
-          return {
-            transform: `translate(${x * unit}px, ${y * unit}px) scale(${size * (0.15 + y * 0.004)})`,
-            opacity: size * Math.min(1, u * 7, (1 - u) * 5),
-          };
-        }),
-        { ...loop, delay },
-      );
-    });
+    const delay = -1330;
+    el.querySelector('.export-light')!.animate(
+      sample(60, (t) => {
+        const u = (2 * t) % 1;
+        const y = 238 * 0.085 ** u;
+        const x = bend(y / RATIO ** (START + t + delay / CYCLE)) * y;
+        return {
+          transform: `translate(${x * unit}px, ${y * unit}px) scale(${0.15 + y * 0.004})`,
+          opacity: Math.min(1, u * 7, (1 - u) * 5),
+        };
+      }),
+      { ...loop, delay },
+    );
     // Once the file is ready the camera stops where it is.
     return () => {
       for (const a of el.getAnimations({ subtree: true })) a.pause();
     };
   }, [moving]);
 
+  const stretch = (
+    <svg viewBox={`-300 ${FAR} 600 230`}>
+      {sides.map((points, i) => (
+        <g key={i} fill="url(#export-side)">
+          <polygon points={ribbon(points, 0.029)} opacity={0.08} />
+          <polygon points={ribbon(points, 0.009)} opacity={0.53} />
+        </g>
+      ))}
+      {dots.map((d, i) => (
+        <circle key={i} {...d} fill="#ddd8ff" />
+      ))}
+      {/* The glow is many faint copies of the road, widest first: no filter to run on every frame. */}
+      {Array.from({ length: 20 }, (_, i) => 20 - i).map((n) => (
+        <polygon
+          key={n}
+          points={ribbon(road, 0.026 * (1 + 0.1 * n + 0.023 * n * n))}
+          fill="#8849ff"
+          opacity={0.45 * Math.exp(-n * 0.24)}
+        />
+      ))}
+      <polygon points={ribbon(road, 0.026)} fill="#b48aff" />
+      <polygon points={ribbon(road, 0.009)} fill="#f2eaff" opacity={0.92} />
+    </svg>
+  );
+
   return (
     <div className="contents" aria-hidden="true">
       <svg className="absolute inset-0 size-full" viewBox="0 0 390 792" preserveAspectRatio="xMidYMin slice">
+        <linearGradient id="export-side" gradientUnits="userSpaceOnUse" x1={-300} x2={300}>
+          <stop stopColor="#bdb3ff" stopOpacity={0} />
+          <stop offset=".29" stopColor="#bdb3ff" />
+          <stop offset=".71" stopColor="#bdb3ff" />
+          <stop offset="1" stopColor="#bdb3ff" stopOpacity={0} />
+        </linearGradient>
         {stars.map((s, i) => (
           <circle key={i} {...s} fill="#d2caff" />
         ))}
@@ -121,39 +149,10 @@ export const ExportRoad = memo(function ExportRoad({ moving }: { moving: boolean
         <div ref={camera} className="export-camera">
           {Array.from({ length: STRETCHES }, (_, i) => (
             <div key={i} className="export-stretch" style={stretchAt(i, 0)}>
-              <svg viewBox={`-300 ${FAR} 600 230`}>
-                {i === 0 && (
-                  <linearGradient id="export-side" gradientUnits="userSpaceOnUse" x1={-300} x2={300}>
-                    <stop stopColor="#bdb3ff" stopOpacity={0} />
-                    <stop offset=".29" stopColor="#bdb3ff" />
-                    <stop offset=".71" stopColor="#bdb3ff" />
-                    <stop offset="1" stopColor="#bdb3ff" stopOpacity={0} />
-                  </linearGradient>
-                )}
-                {sides.map((points, j) => (
-                  <g key={j} fill="url(#export-side)">
-                    <polygon points={ribbon(points, 0.029)} opacity={0.08} />
-                    <polygon points={ribbon(points, 0.009)} opacity={0.53} />
-                  </g>
-                ))}
-                {dots.map((d, j) => (
-                  <circle key={j} {...d} fill="#ddd8ff" />
-                ))}
-                {/* The glow is many faint copies of the road, widest first: no filter to run on every frame. */}
-                {Array.from({ length: 20 }, (_, j) => 20 - j).map((n) => (
-                  <polygon
-                    key={n}
-                    points={ribbon(road, 0.026 * (1 + 0.1 * n + 0.023 * n * n))}
-                    fill="#8849ff"
-                    opacity={0.45 * Math.exp(-n * 0.24)}
-                  />
-                ))}
-                <polygon points={ribbon(road, 0.026)} fill="#b48aff" />
-                <polygon points={ribbon(road, 0.009)} fill="#f2eaff" opacity={0.92} />
-              </svg>
+              {stretch}
             </div>
           ))}
-          {moving && [0, 1, 2].map((i) => <i key={i} className="export-light" />)}
+          {moving && <i className="export-light" />}
         </div>
       </div>
     </div>
