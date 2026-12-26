@@ -244,7 +244,6 @@ export function Stage({
         <ViewTransition default="controls">
           <ExportScreen
             state={exporting}
-            icon={picked?.icon ?? 'other'}
             onCancel={() => abortRef.current?.abort()}
             onShare={onShare}
             onClose={() => setExportState({ kind: 'idle' })}

@@ -22,16 +22,15 @@ export function sportIconOf(list: StravaActivity[]): SportIconName {
   return 'other';
 }
 
-/** The icon's marks alone, in its sport's colours, or a darker shade of them. */
-export function SportMarks({ icon, shaded }: { icon: SportIconName; shaded?: boolean }) {
+/** The icon's marks alone, in its sport's colours. */
+function SportMarks({ icon }: { icon: SportIconName }) {
   const glyph = sportGlyph(icon);
   const w = ICON_STROKE / glyph.scale;
   return (
     <svg viewBox="0 0 256 256" aria-hidden="true" className="size-full" strokeLinecap="round" strokeLinejoin="round">
       <g transform={`translate(${glyph.x} ${glyph.y}) scale(${glyph.scale})`}>
         {glyph.marks.map((m, i) => {
-          const color = m.sport ? `var(--${m.sport}, currentColor)` : 'currentColor';
-          const paint = shaded ? `color-mix(in srgb, ${color} 42%, #05070b)` : color;
+          const paint = m.sport ? `var(--${m.sport}, currentColor)` : 'currentColor';
           if (m.kind === 'outline')
             return (
               <path
@@ -59,7 +58,7 @@ export function SportMarks({ icon, shaded }: { icon: SportIconName; shaded?: boo
 }
 
 /** The CSS colour of an icon's sport. */
-export const sportColor = (icon: SportIconName) => {
+const sportColor = (icon: SportIconName) => {
   const sport = SPORT_OF[icon];
   return sport ? `var(--${sport})` : 'var(--muted-foreground)';
 };
