@@ -139,9 +139,13 @@ export const movingAt = (activity: Activity, t: number) =>
  */
 export function garminCredit(source: ActivitySource): string | null {
   if (source.from !== 'strava') return null;
-  const garmin = [...new Set(source.devices.filter((d) => /garmin/i.test(d)))];
-  if (garmin.length === 0) return null;
-  return garmin.map((d) => (/^garmin\b/i.test(d) ? d : `Garmin ${d}`)).join(' · ');
+  return garminDevices(source.devices).join(' · ') || null;
+}
+
+/** The Garmin devices among these, each once and named "Garmin [device model]". */
+export function garminDevices(devices: string[]): string[] {
+  const garmin = [...new Set(devices.filter((d) => /garmin/i.test(d)))];
+  return garmin.map((d) => (/^garmin\b/i.test(d) ? d : `Garmin ${d}`));
 }
 
 /** First index whose t >= value. */

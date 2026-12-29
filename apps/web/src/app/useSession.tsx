@@ -6,7 +6,7 @@ import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import type { StravaStreams } from '@endou/core/strava/types';
+import type { ProgressActivity, StravaStreams } from '@endou/core/strava/types';
 import { api } from '../../convex/_generated/api';
 import type { Session } from './App';
 import { demoFeed, type ActivityFeed } from './feed';
@@ -65,6 +65,7 @@ export function useSession(): Session {
   const strava = useQuery(api.strava.me, isAuthenticated ? {} : 'skip');
   const list = useAction(api.strava.activities);
   const streams = useAction(api.strava.streams);
+  const progress = useAction(api.strava.progress);
   const coverPhoto = useAction(api.strava.coverPhoto);
   const disconnect = useAction(api.strava.disconnect);
   const deleteAccount = useAction(api.users.deleteAccount);
@@ -82,11 +83,19 @@ export function useSession(): Session {
         ? {
             list: (page) => plain(list({ page })),
             streams: (id) => plain(streams({ id })).then((s) => JSON.parse(s) as StravaStreams),
+            progress: async (from, to) => {
+              const all: ProgressActivity[] = [];
+              for (let page = 1; ; page++) {
+                const res = await plain(progress({ from, to, page }));
+                all.push(...res.activities);
+                if (!res.hasMore) return all;
+              }
+            },
             weather: openMeteoWeather,
             cover: (id) => plain(coverPhoto({ id })).then((c) => c && new Blob([c.bytes], { type: c.type })),
           }
         : null,
-    [connected, list, streams, coverPhoto],
+    [connected, list, streams, progress, coverPhoto],
   );
 
   if (demo) {

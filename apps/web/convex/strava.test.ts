@@ -278,6 +278,58 @@ describe('Strava reads', () => {
   });
 });
 
+describe('progress', () => {
+  test("asks for the whole period in every time zone, and keeps the athlete's own date and the route", async () => {
+    const { as } = setup();
+    const ann = as('ann');
+    await connect(ann, 'code-athlete-1');
+    const asked: URL[] = [];
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      asked.push(new URL(String(input)));
+      return Response.json([
+        {
+          id: 21,
+          sport_type: 'Run',
+          start_date: '2026-10-31T22:30:00Z',
+          start_date_local: '2026-11-01T00:30:00Z',
+          elapsed_time: 60,
+          distance: 200,
+          map: { summary_polyline: 'abc' },
+        },
+        { id: 22, sport_type: 'Run', start_date: '2026-10-14T07:00:00Z', elapsed_time: 1, distance: 1, manual: true },
+      ]);
+    });
+    const res = await ann.action(api.strava.progress, { from: '2026-10-01', to: '2026-12-31', page: 1 });
+    expect(res.hasMore).toBe(false);
+    expect(res.activities).toEqual([
+      {
+        id: 21,
+        sportType: 'Run',
+        startLocal: '2026-11-01T00:30:00',
+        distance: 200,
+        trainer: false,
+        device: null,
+        route: 'abc',
+      },
+    ]);
+    expect(asked).toHaveLength(1);
+    const at = (name: string) => new Date(Number(asked[0].searchParams.get(name)) * 1000).toISOString();
+    expect([at('after'), at('before')]).toEqual(['2026-09-30T10:00:00.000Z', '2027-01-01T12:00:00.000Z']);
+  });
+
+  test('refuses more than three months without asking Strava', async () => {
+    const { as } = setup();
+    const ann = as('ann');
+    await connect(ann, 'code-athlete-1');
+    for (const [from, to] of [
+      ['2026-10-01', '2027-01-01'],
+      ['2026-10-02', '2026-10-01'],
+      ['2026', '2026-10-01'],
+    ])
+      await expect(ann.action(api.strava.progress, { from, to, page: 1 })).rejects.toThrow('up to 3 months');
+  });
+});
+
 describe('cover photo', () => {
   const CDN = 'https://dgtzuqphqg23d.cloudfront.net/abc-600x800.jpg';
   const PIXELS = new Uint8Array([255, 216, 255, 217]);

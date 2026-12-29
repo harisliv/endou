@@ -58,7 +58,10 @@ function once(key: string, load: () => Promise<Loaded>): Promise<void> {
   return p;
 }
 
+/** Resolves once a display face can render, for an image without a theme. */
+export const loadDisplayFont = (id: FontId): Promise<void> => once(`d:${id}`, DISPLAY[id]);
+
 /** Resolves once the theme's display and body faces can render; export waits on this. */
 export function loadThemeFonts(theme: Theme): Promise<void> {
-  return Promise.all([once(`d:${theme.font}`, DISPLAY[theme.font]), once(`b:${theme.body}`, BODY[theme.body])]).then(() => undefined);
+  return Promise.all([loadDisplayFont(theme.font), once(`b:${theme.body}`, BODY[theme.body])]).then(() => undefined);
 }

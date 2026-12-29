@@ -23,7 +23,7 @@ export function sportIconOf(list: StravaActivity[]): SportIconName {
 }
 
 /** The icon's marks alone, in its sport's colours. */
-function SportMarks({ icon }: { icon: SportIconName }) {
+export function SportMarks({ icon }: { icon: SportIconName }) {
   const glyph = sportGlyph(icon);
   const w = ICON_STROKE / glyph.scale;
   return (
