@@ -22,7 +22,7 @@ export function ActivityList({
   /** Opens the Progress image. */
   onProgress: () => void;
 }) {
-  const { activities, hasMore, busy, refreshing, error } = list;
+  const { activities, hasMore, busy, refreshing, error, refreshError } = list;
   const [multisport, setMultisport] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
 
@@ -78,6 +78,11 @@ export function ActivityList({
           {multisport ? 'Cancel' : 'Multisport'}
         </button>
       </header>
+      {refreshError && (
+        <p role="alert" className="text-shadow m-0 px-1 text-[13px] leading-snug text-rose-200">
+          {refreshError}
+        </p>
+      )}
       {!multisport && (
         <button
           type="button"

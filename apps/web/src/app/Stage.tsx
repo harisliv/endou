@@ -7,9 +7,10 @@ import { checkExportSupport, canShareFile, downloadFile, shareFile } from '@endo
 import { loadThemeFonts } from '@endou/story/story/fonts';
 import { exportStory, StoryPreview, totalsFrame, type Format } from '@endou/story/story/Story';
 import { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
+import { toast } from 'sonner';
 import { Toggle, ToggleGroup } from '@/components/animate-ui/components/base/toggle-group';
 import { Slider } from '@/components/ui/slider';
-import { ExportScreen, type ExportScreenState, type PreviousActivity } from './ExportScreen';
+import { ExportScreen, SHEET_SAVES, type ExportScreenState, type PreviousActivity } from './ExportScreen';
 import type { Picked } from './feed';
 import { Icon } from './icons';
 import { OptionsSheet } from './OptionsSheet';
@@ -183,6 +184,7 @@ export function Stage({
   const onShare = async (file: File) => {
     const how = await shareFile(file);
     if (how === 'shared') setExportState({ kind: 'done', message: 'Shared.' });
+    else if (how === 'failed' && SHEET_SAVES) toast.error('Sharing didn’t open. Try again.');
     else if (how === 'failed') {
       downloadFile(file);
       setExportState({

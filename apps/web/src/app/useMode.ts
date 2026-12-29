@@ -19,6 +19,8 @@ export function useMode(canLeave: boolean) {
   const [mode, setMode] = useState<Mode>('browse');
   /** The mode asked for last, before React has shown it. */
   const modeRef = useRef<Mode>('browse');
+  /** On the way back already: a second step would leave the app. */
+  const leaving = useRef(false);
 
   const show = useCallback((next: Mode, animate = true) => {
     if (next === modeRef.current) return;
@@ -34,9 +36,14 @@ export function useMode(canLeave: boolean) {
     (next: Mode) => {
       if (next === modeRef.current) return;
       const { href, state } = history.location;
-      if (next === 'browse') {
-        if (state.layer) history.back();
-      } else if (state.layer) history.replace(href, { layer: next });
+      if (next === 'browse' && state.layer) {
+        // Shown once the browser is there (onPop), so a quick tap on the list can't land on the entry being left.
+        if (!leaving.current) history.back();
+        leaving.current = true;
+        return;
+      }
+      if (next === 'browse') return show(next);
+      if (state.layer) history.replace(href, { layer: next });
       else history.push(href, { layer: next });
       show(next);
     },
@@ -50,6 +57,7 @@ export function useMode(canLeave: boolean) {
 
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
+      leaving.current = false;
       const layer = (e.state as { layer?: Mode } | null)?.layer;
       // The swipe on an iPhone has already moved the page.
       show((canLeave && layer) || 'browse', !e.hasUAVisualTransition);

@@ -14,6 +14,8 @@ export const isIOS =
   browser &&
   (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
+const isAndroid = browser && /Android/.test(navigator.userAgent);
+
 /** Opened from the Home Screen, without a browser around it. */
 export const isInstalled =
   browser && (matchMedia('(display-mode: standalone)').matches || !!(navigator as { standalone?: boolean }).standalone);
@@ -38,11 +40,17 @@ if (browser) {
     installPrompt = null;
     changed();
   });
-  // A part of the app that a newer deployment has replaced.
-  window.addEventListener('vite:preloadError', () => {
-    updateReady = true;
-    changed();
-  });
+  // A part of the app didn't load: a newer deployment may have replaced it, or the connection dropped.
+  window.addEventListener('vite:preloadError', () => void lookForUpdate());
+}
+
+async function lookForUpdate() {
+  if (!import.meta.env.PROD || updateReady) return;
+  // Without cookies: Vercel's Skew Protection keeps a browser on the deployment its cookie names.
+  const res = await fetch('/version.txt', { cache: 'no-store', credentials: 'omit' }).catch(() => null);
+  if (!res?.ok || (await res.text()) === import.meta.env.VITE_BUILD_ID) return;
+  updateReady = true;
+  changed();
 }
 
 export async function install() {
@@ -53,11 +61,11 @@ export async function install() {
   changed();
 }
 
-/** How this browser installs endou: by asking, by hand from the share menu (iOS), or null when it can't or has. */
+/** How this browser installs endou: by asking, by hand from its own menu, or null when it can't or has. */
 export function useInstall(): 'ask' | 'by-hand' | null {
   const canAsk = useSyncExternalStore(subscribe, () => !!installPrompt);
   if (isInstalled) return null;
-  return canAsk ? 'ask' : isIOS ? 'by-hand' : null;
+  return canAsk ? 'ask' : isIOS || isAndroid ? 'by-hand' : null;
 }
 
 /** Registers the offline page, and turns true once a newer endou is deployed than the one running. */
@@ -66,14 +74,11 @@ export function useAppUpdate(): boolean {
     if (!import.meta.env.PROD) return;
     navigator.serviceWorker?.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
 
-    let looked = Date.now();
-    const look = async () => {
-      if (document.visibilityState !== 'visible' || updateReady || Date.now() - looked < LOOK_AGAIN_MS) return;
+    let looked = 0;
+    const look = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - looked < LOOK_AGAIN_MS) return;
       looked = Date.now();
-      const res = await fetch('/version.txt', { cache: 'no-store' }).catch(() => null);
-      if (!res?.ok || (await res.text()) === import.meta.env.VITE_BUILD_ID) return;
-      updateReady = true;
-      changed();
+      void lookForUpdate();
     };
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);

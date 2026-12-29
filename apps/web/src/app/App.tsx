@@ -141,7 +141,8 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
             <PullToRefresh
               refreshing={list.refreshing}
               onRefresh={feed && list.refresh}
-              className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-[calc(64px+env(safe-area-inset-top))] pb-4"
+              // The story bar below keeps clear of the home indicator; without it the list has to.
+              className={`no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-[calc(64px+env(safe-area-inset-top))] pb-[calc(16px+var(--edge))] ${picked && !sample ? '[--edge:0px]' : '[--edge:env(safe-area-inset-bottom)]'}`}
             >
               {/* In the list rather than a toast: it stays until used, and must not cover anything. */}
               {update && (

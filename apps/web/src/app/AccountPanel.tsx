@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Dialog, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { Icon, type IconName } from './icons';
-import { install, useInstall } from './pwa';
+import { install, isIOS, useInstall } from './pwa';
 
 /** Initials for the avatar; we don't request the athlete's photo. */
 export function initials(name: string): string {
@@ -240,8 +240,10 @@ function AppControls() {
       )}
       {installing === 'by-hand' && showHow && (
         <p className="m-0 px-3.5 py-3 text-[13px] leading-snug text-soft">
-          Open your browser&apos;s Share menu (on newer iPhones it is under •••) and tap Add to Home Screen. endou then
-          opens full screen, like any other app.
+          {isIOS
+            ? 'Open your browser’s Share menu (on newer iPhones it is under •••) and tap Add to Home Screen.'
+            : 'Open your browser’s menu and tap Install or Add to Home screen.'}{' '}
+          endou then opens full screen, like any other app.
         </p>
       )}
     </Links>

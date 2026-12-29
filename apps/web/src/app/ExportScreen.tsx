@@ -13,9 +13,9 @@ import { isInstalled, isIOS } from './pwa';
 
 /**
  * An iPhone's Home Screen app may open a downloaded file with no way back to endou, and its share sheet can save to
- * Photos anyway, so there the sheet does both.
+ * Photos anyway, so there the sheet does both, and is tried again if it fails.
  */
-const SHEET_SAVES = isIOS && isInstalled;
+export const SHEET_SAVES = isIOS && isInstalled;
 
 export type ExportScreenState =
   | { kind: 'rendering'; format: Format; percent: number }
