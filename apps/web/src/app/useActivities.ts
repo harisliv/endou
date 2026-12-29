@@ -24,8 +24,6 @@ export function useActivities(feed: ActivityFeed | null) {
   const feedRef = useRef(feed);
   /** A refresh Strava hasn't answered yet. Convex sends it once the phone is connected again, so it is never doubled. */
   const asking = useRef<ReturnType<ActivityFeed['list']> | null>(null);
-  /** How many activities the first page had. */
-  const firstPage = useRef(0);
 
   const loadPage = async (next: number): Promise<StravaActivity[]> => {
     if (!feed) return [];
@@ -34,11 +32,13 @@ export function useActivities(feed: ActivityFeed | null) {
     try {
       const res = await feed.list(next);
       if (feedRef.current !== feed) return [];
-      setActivities((prev) => (next === 1 ? res.activities : [...prev, ...res.activities]));
+      // Something recorded since the page before it pushes activities already listed onto this one.
+      const listed = new Set(next === 1 ? [] : activities.map((a) => a.id));
+      const more = res.activities.filter((a) => !listed.has(a.id));
+      setActivities((prev) => (next === 1 ? more : [...prev, ...more]));
       setHasMore(res.hasMore);
       setPage(next);
-      if (next === 1) firstPage.current = res.activities.length;
-      return res.activities;
+      return more;
     } catch (e) {
       if (feedRef.current === feed) setError(e instanceof Error ? e.message : String(e));
       return [];
@@ -82,14 +82,13 @@ export function useActivities(feed: ActivityFeed | null) {
       const { activities: found, hasMore: more } = res.value;
       setError(null);
       // With nothing new or gone the pages after it still follow on; otherwise they have all shifted.
-      const same = found.length === firstPage.current && found.every((a, i) => activities[i]?.id === a.id);
+      const same = found.length > 0 && found.every((a, i) => activities[i]?.id === a.id);
       if (page > 1 && same) {
         setActivities([...found, ...activities.slice(found.length)]);
       } else {
         setActivities(found);
         setHasMore(more);
         setPage(1);
-        firstPage.current = found.length;
       }
     });
     return true;
