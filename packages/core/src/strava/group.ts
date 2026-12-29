@@ -159,8 +159,8 @@ export function buildActivity(parts: Part[]): Activity {
 }
 
 /**
- * Strava has no pool or track flag: a swim without GPS is a pool swim, and laps of a track show in a run's route. So does
- * a run without one. Strava's indoor flag on a run counts only without a real route.
+ * Strava has no pool or track flag. A swim without GPS is a pool swim. A run is a track session when its route shows
+ * laps of one or when it has no route, and a treadmill run when Strava marks it as indoor and it has no real route.
  */
 function hintsFor({ summary, streams }: Part): SceneHints {
   const kind = legKindOf(summary.sportType);
