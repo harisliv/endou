@@ -86,13 +86,14 @@ export function useProgress(feed: ActivityFeed | null, open: boolean, recent: St
     const ask = wanted.split(',');
     const timer = window.setTimeout(() => {
       setBusy(true);
+      // Before asking, so a month that ends while Strava answers still counts as unfinished.
+      const at = Date.now();
       feed
         .progress(ask[0], addDays(monthStart(ask[ask.length - 1], 1), -1))
         .then((found) => {
           setLoaded((was) => {
             if (was.feed !== feed) return was;
             const all = new Map([...was.activities, ...found].map((a) => [a.id, a]));
-            const at = Date.now();
             return {
               feed,
               months: new Map([...was.months, ...ask.map((m): [string, number] => [m, at])]),
