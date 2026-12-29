@@ -1,10 +1,12 @@
 // Strava's API, trimmed to the shapes in @endou/core/strava/types so the browser only gets what the picker
 // and story need. Nothing here is stored: activity lists and streams go straight back to the athlete's browser.
 
-import type { StravaActivity, StravaLap, StravaStreams } from '@endou/core/strava/types';
+import type { ProgressActivity, StravaActivity, StravaLap, StravaStreams } from '@endou/core/strava/types';
 
 const API = 'https://www.strava.com/api/v3';
 export const PER_PAGE = 30;
+/** The most Strava gives at once, so three months are normally one read, and one more to see that it was all. */
+export const PROGRESS_PER_PAGE = 200;
 
 /**
  * activity:read, not read_all: Strava then leaves out privacy-zone points and "Only You"
@@ -82,6 +84,7 @@ type RawActivity = {
   sport_type?: string;
   type?: string;
   start_date: string;
+  start_date_local?: string;
   elapsed_time: number;
   moving_time?: number;
   distance: number;
@@ -133,6 +136,36 @@ export async function listActivities(
       device: a.device_name ?? null,
     }));
   return { activities, hasMore: raw.length === PER_PAGE };
+}
+
+/**
+ * The activities between two days (both included, "YYYY-MM-DD"), trimmed to what the Progress image draws. Strava
+ * filters by UTC time, so this asks for every time zone's version of those days and the browser keeps the athlete's own.
+ */
+export async function progressActivities(
+  token: string,
+  { from, to, page }: { from: string; to: string; page: number },
+): Promise<{ activities: ProgressActivity[]; hasMore: boolean }> {
+  const after = Date.parse(`${from}T00:00:00Z`) / 1000 - 14 * 3600;
+  const before = Date.parse(`${to}T00:00:00Z`) / 1000 + (24 + 12) * 3600;
+  const raw = (await get(
+    `/athlete/activities?after=${after}&before=${before}&page=${page}&per_page=${PROGRESS_PER_PAGE}`,
+    token,
+  )) as RawActivity[];
+  const activities = raw
+    .filter((a) => !a.manual)
+    .map((a) => ({
+      id: a.id,
+      sportType: a.sport_type ?? a.type ?? 'Workout',
+      // Strava ends it with a Z, though it is not UTC.
+      startLocal: (a.start_date_local ?? a.start_date).replace(/Z$/, ''),
+      distance: a.distance,
+      trainer: a.trainer ?? false,
+      device: a.device_name ?? null,
+      route: a.map?.summary_polyline || null,
+    }));
+  // Strava may send a short page before the last one, so only an empty page means the end.
+  return { activities, hasMore: raw.length > 0 };
 }
 
 export async function activityStreams(token: string, id: number): Promise<StravaStreams> {

@@ -4,7 +4,7 @@
 // too, so neither asks Open-Meteo.
 
 import type { Activity } from '@endou/core/model';
-import type { StravaActivity, StravaLap, StravaMe, StravaStreams } from '@endou/core/strava/types';
+import type { ProgressActivity, StravaActivity, StravaLap, StravaMe, StravaStreams } from '@endou/core/strava/types';
 import type { WeatherHours } from '@endou/core/weather';
 
 type Demo = { summary: StravaActivity; streams: StravaStreams };
@@ -281,6 +281,88 @@ export async function demoStreams(id: number): Promise<StravaStreams> {
   if (!d) throw new Error('No such demo activity.');
   return d.streams;
 }
+
+/** Google's encoded polyline format, as Strava sends its routes. */
+function encodePolyline(points: [number, number][]): string {
+  let last = [0, 0];
+  let out = '';
+  for (const p of points) {
+    const now = p.map((v) => Math.round(v * 1e5));
+    now.forEach((v, i) => {
+      const d = v - last[i];
+      let bits = d < 0 ? ~(d << 1) : d << 1;
+      for (; bits >= 32; bits >>= 5) out += String.fromCharCode((32 | (bits & 31)) + 63);
+      out += String.fromCharCode(bits + 63);
+    });
+    last = now;
+  }
+  return out;
+}
+
+/** A made-up route of about `km`: a wandering loop, or now and then a way out and back. */
+function demoRoute(km: number, r: () => number): string {
+  const out = r() < 0.25;
+  const waves = [2, 3, 5, 7].map((n) => ({ n, size: ((0.25 + r() * 0.75) * 0.8) / n, at: r() * 6 }));
+  const bend = (t: number) => waves.reduce((w, { n, size, at }) => w + size * Math.sin(n * t + at), 0);
+  const turn = r() * 6;
+  const tall = 0.6 + r() * 0.4;
+  const size = (km / (out ? 2.4 : 6.5)) * 0.009;
+  const points = Array.from({ length: 121 }, (_, i): [number, number] => {
+    const t = (i / 120) * 2 * Math.PI;
+    const [x, y] = out
+      ? [t / 3 - 1, bend(t / 2) * 0.5]
+      : [(1 + bend(t)) * Math.cos(t), (1 + bend(t)) * Math.sin(t) * tall];
+    return [
+      CENTER[0] + size * (x * Math.sin(turn) + y * Math.cos(turn)),
+      CENTER[1] + (size / 0.79) * (x * Math.cos(turn) - y * Math.sin(turn)),
+    ];
+  });
+  return encodePolyline(points);
+}
+
+/** Made-up activities for every day asked for, the same each time: a runner's week with rides and swims in it. */
+export async function demoProgress(from: string, to: string): Promise<ProgressActivity[]> {
+  await new Promise((r) => setTimeout(r, 300));
+  const list: ProgressActivity[] = [];
+  const add = (a: Omit<ProgressActivity, 'id'>) =>
+    list.push({ id: (Date.parse(a.startLocal.slice(0, 10)) / DAY) * 100 + a.sportType.length, ...a });
+  for (let t = Date.parse(from); t <= Math.min(Date.parse(to), Date.now()); t += DAY) {
+    const r = rand((t / DAY) * 7919);
+    r();
+    const weekday = new Date(t).getUTCDay();
+    const startLocal = `${new Date(t).toISOString().slice(0, 10)}T07:00:00`;
+    const watch = 'Garmin Forerunner 965';
+    const base = { startLocal, trainer: false, device: watch, route: null };
+    if ([0, 2, 4].includes(weekday) || (weekday === 6 && r() < 0.4)) {
+      const km = weekday === 0 ? 14 + r() * 10 : 5 + r() * 8;
+      if (weekday === 2 && (t / DAY) % 3 === 0)
+        add({ ...base, sportType: 'Run', distance: 9600, route: encodePolyline(trackLap()) });
+      else if ((t / DAY) % 10 === 0) add({ ...base, sportType: 'Run', distance: 8000, trainer: true });
+      else add({ ...base, sportType: 'Run', distance: km * 1000, route: demoRoute(km, r) });
+    }
+    if ([3, 6].includes(weekday)) {
+      const km = 30 + r() * 75;
+      if (r() < 0.25) add({ ...base, sportType: 'VirtualRide', distance: 32_000, trainer: true, device: 'Zwift' });
+      else add({ ...base, sportType: 'Ride', distance: km * 1000, device: 'Garmin Edge 540', route: demoRoute(km, r) });
+    }
+    if ([1, 5].includes(weekday)) {
+      const open = r() < 0.2;
+      const km = 1.5 + r() * 1.5;
+      add({ ...base, sportType: 'Swim', distance: km * 1000, route: open ? demoRoute(km, r) : null });
+    }
+  }
+  return list;
+}
+
+/** A lap of a 400 m track: two straights and two bends of 36.5 m radius, turned a little from north. */
+const trackLap = () =>
+  Array.from({ length: 41 }, (_, i): [number, number] => {
+    const bend = ((i % 20) / 19) * Math.PI;
+    const side = i % 40 < 20 ? 1 : -1;
+    const x = side * (42 + 36.5 * Math.sin(bend));
+    const y = side * 36.5 * Math.cos(bend);
+    return [37.9685 + (y * 0.9 + x * 0.44) / 111_320, 23.7412 + (x * 0.9 - y * 0.44) / 87_760];
+  });
 
 /** A made-up sky for each day, in turn: WMO code, wind (km/h) and where it blows from, and how much cooler or warmer. */
 const DEMO_DAYS = [

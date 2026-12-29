@@ -30,6 +30,21 @@ export type StravaActivity = {
   device: string | null;
 };
 
+/** What the Progress image needs of an activity, from the same Strava list. */
+export type ProgressActivity = {
+  id: number;
+  sportType: string;
+  /** The athlete's own date and time at the start, without a zone: "2026-10-14T07:00:00". */
+  startLocal: string;
+  /** Metres. */
+  distance: number;
+  /** Recorded on a trainer or treadmill. */
+  trainer: boolean;
+  device: string | null;
+  /** Strava's simplified route as an encoded polyline; null without GPS. */
+  route: string | null;
+};
+
 export type StravaLap = {
   /** ISO start time. */
   start: string;

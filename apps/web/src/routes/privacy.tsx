@@ -10,7 +10,7 @@ const MAIL = <a href="mailto:harislivieratos@gmail.com">harislivieratos@gmail.co
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy policy" effective="29 November 2026">
+    <LegalPage title="Privacy policy" effective="29 December 2026">
       <p>
         endou turns your own workout into a short video. This policy explains what data that involves, where it goes and
         what you can do about it. It does not modify or replace{' '}
@@ -34,8 +34,9 @@ function Privacy() {
           profile picture link; your activity list (title, sport, start time, duration, distance, start and end
           coordinates, average heart rate, indoor flag, recording device); and, only for the activities you pick, the
           time, GPS track, distance, speed, heart rate, power and lap data; and, when you open <b>Photos</b> on a story,
-          that activity&apos;s Strava cover photo. Strava does not give us your privacy-zone points or activities set to
-          &quot;Only You&quot;.
+          that activity&apos;s Strava cover photo. When you open <b>Progress</b>, the sport, start time, distance,
+          indoor flag, recording device and simplified GPS route of your activities in the months you look at, to draw
+          them in one image. Strava does not give us your privacy-zone points or activities set to &quot;Only You&quot;.
         </li>
         <li>
           <b>Photos in your videos</b>: the Strava cover photo passes through our backend to your browser and is not
@@ -53,12 +54,12 @@ function Privacy() {
         </li>
         <li>
           <b>What we never store</b>: your activities, activity lists, GPS tracks, laps, photos or any other workout
-          data. They pass through our backend to your browser when you make a story, are used only there, and are gone
-          when you close the page.
+          data. They pass through our backend to your browser when you make a story or a Progress image, are used only
+          there, and are gone when you close the page.
         </li>
         <li>
-          <b>Videos</b> are rendered in your browser and saved to your device. We never receive them. You alone decide
-          whether to share them.
+          <b>Videos and images</b> are rendered in your browser and saved to your device. We never receive them. You
+          alone decide whether to share them.
         </li>
         <li>
           <b>Server logs</b>: our hosting and backend providers record standard request logs (such as IP address and
@@ -120,17 +121,18 @@ function Privacy() {
           sent.
         </li>
         <li>
-          <b>Garmin</b>: when an activity was recorded on a Garmin device, the video names the device, as Garmin
-          requires. Nothing is sent to Garmin.
+          <b>Garmin</b>: when an activity was recorded on a Garmin device, the video or image names the device, as
+          Garmin requires. Nothing is sent to Garmin.
         </li>
       </ul>
 
       <h2>How long we keep it</h2>
       <p>
-        Activity data lives only in your browser while you make a video and is gone when you close the page. Your Strava
-        connection, and the lap types you set, are kept until you disconnect, revoke endou on Strava or delete your
-        account; deleting an activity on Strava also deletes its lap types here. Your account and preferences are kept
-        until you delete your account. Hosting logs are kept for the providers&apos; standard retention periods.
+        Activity data lives only in your browser while you make a video or image and is gone when you close the page.
+        Your Strava connection, and the lap types you set, are kept until you disconnect, revoke endou on Strava or
+        delete your account; deleting an activity on Strava also deletes its lap types here. Your account and
+        preferences are kept until you delete your account. Hosting logs are kept for the providers&apos; standard
+        retention periods.
       </p>
 
       <h2>Disconnecting and deletion</h2>

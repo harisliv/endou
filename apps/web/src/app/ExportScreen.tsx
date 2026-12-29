@@ -34,16 +34,18 @@ export function ExportScreen({
   onHome,
   previous,
   error,
+  back = 'Back to story',
 }: {
   state: ExportScreenState;
   onCancel: () => void;
   onShare: (file: File) => void;
-  /** Back to the story that was exported. */
+  /** Back to what was exported. */
   onClose: () => void;
   onHome: () => void;
   previous: PreviousActivity | null;
   /** Why the previous activity couldn't be opened. */
   error: string | null;
+  back?: string;
 }) {
   // The Export button that had the focus is gone.
   const ref = useRef<HTMLDivElement>(null);
@@ -75,7 +77,7 @@ export function ExportScreen({
             className="-ml-1.5 flex h-9 items-center gap-1 pr-3 text-[15px] font-semibold"
             onClick={onClose}
           >
-            <Icon name="prev" /> Back to story
+            <Icon name="prev" /> {back}
           </button>
         )}
       </div>

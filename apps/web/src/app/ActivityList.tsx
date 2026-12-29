@@ -13,11 +13,14 @@ export function ActivityList({
   list,
   current,
   onOpen,
+  onProgress,
 }: {
   list: Activities;
   /** Key of the activity (or joined ids) playing in the story. */
   current: string | null;
   onOpen: (list: StravaActivity[]) => void;
+  /** Opens the Progress image. */
+  onProgress: () => void;
 }) {
   const { activities, hasMore, busy, error } = list;
   const [multisport, setMultisport] = useState(false);
@@ -62,6 +65,22 @@ export function ActivityList({
           {multisport ? 'Cancel' : 'Multisport'}
         </button>
       </header>
+      {!multisport && (
+        <button
+          type="button"
+          className="glass mt-1.5 flex min-h-16 items-center gap-3 rounded-[18px] px-3.5 py-2.5 text-left transition-transform active:scale-[0.99]"
+          onClick={onProgress}
+        >
+          <span className="flex size-11 flex-none items-center justify-center text-swim">
+            <Icon name="grid" className="size-6" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-px">
+            <b className="text-base font-semibold">Progress</b>
+            <small className="text-[13px] text-soft">Weeks or months in one image</small>
+          </span>
+          <Icon name="next" className="mr-1 size-4 flex-none text-soft" />
+        </button>
+      )}
       {multisport && (
         <p className="text-shadow mx-1 text-[13px] leading-snug text-soft">
           Pick back-to-back activities, at most 30 min and 2 km apart, to join them into one race story.

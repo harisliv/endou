@@ -5,13 +5,15 @@
 import type { Activity } from '@endou/core/model';
 import { MAX_PHOTOS } from '@endou/core/story/photos';
 import { buildActivity, sportLabel } from '@endou/core/strava/group';
-import type { StravaActivity, StravaStreams } from '@endou/core/strava/types';
+import type { ProgressActivity, StravaActivity, StravaStreams } from '@endou/core/strava/types';
 import { isOutdoor, type WeatherHours } from '@endou/core/weather';
 import { sportIconOf, type SportIconName } from './SportIcon';
 
 export type ActivityFeed = {
   list(page: number): Promise<{ activities: StravaActivity[]; hasMore: boolean }>;
   streams(id: number): Promise<StravaStreams>;
+  /** Every activity between two days, both included ("YYYY-MM-DD"), with its simplified route. */
+  progress(from: string, to: string): Promise<ProgressActivity[]>;
   /** Hourly weather around an outdoor activity, or null when there is none to be had. */
   weather(activity: Activity): Promise<WeatherHours | null>;
   /** The activity's Strava cover photo, or null when it has none. */
@@ -35,6 +37,7 @@ export type Picked = {
 export const demoFeed: ActivityFeed = {
   list: async () => (await import('@endou/story/strava/demo')).demoActivities(),
   streams: async (id) => (await import('@endou/story/strava/demo')).demoStreams(id),
+  progress: async (from, to) => (await import('@endou/story/strava/demo')).demoProgress(from, to),
   weather: async (activity) => (await import('@endou/story/strava/demo')).demoWeather(activity),
   cover: async (id) => (await import('@endou/story/strava/demo')).demoCover(id),
 };

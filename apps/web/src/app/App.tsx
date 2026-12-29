@@ -1,5 +1,5 @@
 // One phone screen holds the whole app. The story stage always plays underneath: dimmed behind the top bar
-// and the activity list in browse mode, full with its controls in story mode.
+// and the activity list in browse mode, full with its controls in story mode. The Progress page covers it.
 
 import type { StravaActivity } from '@endou/core/strava/types';
 import {
@@ -18,15 +18,17 @@ import { ActivityList } from './ActivityList';
 import { loadSample, pickActivities, SAMPLE_KEY, type ActivityFeed, type Picked } from './feed';
 import { Icon } from './icons';
 import type { Preferences } from './prefs';
+import { ProgressScreen } from './ProgressScreen';
 import { SportIcon } from './SportIcon';
 import { Stage } from './Stage';
 import { useActivities } from './useActivities';
 import { usePhotos } from './usePhotos';
 import type { SetPreferences } from './usePreferences';
+import { useProgress } from './useProgress';
 import { useStory } from './useStory';
 import { useWorkout } from './useWorkout';
 
-type Mode = 'browse' | 'story';
+type Mode = 'browse' | 'story' | 'progress';
 
 export type Session = {
   account: { name: string; email: string } | null;
@@ -53,7 +55,7 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
   const go = useCallback((next: Mode) => {
     modeRef.current = next;
     startTransition(() => {
-      addTransitionType(next === 'story' ? 'to-story' : 'to-browse');
+      addTransitionType(next === 'browse' ? 'to-browse' : 'to-story');
       setMode(next);
     });
   }, []);
@@ -77,6 +79,7 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
   // athlete's story goes. Until an activity is picked, the sample plays behind the list too.
   const feed = session.feed;
   const list = useActivities(feed);
+  const progress = useProgress(feed, mode === 'progress', list.activities);
   useEffect(() => {
     if (!feed) {
       modeRef.current = 'browse';
@@ -107,7 +110,7 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
     <div className="device">
       <div className="screen" id="screen">
         <Stage
-          mode={mode}
+          mode={mode === 'story' ? 'story' : 'browse'}
           picked={picked}
           loading={loading}
           error={error}
@@ -154,7 +157,12 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
             <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-16 pb-4">
               {/* The list stays mounted while signed in, so going back to it never refetches. */}
               {feed ? (
-                <ActivityList list={list} current={picked && !sample ? picked.key : null} onOpen={open} />
+                <ActivityList
+                  list={list}
+                  current={picked && !sample ? picked.key : null}
+                  onOpen={open}
+                  onProgress={() => go('progress')}
+                />
               ) : (
                 session.gate
               )}
@@ -177,6 +185,12 @@ export function App({ session, prefs, setPrefs }: { session: Session; prefs: Pre
             )}
           </div>
         </ViewTransition>
+
+        {mode === 'progress' && (
+          <ViewTransition default="controls">
+            <ProgressScreen p={progress} onBack={() => go('browse')} />
+          </ViewTransition>
+        )}
 
         <AccountPanel
           open={accountOpen}

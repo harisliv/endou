@@ -10,6 +10,7 @@
     "./map/tiles": "./src/map/tiles.ts",
     "./story/LapStory": "./src/story/LapStory.tsx",
     "./story/PiecesStory": "./src/story/PiecesStory.tsx",
+    "./story/Progress": "./src/story/Progress.tsx",
     "./story/SplitsStory": "./src/story/SplitsStory.tsx",
     "./story/Story": "./src/story/Story.tsx",
     "./story/fonts": "./src/story/fonts.ts",
