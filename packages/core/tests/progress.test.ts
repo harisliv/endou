@@ -121,6 +121,14 @@ describe('layout', () => {
     expect(lines(metres([[400, 0], ...oval]), 5000)).toBe(1);
   });
 
+  test('a route over the date line is drawn whole', () => {
+    // 179.99 E to 179.99 W, 2.2 km apart, and back.
+    const { slots } = progressLayout([activity(1, { route: '?ouxia@?~zccrA?_{ccrA' })], 'run');
+    const xs = [...slots[0].paths[0].matchAll(/([-\d.]+) [-\d.]+/g)].map((m) => +m[1]);
+    expect(xs).toHaveLength(3);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(400);
+  });
+
   test('every drawing stays in its slot and off its date, at every count', () => {
     const kinds = [
       activity(0, { route: square }),

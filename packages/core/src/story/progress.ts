@@ -209,7 +209,9 @@ function routeOf(a: ProgressActivity): Pt[] | null {
   const pts = a.route ? decodePolyline(a.route) : [];
   if (pts.length < 2) return null;
   const k = Math.cos((pts[0][0] * Math.PI) / 180);
-  const flat = pts.map(([lat, lng]): Pt => [lng * k * 111_320, -lat * 111_320]);
+  // Measured from the start, the short way round, so a route over the date line stays whole.
+  const east = (lng: number) => ((((lng - pts[0][1] + 180) % 360) + 360) % 360) - 180;
+  const flat = pts.map(([lat, lng]): Pt => [east(lng) * k * 111_320, -lat * 111_320]);
   const b = boxOf(flat);
   return Math.max(b.x1 - b.x0, b.y1 - b.y0) < MIN_ROUTE_M ? null : flat;
 }
@@ -220,10 +222,11 @@ function routeOf(a: ProgressActivity): Pt[] | null {
  */
 function isTrack(route: Pt[], distance: number): boolean {
   const b = boxOf(route);
+  if (distance < 1200 || Math.max(b.x1 - b.x0, b.y1 - b.y0) > 230) return false;
   const mid = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
   const away = dense(route, 10).map(([x, y]) => Math.hypot(x - mid[0], y - mid[1]));
   const [near, far] = [Math.min(...away), Math.max(...away)];
-  return distance > 1200 && near > 22 && near < 55 && far > 70 && far < 115;
+  return near > 22 && near < 55 && far > 70 && far < 115;
 }
 
 /** An arc of a circle around (cx, cy), in degrees, clockwise on screen. */
