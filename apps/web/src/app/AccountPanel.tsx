@@ -1,10 +1,11 @@
 // The account panel behind the avatar at the top right: the endou account, the Strava connection,
-// and the legal and contact links.
+// what a browser's own bar would do for an installed app (reload, install), and the legal and contact links.
 
 import { useState, type ReactNode } from 'react';
 import { Dialog, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { Icon, type IconName } from './icons';
+import { install, useInstall } from './pwa';
 
 /** Initials for the avatar; we don't request the athlete's photo. */
 export function initials(name: string): string {
@@ -65,8 +66,8 @@ export function AccountPanel({
     >
       <DialogPortal>
         {/* The top bar stays live above the scrim, so the avatar closes the panel too. */}
-        <DialogPrimitive.Backdrop className="fixed inset-x-0 top-[60px] bottom-0 z-40 bg-[rgba(4,6,10,0.6)] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
-        <DialogPrimitive.Popup className="fixed inset-x-3 top-[62px] z-50 flex max-h-[calc(100%-78px)] flex-col gap-3.5 overflow-y-auto rounded-[20px] border border-white/10 bg-[rgba(19,26,38,0.97)] px-4 pt-[18px] pb-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)] outline-none data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-2 data-closed:animate-out data-closed:fade-out-0">
+        <DialogPrimitive.Backdrop className="fixed inset-x-0 top-[calc(60px+env(safe-area-inset-top))] bottom-0 z-40 bg-[rgba(4,6,10,0.6)] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+        <DialogPrimitive.Popup className="fixed inset-x-3 top-[calc(62px+env(safe-area-inset-top))] z-50 flex max-h-[calc(100%-78px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col gap-3.5 overflow-y-auto rounded-[20px] border border-white/10 bg-[rgba(19,26,38,0.97)] px-4 pt-[18px] pb-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)] outline-none data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-2 data-closed:animate-out data-closed:fade-out-0">
           <DialogTitle className="sr-only">Account</DialogTitle>
           {account ? (
             <Head name={account.name || account.email} sub={account.email} />
@@ -97,6 +98,8 @@ export function AccountPanel({
               )}
             </section>
           )}
+
+          <AppControls />
 
           <Links label="About endou">
             <Row href="/privacy" label="Privacy" icon="next" />
@@ -221,10 +224,58 @@ function Head({ name, sub }: { name: string; sub: string }) {
   );
 }
 
+function AppControls() {
+  const installing = useInstall();
+  const [showHow, setShowHow] = useState(false);
+  return (
+    <Links label="App">
+      <Action label="Reload app" icon="refresh" onClick={() => location.reload()} />
+      {installing && (
+        <Action
+          label="Add to Home Screen"
+          icon="plus"
+          expanded={installing === 'by-hand' ? showHow : undefined}
+          onClick={() => (installing === 'ask' ? void install() : setShowHow((s) => !s))}
+        />
+      )}
+      {installing === 'by-hand' && showHow && (
+        <p className="m-0 px-3.5 py-3 text-[13px] leading-snug text-soft">
+          Open your browser&apos;s Share menu (on newer iPhones it is under •••) and tap Add to Home Screen. endou then
+          opens full screen, like any other app.
+        </p>
+      )}
+    </Links>
+  );
+}
+
+function Action({
+  label,
+  icon,
+  expanded,
+  onClick,
+}: {
+  label: string;
+  icon: IconName;
+  expanded?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="flex h-[50px] items-center justify-between px-3.5 text-left"
+      aria-expanded={expanded}
+      onClick={onClick}
+    >
+      {label}
+      <Icon name={icon} className="size-4 text-muted-foreground" />
+    </button>
+  );
+}
+
 function Links({ label, children }: { label: string; children: ReactNode }) {
   return (
     <nav
-      className="flex flex-col rounded-[14px] border border-line bg-[#0f1520] [&>a+a]:border-t [&>a+a]:border-line"
+      className="flex flex-col rounded-[14px] border border-line bg-[#0f1520] [&>*+*]:border-t [&>*+*]:border-line"
       aria-label={label}
     >
       {children}

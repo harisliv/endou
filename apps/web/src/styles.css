@@ -96,6 +96,19 @@
     font-size: 15px;
     line-height: 1.5;
   }
+  /* Buttons are pressed, not read: no selection or zoom from a long press or a double tap. */
+  button,
+  label,
+  [role='button'] {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* The app does its own pull to refresh; Android's reloads the page, and the story with it. */
+  html:has(#screen) {
+    overscroll-behavior-y: none;
+  }
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
@@ -121,6 +134,12 @@
     overflow: clip;
     background: #05070b;
     transform: translateZ(0);
+  }
+  /* Opened from the Home Screen there are no browser bars to come and go, and iOS leaves the status bar out of dvh. */
+  @media (display-mode: standalone) {
+    .screen {
+      height: 100vh;
+    }
   }
   /* A wide window too short for the frame: a phone-width screen in the middle, not a stretched one. */
   @media (min-width: 761px) and (max-height: 559.98px) {
@@ -214,6 +233,30 @@
   }
   to {
     transform: scaleY(1);
+  }
+}
+
+/* Pull to refresh (PullToRefresh.tsx): the finger draws a lap of the track, and while it loads a runner keeps lapping. */
+.lap {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+.lapping .lap {
+  stroke-dasharray: 30 70;
+  animation: lap 0.9s linear infinite;
+}
+@keyframes lap {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lapping .lap {
+    stroke-dasharray: none;
+    animation: none;
   }
 }
 

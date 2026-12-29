@@ -4,18 +4,31 @@ import { cn } from 'cn';
 
 import { Button } from '@/components/ui/button';
 import { XIcon } from 'lucide-react';
+import { useCloseRequest } from '@/hooks/use-close-request';
 import { screenElement } from '@/lib/screen';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
+/** Closes the dialog on Android's back button, which Base UI does for drawers only. */
+function DialogBackButton() {
+  const close = React.useRef<HTMLButtonElement>(null);
+  useCloseRequest(true, () => close.current?.click());
+  return <DialogPrimitive.Close ref={close} hidden tabIndex={-1} aria-hidden="true" />;
+}
+
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
   return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
 }
 
-function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" container={screenElement} {...props} />;
+function DialogPortal({ children, ...props }: DialogPrimitive.Portal.Props) {
+  return (
+    <DialogPrimitive.Portal data-slot="dialog-portal" container={screenElement} {...props}>
+      {children}
+      <DialogBackButton />
+    </DialogPrimitive.Portal>
+  );
 }
 
 function DialogClose({ ...props }: DialogPrimitive.Close.Props) {

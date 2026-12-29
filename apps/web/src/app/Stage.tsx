@@ -304,7 +304,7 @@ export function Stage({
             )}
 
             {status && (
-              <div className="pointer-events-auto absolute inset-x-2.5 top-[58px] rounded-xl border border-hr/50 bg-[rgba(12,15,22,0.85)] px-3 py-2.5 text-[13px] text-rose-200">
+              <div className="pointer-events-auto absolute inset-x-2.5 top-[calc(58px+env(safe-area-inset-top))] rounded-xl border border-hr/50 bg-[rgba(12,15,22,0.85)] px-3 py-2.5 text-[13px] text-rose-200">
                 {status}
               </div>
             )}
