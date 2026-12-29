@@ -49,6 +49,8 @@ const TRACK_SECTORS = 16;
 /** The route is walked in steps this long, so a lap is about 40 of them: fewer with corners cut, more with noise. */
 const STEP_M = 10;
 const LAP_STEPS = [36, 52];
+/** A lap reaches about 79 m either way along its straights, less when a simplified route cuts the bends. */
+const LAP_REACH_M = 67;
 /** How close to its start a lap has to end. */
 const LAP_CLOSES_M = 25;
 
@@ -99,6 +101,9 @@ export function isTrack(route: Pt[], distance: number): boolean {
     }
     const turn = Math.atan2(2 * xy, xx - yy) / 2;
     const track = { on: 0, cx, cy, cos: Math.cos(turn), sin: Math.sin(turn) };
+    // A street block can be as long round as a track, but it is shorter.
+    const along = lap.map(([x, y]) => (x - cx) * track.cos + (y - cy) * track.sin);
+    if (Math.max(...along) - Math.min(...along) < 2 * LAP_REACH_M) continue;
     for (const p of some) if (onLanes(p, track)) track.on++;
     if (track.on > best.on) best = track;
   }
@@ -112,12 +117,19 @@ export function isTrack(route: Pt[], distance: number): boolean {
       );
     else elsewhere += STEP_M;
   }
-  return best.on > 0 && sectors.size >= TRACK_SECTORS - 1 && elsewhere <= distance / 2;
+  // GPS noise makes the whole route longer than the run, on the track and off it.
+  return best.on > 0 && sectors.size >= TRACK_SECTORS - 1 && elsewhere <= Math.max(distance, pts.length * STEP_M) / 2;
 }
 
+/** Indoors, GPS drifts around the building, and its wandering can add up to kilometres. */
+const DRIFT_M = 100;
+
 /**
- * Whether a run marked as indoor went somewhere all the same: nobody moves that far on a treadmill, where GPS only
- * drifts. A simplified route may show the laps of a track once.
+ * Whether a run marked as indoor went somewhere all the same: nobody moves that far on a treadmill. A simplified
+ * route may show the laps of a track once.
  */
-export const wentSomewhere = (route: Pt[], distance: number) =>
-  lengthOf(route) >= distance / 2 || isTrack(route, distance);
+export function wentSomewhere(route: Pt[], distance: number): boolean {
+  const b = boxOf(route);
+  if (Math.max(b.x1 - b.x0, b.y1 - b.y0) < DRIFT_M) return false;
+  return lengthOf(route) >= distance / 2 || isTrack(route, distance);
+}
