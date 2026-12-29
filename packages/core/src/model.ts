@@ -63,6 +63,8 @@ export type SceneHints = {
   pool?: boolean;
   indoor?: boolean;
   treadmill?: boolean;
+  /** Laps of an outdoor track, told from the route. */
+  track?: boolean;
   /** A bike leg isolated from a swim-bike-run race. */
   triathlonBike?: boolean;
 };

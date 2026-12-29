@@ -191,12 +191,7 @@ function demos(): Demo[] {
   for (let i = 0; i < 8; i++)
     track.push({ seconds: 75, speed: 5.3, hr: 172, lap: true }, { seconds: 90, speed: 0, hr: 140, lap: true });
   track.push({ seconds: 480, speed: 2.8, hr: 135, lap: true });
-  add(
-    'Track Tuesday 8×400',
-    'Run',
-    BASE - DAY,
-    build(BASE - DAY, track, { gps: loop([37.9685, 23.7412], 400, 0), step: 3, seed: 5 }),
-  );
+  add('Track Tuesday 8×400', 'Run', BASE - DAY, build(BASE - DAY, track, { gps: trackAt, step: 3, seed: 5 }));
   // Standing, walked and jogged recoveries between reps at three paces.
   const ladder: Segment[] = [{ seconds: 926, speed: 3.24, hr: 138, lap: true }];
   for (const rep2000 of [4.31, 4.31, 4.17])
@@ -213,7 +208,7 @@ function demos(): Demo[] {
     'Track 3×[2000·1000·400]',
     'Run',
     BASE - 2.5 * DAY,
-    build(BASE - 2.5 * DAY, ladder, { gps: loop([37.9685, 23.7412], 400, 0), step: 3, seed: 9 }),
+    build(BASE - 2.5 * DAY, ladder, { gps: trackAt, step: 3, seed: 9 }),
   );
   add(
     'Gravel Loop',
@@ -354,15 +349,20 @@ export async function demoProgress(from: string, to: string): Promise<ProgressAc
   return list;
 }
 
-/** A lap of a 400 m track: two straights and two bends of 36.5 m radius, turned a little from north. */
-const trackLap = () =>
-  Array.from({ length: 41 }, (_, i): [number, number] => {
-    const bend = ((i % 20) / 19) * Math.PI;
-    const side = i % 40 < 20 ? 1 : -1;
-    const x = side * (42 + 36.5 * Math.sin(bend));
-    const y = side * 36.5 * Math.cos(bend);
-    return [37.9685 + (y * 0.9 + x * 0.44) / 111_320, 23.7412 + (x * 0.9 - y * 0.44) / 87_760];
-  });
+/** Where `d` metres round a 400 m track is: two straights and two bends of 36.5 m radius, turned a little from north. */
+function trackAt(d: number): [number, number] {
+  const [straight, r] = [84.4, 36.5];
+  const half = straight + Math.PI * r;
+  const at = d % (2 * half);
+  const side = at < half ? 1 : -1;
+  const along = at % half;
+  const bend = Math.max(0, along - straight) / r;
+  const x = side * (Math.min(along, straight) - straight / 2 + r * Math.sin(bend));
+  const y = side * -r * Math.cos(bend);
+  return [37.9685 + (y * 0.9 + x * 0.44) / 111_320, 23.7412 + (x * 0.9 - y * 0.44) / 87_760];
+}
+
+const trackLap = () => Array.from({ length: 41 }, (_, i) => trackAt(i * 10));
 
 /** A made-up sky for each day, in turn: WMO code, wind (km/h) and where it blows from, and how much cooler or warmer. */
 const DEMO_DAYS = [

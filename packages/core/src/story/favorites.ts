@@ -35,8 +35,8 @@ export function sessionKind(activity: Activity): SessionKind {
   const sports = activity.legs.flatMap((l) => (l.kind === 'transition' ? [] : [l.kind]));
   return {
     sport: sports.length > 1 ? 'multisport' : (sports[0] ?? 'other'),
-    // Trainer rides, treadmill runs and pool swims, or anything without a GPS track.
-    indoor: hintedScene(activity) !== null || routeLegs(activity).length === 0,
+    // Trainer rides, treadmill runs and pool swims, or anything without a GPS track. Track sessions are outdoors.
+    indoor: ![null, 'track'].includes(hintedScene(activity)) || routeLegs(activity).length === 0,
     intervals: isWorkout(activity),
   };
 }
