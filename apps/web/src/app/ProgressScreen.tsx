@@ -53,8 +53,10 @@ export function ProgressScreen({ p, onBack }: { p: ProgressState; onBack: () => 
         setExporting({ kind: 'done', message: `Saved ${Math.round(file.size / 1e3)} KB PNG.` });
       }
     } catch (e) {
+      // Cancel has already put the page back, and another export may be running by now.
+      if (ac.signal.aborted) return;
       setExporting(null);
-      if (!ac.signal.aborted) setExportError(e instanceof Error ? e.message : String(e));
+      setExportError(e instanceof Error ? e.message : String(e));
     }
   };
 

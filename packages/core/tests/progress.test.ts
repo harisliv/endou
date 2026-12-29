@@ -91,12 +91,41 @@ test('one sport, in the athlete’s own dates, oldest first; walks are not runs'
 
 describe('layout', () => {
   const square = '_ibE_ibE_af@??_af@~`f@??~`f@';
+  /** Points in metres as Strava would encode them, near the equator so both axes scale alike. */
+  const metres = (points: number[][]) => {
+    let last = [0, 0];
+    let out = '';
+    for (const p of points) {
+      const at = p.map((v) => Math.round((v / 111_320) * 1e5));
+      for (const d of [at[1] - last[1], at[0] - last[0]]) {
+        let bits = d < 0 ? ~(d << 1) : d << 1;
+        for (; bits >= 32; bits >>= 5) out += String.fromCharCode((32 | (bits & 31)) + 63);
+        out += String.fromCharCode(bits + 63);
+      }
+      last = at;
+    }
+    return out;
+  };
+  const oval = Array.from({ length: 41 }, (_, i) => {
+    const side = i % 40 < 20 ? 1 : -1;
+    const bend = ((i % 20) / 19) * Math.PI;
+    return [side * (42 + 36.5 * Math.sin(bend)), side * 36.5 * Math.cos(bend)];
+  });
+  const track = metres(oval);
+
+  test('laps of a track are drawn as a track; hill repeats and a jog to the track keep their route', () => {
+    const lines = (route: string, distance: number) =>
+      progressLayout([activity(1, { route, distance })], 'run').slots[0].paths.length;
+    expect(lines(track, 9600)).toBe(2);
+    expect(lines(metres([0, 178, 0, 178, 0].map((y) => [y / 5, y])), 1400)).toBe(1);
+    expect(lines(metres([[400, 0], ...oval]), 5000)).toBe(1);
+  });
 
   test('every drawing stays in its slot and off its date, at every count', () => {
     const kinds = [
       activity(0, { route: square }),
       activity(0, { trainer: true }),
-      activity(0, { sportType: 'Run', route: null }),
+      activity(0, { route: track, distance: 9600 }),
     ];
     for (const n of [1, 2, 3, 5, 11, 23, 46, 92, MAX_SLOTS]) {
       const { slots } = progressLayout(

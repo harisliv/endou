@@ -5,7 +5,7 @@ import type { ProgressActivity, StravaActivity, StravaLap, StravaStreams } from 
 
 const API = 'https://www.strava.com/api/v3';
 export const PER_PAGE = 30;
-/** The most Strava gives at once, so three months are normally one read. */
+/** The most Strava gives at once, so three months are normally one read, and one more to see that it was all. */
 export const PROGRESS_PER_PAGE = 200;
 
 /**
@@ -164,7 +164,8 @@ export async function progressActivities(
       device: a.device_name ?? null,
       route: a.map?.summary_polyline || null,
     }));
-  return { activities, hasMore: raw.length === PROGRESS_PER_PAGE };
+  // Strava may send a short page before the last one, so only an empty page means the end.
+  return { activities, hasMore: raw.length > 0 };
 }
 
 export async function activityStreams(token: string, id: number): Promise<StravaStreams> {

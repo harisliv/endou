@@ -324,7 +324,8 @@ function demoRoute(km: number, r: () => number): string {
 export async function demoProgress(from: string, to: string): Promise<ProgressActivity[]> {
   await new Promise((r) => setTimeout(r, 300));
   const list: ProgressActivity[] = [];
-  const add = (a: Omit<ProgressActivity, 'id'>) => list.push({ id: 1000 + list.length + Date.parse(from) / DAY, ...a });
+  const add = (a: Omit<ProgressActivity, 'id'>) =>
+    list.push({ id: (Date.parse(a.startLocal.slice(0, 10)) / DAY) * 100 + a.sportType.length, ...a });
   for (let t = Date.parse(from); t <= Math.min(Date.parse(to), Date.now()); t += DAY) {
     const r = rand((t / DAY) * 7919);
     r();
@@ -335,7 +336,7 @@ export async function demoProgress(from: string, to: string): Promise<ProgressAc
     if ([0, 2, 4].includes(weekday) || (weekday === 6 && r() < 0.4)) {
       const km = weekday === 0 ? 14 + r() * 10 : 5 + r() * 8;
       if (weekday === 2 && (t / DAY) % 3 === 0)
-        add({ ...base, sportType: 'Run', distance: 9600, route: encodePolyline(trackLaps()) });
+        add({ ...base, sportType: 'Run', distance: 9600, route: encodePolyline(trackLap()) });
       else if ((t / DAY) % 10 === 0) add({ ...base, sportType: 'Run', distance: 8000, trainer: true });
       else add({ ...base, sportType: 'Run', distance: km * 1000, route: demoRoute(km, r) });
     }
@@ -353,8 +354,15 @@ export async function demoProgress(from: string, to: string): Promise<ProgressAc
   return list;
 }
 
-/** Two laps of a 400 m track. */
-const trackLaps = () => Array.from({ length: 81 }, (_, i) => loop([37.9685, 23.7412], 400, 0)(i * 10));
+/** A lap of a 400 m track: two straights and two bends of 36.5 m radius, turned a little from north. */
+const trackLap = () =>
+  Array.from({ length: 41 }, (_, i): [number, number] => {
+    const bend = ((i % 20) / 19) * Math.PI;
+    const side = i % 40 < 20 ? 1 : -1;
+    const x = side * (42 + 36.5 * Math.sin(bend));
+    const y = side * 36.5 * Math.cos(bend);
+    return [37.9685 + (y * 0.9 + x * 0.44) / 111_320, 23.7412 + (x * 0.9 - y * 0.44) / 87_760];
+  });
 
 /** A made-up sky for each day, in turn: WMO code, wind (km/h) and where it blows from, and how much cooler or warmer. */
 const DEMO_DAYS = [

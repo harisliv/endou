@@ -268,6 +268,7 @@ export const activities = action({
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Three months, which is the longest a Progress image covers. */
 const PROGRESS_MAX_DAYS = 92;
+const PROGRESS_MAX_PAGES = 10;
 
 /** One page of the activities between two days, for the Progress image. Passed through, never stored. */
 export const progress = action({
@@ -275,9 +276,8 @@ export const progress = action({
   handler: (ctx, { from, to, page }): Promise<{ activities: ProgressActivity[]; hasMore: boolean }> => {
     const days = DAY.test(from) && DAY.test(to) ? (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 : NaN;
     if (!(days >= 1 && days <= PROGRESS_MAX_DAYS)) throw new ConvexError('Pick a period of up to 3 months.');
-    return read(ctx, 1, (token) =>
-      progressActivities(token, { from, to, page: Math.min(10, Math.max(1, Math.floor(page))) }),
-    );
+    if (page > PROGRESS_MAX_PAGES) throw new ConvexError('Too many activities in this period.');
+    return read(ctx, 1, (token) => progressActivities(token, { from, to, page: Math.max(1, Math.floor(page)) }));
   },
 });
 

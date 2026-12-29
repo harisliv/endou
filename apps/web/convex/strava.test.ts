@@ -300,7 +300,7 @@ describe('progress', () => {
       ]);
     });
     const res = await ann.action(api.strava.progress, { from: '2026-10-01', to: '2026-12-31', page: 1 });
-    expect(res.hasMore).toBe(false);
+    expect(res.hasMore).toBe(true);
     expect(res.activities).toEqual([
       {
         id: 21,
@@ -315,6 +315,15 @@ describe('progress', () => {
     expect(asked).toHaveLength(1);
     const at = (name: string) => new Date(Number(asked[0].searchParams.get(name)) * 1000).toISOString();
     expect([at('after'), at('before')]).toEqual(['2026-09-30T10:00:00.000Z', '2027-01-01T12:00:00.000Z']);
+  });
+
+  test('is over only at an empty page, as Strava can send short ones before the last', async () => {
+    const { as } = setup();
+    const ann = as('ann');
+    await connect(ann, 'code-athlete-1');
+    vi.stubGlobal('fetch', async () => Response.json([]));
+    const res = await ann.action(api.strava.progress, { from: '2026-10-01', to: '2026-12-31', page: 2 });
+    expect(res).toEqual({ activities: [], hasMore: false });
   });
 
   test('refuses more than three months without asking Strava', async () => {

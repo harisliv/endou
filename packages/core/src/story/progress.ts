@@ -204,10 +204,6 @@ const boxOf = (pts: Pt[]) => {
 
 /** Shorter than this across, a GPS trace is a recording that never went anywhere. */
 const MIN_ROUTE_M = 30;
-/** A 400 m track is about 180 m long, a bit more with GPS noise; nobody runs this far that close to one place elsewhere. */
-const TRACK_M = 230;
-const TRACK_MIN_DISTANCE = 1200;
-
 /** The route north up in metres, or null when there is none to draw. */
 function routeOf(a: ProgressActivity): Pt[] | null {
   const pts = a.route ? decodePolyline(a.route) : [];
@@ -216,6 +212,18 @@ function routeOf(a: ProgressActivity): Pt[] | null {
   const flat = pts.map(([lat, lng]): Pt => [lng * k * 111_320, -lat * 111_320]);
   const b = boxOf(flat);
   return Math.max(b.x1 - b.x0, b.y1 - b.y0) < MIN_ROUTE_M ? null : flat;
+}
+
+/**
+ * Laps of a 400 m track: an oval 177 m by 93 m, so every point is 36 to 89 m from the middle, with some room for GPS.
+ * Hill repeats cross the middle, and a jog there and back goes further out: those keep their own route.
+ */
+function isTrack(route: Pt[], distance: number): boolean {
+  const b = boxOf(route);
+  const mid = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+  const away = dense(route, 10).map(([x, y]) => Math.hypot(x - mid[0], y - mid[1]));
+  const [near, far] = [Math.min(...away), Math.max(...away)];
+  return distance > 1200 && near > 22 && near < 55 && far > 70 && far < 115;
 }
 
 /** An arc of a circle around (cx, cy), in degrees, clockwise on screen. */
@@ -245,7 +253,7 @@ function drawingOf(a: ProgressActivity, sport: ProgressSport): (box: number, str
   if (route) {
     const b = boxOf(route);
     const long = Math.max(b.x1 - b.x0, b.y1 - b.y0);
-    if (sport === 'run' && long < TRACK_M && a.distance > TRACK_MIN_DISTANCE)
+    if (sport === 'run' && isTrack(route, a.distance))
       return (box, sw) => [stadium(box * 0.5, box * 0.3), stadium(box * 0.5 - sw * 2.3, box * 0.3 - sw * 2.3)];
     const size = sport === 'bike' ? 0.75 + km / 300 : sport === 'run' ? 0.72 + km / 70 : 0.9;
     const [cx, cy] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
