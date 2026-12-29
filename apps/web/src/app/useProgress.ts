@@ -26,7 +26,7 @@ import type { ActivityFeed } from './feed';
 /** Stepping quickly through months only asks for the one it stops on. */
 const SETTLE_MS = 350;
 
-/** The latest month is asked for again on a visit this long after it was loaded. */
+/** A month loaded before it was over is asked for again on a visit this long after. */
 const FRESH_MS = 5 * 60_000;
 
 function today(d = new Date()): string {
@@ -35,12 +35,11 @@ function today(d = new Date()): string {
 
 type Loaded = {
   feed: ActivityFeed | null;
-  /** When the latest month was loaded. */
-  at: number;
-  months: ReadonlySet<string>;
+  /** When each month was loaded. */
+  months: ReadonlyMap<string, number>;
   activities: ProgressActivity[];
 };
-const nothing = (feed: ActivityFeed | null): Loaded => ({ feed, at: 0, months: new Set(), activities: [] });
+const nothing = (feed: ActivityFeed | null): Loaded => ({ feed, months: new Map(), activities: [] });
 
 export function useProgress(feed: ActivityFeed | null, open: boolean, recent: StravaActivity[]) {
   const [unit, setUnitState] = useState<PeriodUnit>('month');
@@ -67,12 +66,16 @@ export function useProgress(feed: ActivityFeed | null, open: boolean, recent: St
   useEffect(() => {
     if (!open) return;
     setLoaded((was) => {
-      if (Date.now() - was.at < FRESH_MS) return was;
-      const from = monthStart(today(new Date(was.at)));
+      const stale = [...was.months].filter(
+        ([m, at]) => m >= monthStart(today(new Date(at))) && Date.now() - at > FRESH_MS,
+      );
+      if (!stale.length) return was;
+      const months = new Map(was.months);
+      for (const [m] of stale) months.delete(m);
       return {
         ...was,
-        months: new Set([...was.months].filter((m) => m < from)),
-        activities: was.activities.filter((a) => a.startLocal < from),
+        months,
+        activities: was.activities.filter((a) => months.has(monthStart(a.startLocal.slice(0, 10)))),
       };
     });
   }, [open]);
@@ -89,11 +92,10 @@ export function useProgress(feed: ActivityFeed | null, open: boolean, recent: St
           setLoaded((was) => {
             if (was.feed !== feed) return was;
             const all = new Map([...was.activities, ...found].map((a) => [a.id, a]));
-            const latest = ask.includes(monthStart(today()));
+            const at = Date.now();
             return {
               feed,
-              at: latest ? Date.now() : was.at,
-              months: new Set([...was.months, ...ask]),
+              months: new Map([...was.months, ...ask.map((m): [string, number] => [m, at])]),
               activities: [...all.values()],
             };
           });

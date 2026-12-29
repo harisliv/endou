@@ -115,7 +115,7 @@ export function ProgressScreen({ p, onBack }: { p: ProgressState; onBack: () => 
           role={p.layout ? 'img' : undefined}
           aria-label={
             p.layout
-              ? `${p.count} ${sport.plural}, ${label}: one slot each with its date, drawing and distance`
+              ? `${sport.label} activities, ${label}: one slot each with its date, drawing and distance`
               : undefined
           }
         >
@@ -259,7 +259,7 @@ function DateField({
       onChange={(e) => {
         const day = e.target.value;
         setDraft(day);
-        if (day >= '2000-01-01' && day <= max) onChange(day);
+        if (day.length === max.length && day >= '2000-01-01' && day <= max) onChange(day);
       }}
       onBlur={() => setDraft(value)}
     />

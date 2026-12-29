@@ -121,12 +121,18 @@ describe('layout', () => {
     expect(lines(metres([[400, 0], ...oval]), 5000)).toBe(1);
   });
 
-  test('a route over the date line is drawn whole', () => {
-    // 179.99 E to 179.99 W, 2.2 km apart, and back.
-    const { slots } = progressLayout([activity(1, { route: '?ouxia@?~zccrA?_{ccrA' })], 'run');
-    const xs = [...slots[0].paths[0].matchAll(/([-\d.]+) [-\d.]+/g)].map((m) => +m[1]);
-    expect(xs).toHaveLength(3);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(400);
+  test('a route over the date line is drawn like anywhere else', () => {
+    const bend = [
+      [-0.01, 0],
+      [0, 0.004],
+      [0.01, 0.012],
+    ];
+    const drawn = (east: number) => {
+      const lngs = bend.map(([x]) => ((x + east + 540) % 360) - 180);
+      const route = metres(bend.map(([, y], i) => [lngs[i] * 111_320, y * 111_320]));
+      return progressLayout([activity(1, { route })], 'run').slots[0].paths;
+    };
+    expect(drawn(180)).toEqual(drawn(20));
   });
 
   test('every drawing stays in its slot and off its date, at every count', () => {

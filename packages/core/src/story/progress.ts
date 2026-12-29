@@ -103,7 +103,7 @@ export function periodLabel({ from, to }: Period): string {
  * The months still to ask Strava for, oldest first: the period's latest missing month and the two before it, so
  * stepping back month by month asks once every three months. Null when the whole period is loaded.
  */
-export function missingMonths({ from, to }: Period, loaded: ReadonlySet<string>): string[] | null {
+export function missingMonths({ from, to }: Period, loaded: { has(month: string): boolean }): string[] | null {
   for (let m = monthStart(to); m >= monthStart(from); m = monthStart(m, -1))
     if (!loaded.has(m)) return [monthStart(m, -2), monthStart(m, -1), m].filter((x) => !loaded.has(x));
   return null;
