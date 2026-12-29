@@ -55,7 +55,7 @@ const fav = (name: string, kind: SessionKind, over: Partial<StoryLook> = {}): Fa
 describe('sessionKind', () => {
   test('an outdoor run, a treadmill run, a pool swim', () => {
     expect(sessionKind(one('Run', true))).toEqual({ sport: 'run', indoor: false, intervals: false });
-    expect(sessionKind(one('Run', true, true))).toEqual({ sport: 'run', indoor: true, intervals: false });
+    expect(sessionKind(one('Run', false, true))).toEqual({ sport: 'run', indoor: true, intervals: false });
     expect(sessionKind(one('Swim', false))).toEqual({ sport: 'swim', indoor: true, intervals: false });
   });
   test('reps with recoveries are intervals', () => {
@@ -79,7 +79,7 @@ describe('favoritesFor', () => {
       'Track intervals',
       'Intervals outdoor',
     ]);
-    expect(favoritesFor(favorites, one('Run', true, true)).map((f) => f.name)).toEqual(['Treadmill']);
+    expect(favoritesFor(favorites, one('Run', false, true)).map((f) => f.name)).toEqual(['Treadmill']);
     expect(favoritesFor(favorites, one('Ride', true))).toEqual([]);
   });
   test('a favorite whose view the activity cannot show does not fit', () => {

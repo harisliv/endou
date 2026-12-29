@@ -113,12 +113,82 @@ describe('layout', () => {
   });
   const track = metres(oval);
 
-  test('laps of a track are drawn as a track; hill repeats and a jog to the track keep their route', () => {
-    const lines = (route: string, distance: number) =>
-      progressLayout([activity(1, { route, distance })], 'run').slots[0].paths.length;
-    expect(lines(track, 9600)).toBe(2);
-    expect(lines(metres([0, 178, 0, 178, 0].map((y) => [y / 5, y])), 1400)).toBe(1);
-    expect(lines(metres([[400, 0], ...oval]), 5000)).toBe(1);
+  const drawn = (over: Partial<ProgressActivity>) => progressLayout([activity(1, over)], 'run').slots[0].paths;
+  const TRACK = drawn({ route: track, distance: 9600 });
+  const TREADMILL = drawn({ trainer: true });
+  /** Laps with GPS that wanders by up to `noise` metres, turned by `turn` and moved away from the start. */
+  const laps = (n: number, noise: number, turn = 0.6, at = [0, 0]) =>
+    Array.from({ length: n }, (_, lap) =>
+      oval.slice(0, 40).map(([x, y], i) => {
+        const [u, v] = [x + noise * Math.sin(lap * 7 + i * 3), y + noise * Math.cos(lap * 5 + i * 2)];
+        return [at[0] + u * Math.cos(turn) - v * Math.sin(turn), at[1] + u * Math.sin(turn) + v * Math.cos(turn)];
+      }),
+    ).flat();
+
+  test('a track session is drawn as a track, whatever else the route has in it', () => {
+    expect(TRACK).toHaveLength(2);
+    for (const turn of [0, 0.4, 0.8, 1.2, 1.6, 2, 2.4, 2.8])
+      expect(drawn({ route: metres(laps(20, 6, turn)), distance: 8000 })).toEqual(TRACK);
+    // Across the infield and back.
+    const infield = [...laps(12, 5), [0, 0], [30, -10], [-20, 15], ...laps(12, 5)];
+    expect(drawn({ route: metres(infield), distance: 10_000 })).toEqual(TRACK);
+    // 900 m there and 900 m back.
+    const jog = [
+      [900, 700],
+      [900, 0],
+      [500, 0],
+    ];
+    const session = [...jog, ...laps(10, 4), ...jog.toReversed()];
+    expect(drawn({ route: metres(session), distance: 7300 })).toEqual(TRACK);
+    // The same with its laps drawn once.
+    const lap = laps(1, 0);
+    const once = [...jog, ...lap, lap[0], ...jog.toReversed()];
+    expect(drawn({ route: metres(once), distance: 7300 })).toEqual(TRACK);
+  });
+
+  test('hill repeats, blocks, a pitch and a long run past a track keep their route', () => {
+    const route = (points: number[][], distance: number) => drawn({ route: metres(points), distance });
+    const round = (w: number, h: number) =>
+      Array.from({ length: 10 }, () => [[0, 0], [w, 0], [w, h], [0, h]]).flat(); // prettier-ignore
+    expect(
+      route(
+        [0, 178, 0, 178, 0].map((y) => [y / 5, y]),
+        1400,
+      ),
+    ).toHaveLength(1);
+    expect(route(round(300, 200), 10_000)).toHaveLength(1);
+    expect(route(round(105, 68), 3460)).toHaveLength(1);
+    expect(route([[6000, 0], ...laps(4, 4), [0, 6000]], 13_600)).toHaveLength(1);
+  });
+
+  test('a treadmill only for a run Strava marks as indoor that has no route of its own', () => {
+    expect(TREADMILL).toHaveLength(2);
+    expect(TREADMILL).not.toEqual(TRACK);
+    expect(drawn({ route: null })).toEqual(TRACK);
+    expect(drawn({ trainer: true, route: metres(laps(20, 5)), distance: 8000 })).toEqual(TRACK);
+    expect(
+      drawn({
+        trainer: true,
+        route: metres([
+          [0, 0],
+          [3000, 0],
+          [3000, 3000],
+        ]),
+        distance: 6000,
+      }),
+    ).toHaveLength(1);
+    expect(drawn({ trainer: true, route: track, distance: 8000 })).toEqual(TRACK);
+    // GPS drifting around a gym.
+    expect(
+      drawn({
+        trainer: true,
+        route: metres([
+          [0, 0],
+          [60, 20],
+          [10, 50],
+        ]),
+      }),
+    ).toEqual(TREADMILL);
   });
 
   test('a route over the date line is drawn like anywhere else', () => {
@@ -127,12 +197,12 @@ describe('layout', () => {
       [0, 0.004],
       [0.01, 0.012],
     ];
-    const drawn = (east: number) => {
+    const across = (east: number) => {
       const lngs = bend.map(([x]) => ((x + east + 540) % 360) - 180);
       const route = metres(bend.map(([, y], i) => [lngs[i] * 111_320, y * 111_320]));
       return progressLayout([activity(1, { route })], 'run').slots[0].paths;
     };
-    expect(drawn(180)).toEqual(drawn(20));
+    expect(across(180)).toEqual(across(20));
   });
 
   test('every drawing stays in its slot and off its date, at every count', () => {

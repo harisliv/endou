@@ -17,12 +17,12 @@ describe('openingStory', () => {
     expect(openingStory(one('Run', true))).toEqual({ view: 'route', routeLeg: 0 });
   });
   test('a treadmill run opens on the treadmill, a pool swim in the pool, a trainer ride indoors', () => {
-    expect(openingStory(one('Run', true, true)).view).toBe('treadmill');
+    expect(openingStory(one('Run', false, true)).view).toBe('treadmill');
     expect(openingStory(one('Swim', false)).view).toBe('pool');
     expect(openingStory(one('Ride', false, true)).view).toBe('indoor');
   });
   test('without GPS or hints the first lap view is the only story', () => {
-    expect(openingStory(one('Run', false))).toEqual({ view: 'treadmill', routeLeg: null });
+    expect(openingStory(one('Run', false))).toEqual({ view: 'track', routeLeg: null });
   });
   test('a race opens on its first leg out of the water', () => {
     const race = buildActivity([

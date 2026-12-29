@@ -56,7 +56,7 @@ describe('isOutdoor', () => {
     expect(isOutdoor(outdoorRun())).toBe(true);
   });
   test('trainer, virtual and GPS-less sessions are not', () => {
-    expect(isOutdoor(outdoorRun(MORNING, { trainer: true }))).toBe(false);
+    expect(isOutdoor(outdoorRun(MORNING, { sportType: 'VirtualRun' }))).toBe(false);
     const zwift = buildActivity([
       {
         summary: summary({ start: MORNING, elapsed: 3601, sportType: 'VirtualRide', hasGps: true }),

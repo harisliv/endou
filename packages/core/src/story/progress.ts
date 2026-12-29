@@ -2,6 +2,7 @@
 // activity: its date, its drawing and its kilometres. Dates are plain "YYYY-MM-DD" strings in the athlete's own time.
 
 import { garminDevices } from '../model';
+import { boxOf, dense, flatRoute, isTrack, wentSomewhere, type Pt } from '../runRoute';
 import { legKindOf } from '../strava/group';
 import type { ProgressActivity } from '../strava/types';
 
@@ -163,7 +164,6 @@ export const SPORT_STYLE: Record<ProgressSport, string> = { run: 'blue', bike: '
 
 // ---- Drawings: polylines around the origin, in pixels ----
 
-type Pt = [number, number];
 type Drawing = Pt[][];
 
 /** Google's encoded polyline format, which Strava uses, to [lat, lng] pairs. */
@@ -191,44 +191,6 @@ export function decodePolyline(text: string): Pt[] {
   return out;
 }
 
-const boxOf = (pts: Pt[]) => {
-  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const [x, y] of pts) {
-    x0 = Math.min(x0, x);
-    x1 = Math.max(x1, x);
-    y0 = Math.min(y0, y);
-    y1 = Math.max(y1, y);
-  }
-  return { x0, x1, y0, y1 };
-};
-
-/** Shorter than this across, a GPS trace is a recording that never went anywhere. */
-const MIN_ROUTE_M = 30;
-/** The route north up in metres, or null when there is none to draw. */
-function routeOf(a: ProgressActivity): Pt[] | null {
-  const pts = a.route ? decodePolyline(a.route) : [];
-  if (pts.length < 2) return null;
-  const k = Math.cos((pts[0][0] * Math.PI) / 180);
-  // Measured from the start, the short way round, so a route over the date line stays whole.
-  const east = (lng: number) => ((((lng - pts[0][1] + 180) % 360) + 360) % 360) - 180;
-  const flat = pts.map(([lat, lng]): Pt => [east(lng) * k * 111_320, -lat * 111_320]);
-  const b = boxOf(flat);
-  return Math.max(b.x1 - b.x0, b.y1 - b.y0) < MIN_ROUTE_M ? null : flat;
-}
-
-/**
- * Laps of a 400 m track: an oval 177 m by 93 m, so every point is 36 to 89 m from the middle, with some room for GPS.
- * Hill repeats cross the middle, and a jog there and back goes further out: those keep their own route.
- */
-function isTrack(route: Pt[], distance: number): boolean {
-  const b = boxOf(route);
-  if (distance < 1200 || Math.max(b.x1 - b.x0, b.y1 - b.y0) > 230) return false;
-  const mid = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
-  const away = dense(route, 10).map(([x, y]) => Math.hypot(x - mid[0], y - mid[1]));
-  const [near, far] = [Math.min(...away), Math.max(...away)];
-  return near > 22 && near < 55 && far > 70 && far < 115;
-}
-
 /** An arc of a circle around (cx, cy), in degrees, clockwise on screen. */
 const arc = (cx: number, cy: number, r: number, from: number, to: number): Pt[] => {
   const n = Math.max(8, Math.ceil(Math.abs(to - from) / 8));
@@ -245,19 +207,32 @@ const stadium = (w: number, h: number, y = 0): Pt[] => [
   [w - h, y - h],
 ];
 
+/** The route to draw, if the activity has a real one. A virtual ride's GPS is a road in a game. */
+function drawnRoute(a: ProgressActivity, sport: ProgressSport): Pt[] | null {
+  if (!a.route || a.sportType.startsWith('Virtual') || (a.trainer && sport !== 'run')) return null;
+  const route = flatRoute(decodePolyline(a.route));
+  return route && a.trainer && !wentSomewhere(route, a.distance) ? null : route;
+}
+
+/** Laps of a track, as its two edges. */
+const trackFigure = (box: number, sw: number): Drawing => [
+  stadium(box * 0.5, box * 0.3),
+  stadium(box * 0.5 - sw * 2.3, box * 0.3 - sw * 2.3),
+];
+
 /**
  * What a slot draws, as a function of its box and stroke: the route, or a simple figure when there is none (lengths
- * of a pool, a treadmill, a bike wheel) or when it is laps of a track. Longer rides and runs draw a little larger.
+ * of a pool, a bike wheel, a track) or when it is laps of a track. A treadmill only when Strava says the run was
+ * indoors: a run that merely has no route gets the track, as in the activity list. Longer rides and runs draw a
+ * little larger.
  */
 function drawingOf(a: ProgressActivity, sport: ProgressSport): (box: number, stroke: number) => Drawing {
-  // A virtual ride's GPS is a road in a game.
-  const route = a.trainer || a.sportType.startsWith('Virtual') ? null : routeOf(a);
+  const route = drawnRoute(a, sport);
   const km = a.distance / 1000;
   if (route) {
     const b = boxOf(route);
     const long = Math.max(b.x1 - b.x0, b.y1 - b.y0);
-    if (sport === 'run' && isTrack(route, a.distance))
-      return (box, sw) => [stadium(box * 0.5, box * 0.3), stadium(box * 0.5 - sw * 2.3, box * 0.3 - sw * 2.3)];
+    if (sport === 'run' && isTrack(route, a.distance)) return trackFigure;
     const size = sport === 'bike' ? 0.75 + km / 300 : sport === 'run' ? 0.72 + km / 70 : 0.9;
     const [cx, cy] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
     return (box) => {
@@ -281,6 +256,7 @@ function drawingOf(a: ProgressActivity, sport: ProgressSport): (box: number, str
     };
   }
   if (sport === 'bike') return (box) => [arc(0, 0, box * 0.4, 0, 360), arc(0, 0, box * 0.11, 0, 360)];
+  if (!a.trainer && !a.sportType.startsWith('Virtual')) return trackFigure;
   return (box) => {
     const s = box * 0.9;
     return [
@@ -292,17 +268,6 @@ function drawingOf(a: ProgressActivity, sport: ProgressSport): (box: number, str
       ],
     ];
   };
-}
-
-/** Extra points so that none are further apart than `step`, for checking what a line passes over. */
-function dense(line: Pt[], step: number): Pt[] {
-  const out: Pt[] = [line[0]];
-  for (let i = 1; i < line.length; i++) {
-    const [[x0, y0], [x1, y1]] = [line[i - 1], line[i]];
-    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / step));
-    for (let j = 1; j <= n; j++) out.push([x0 + ((x1 - x0) * j) / n, y0 + ((y1 - y0) * j) / n]);
-  }
-  return out;
 }
 
 const pathOf = (line: Pt[], dx: number, dy: number) =>

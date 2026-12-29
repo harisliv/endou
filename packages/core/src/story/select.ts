@@ -51,7 +51,7 @@ export function lapScenesFor(activity: Activity): LapScene[] {
 /** The lap view the source says the activity happened in, if any. */
 export function hintedScene(activity: Activity): LapScene | null {
   const h = activity.hints;
-  return h.pool ? 'pool' : h.indoor ? 'indoor' : h.treadmill ? 'treadmill' : null;
+  return h.pool ? 'pool' : h.indoor ? 'indoor' : h.treadmill ? 'treadmill' : h.track ? 'track' : null;
 }
 
 /** How a freshly picked activity opens: which leg the route story shows, and which view. */
@@ -60,7 +60,7 @@ export function openingStory(activity: Activity): { view: View; routeLeg: number
   return {
     // A race opens on its first leg out of the water: open-water GPS is the least flattering track.
     routeLeg: legs.find((i) => activity.legs[i].kind !== 'swim') ?? legs[0] ?? null,
-    // Indoor and pool sessions open in their venue; without a GPS track a lap view is the only story.
+    // Indoor, pool and track sessions open in their venue; without a GPS route a lap view is the only story.
     view: hintedScene(activity) ?? (legs.length ? 'route' : (lapScenesFor(activity)[0] ?? 'route')),
   };
 }
