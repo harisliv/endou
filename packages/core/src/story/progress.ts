@@ -2,7 +2,7 @@
 // activity: its date, its drawing and its kilometres. Dates are plain "YYYY-MM-DD" strings in the athlete's own time.
 
 import { garminDevices } from '../model';
-import { boxOf, coversDistance, dense, flatRoute, isTrack, type Pt } from '../runRoute';
+import { boxOf, dense, flatRoute, isTrack, wentSomewhere, type Pt } from '../runRoute';
 import { legKindOf } from '../strava/group';
 import type { ProgressActivity } from '../strava/types';
 
@@ -211,7 +211,7 @@ const stadium = (w: number, h: number, y = 0): Pt[] => [
 function drawnRoute(a: ProgressActivity, sport: ProgressSport): Pt[] | null {
   if (!a.route || a.sportType.startsWith('Virtual') || (a.trainer && sport !== 'run')) return null;
   const route = flatRoute(decodePolyline(a.route));
-  return route && a.trainer && !coversDistance(route, a.distance) ? null : route;
+  return route && a.trainer && !wentSomewhere(route, a.distance) ? null : route;
 }
 
 /** Laps of a track, as its two edges. */

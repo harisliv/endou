@@ -140,6 +140,10 @@ describe('layout', () => {
     ];
     const session = [...jog, ...laps(10, 4), ...jog.toReversed()];
     expect(drawn({ route: metres(session), distance: 7300 })).toEqual(TRACK);
+    // The same with its laps drawn once.
+    const lap = laps(1, 0);
+    const once = [...jog, ...lap, lap[0], ...jog.toReversed()];
+    expect(drawn({ route: metres(once), distance: 7300 })).toEqual(TRACK);
   });
 
   test('hill repeats, blocks, a pitch and a long run past a track keep their route', () => {
@@ -173,6 +177,7 @@ describe('layout', () => {
         distance: 6000,
       }),
     ).toHaveLength(1);
+    expect(drawn({ trainer: true, route: track, distance: 8000 })).toEqual(TRACK);
     // GPS drifting around a gym.
     expect(
       drawn({

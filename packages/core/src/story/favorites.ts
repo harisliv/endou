@@ -32,11 +32,12 @@ export type StoryLook = {
 export type Favorite = { id: string; name: string; kind: SessionKind; look: StoryLook };
 
 export function sessionKind(activity: Activity): SessionKind {
+  const scene = hintedScene(activity);
   const sports = activity.legs.flatMap((l) => (l.kind === 'transition' ? [] : [l.kind]));
   return {
     sport: sports.length > 1 ? 'multisport' : (sports[0] ?? 'other'),
-    // Trainer rides, treadmill runs and pool swims, or anything without a GPS track. Track sessions are outdoors.
-    indoor: ![null, 'track'].includes(hintedScene(activity)) || routeLegs(activity).length === 0,
+    // Trainer rides, treadmill runs and pool swims, or anything else without a GPS track. A track is outdoors.
+    indoor: scene !== 'track' && (scene !== null || routeLegs(activity).length === 0),
     intervals: isWorkout(activity),
   };
 }

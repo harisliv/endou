@@ -40,70 +40,84 @@ export function flatRoute(pts: Pt[]): Pt[] | null {
 const lengthOf = (line: Pt[]) =>
   line.reduce((sum, [x, y], i) => (i ? sum + Math.hypot(x - line[i - 1][0], y - line[i - 1][1]) : 0), 0);
 
-/** Whether a run marked as indoor went somewhere all the same: nobody moves that far on a treadmill. */
-export const coversDistance = (route: Pt[], distance: number) => lengthOf(route) >= distance / 2;
-
 /** Half a straight of a 400 m track, and the middle of its lanes' distance from the line between its two bends. */
 const HALF_STRAIGHT = 42;
 const LANES_AT = 40;
 /** GPS puts a runner this far off those lanes and still on the track. */
 const LANES_SLACK = 16;
 const TRACK_SECTORS = 16;
+/** The route is walked in steps this long, so a lap is about 40 of them: fewer with corners cut, more with noise. */
+const STEP_M = 10;
+const LAP_STEPS = [36, 52];
+/** How close to its start a lap has to end. */
+const LAP_CLOSES_M = 25;
 
-const median = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1];
+/** Points every `step` along a line. */
+function paced(line: Pt[], step: number): Pt[] {
+  const out: Pt[] = [line[0]];
+  let left = step;
+  for (let i = 1; i < line.length; i++) {
+    const [[x0, y0], [x1, y1]] = [line[i - 1], line[i]];
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    for (; left <= d; left += step) out.push([x0 + ((x1 - x0) * left) / d, y0 + ((y1 - y0) * left) / d]);
+    left -= d;
+  }
+  return out;
+}
 
 /**
- * A track session: at least three laps of a 400 m track, making up at least half of the distance. The track is
- * looked for wherever most of the run is, at any angle, so jogging there and back, crossing the infield and stray
- * GPS don't hide it. Strava's simplified route may leave laps out, so what isn't on the track is measured instead.
+ * A track session: laps of a 400 m track make up at least half of the distance. Any stretch of about 400 m that ends
+ * where it began may be a lap, and its middle and direction place the track, so jogging there and back, crossing the
+ * infield and stray GPS don't hide it. Strava's simplified route may leave laps out, so what isn't on the track is
+ * measured instead.
  */
 export function isTrack(route: Pt[], distance: number): boolean {
-  if (distance < 1200) return false;
-  const pts = dense(route, 10);
-  const mid = [median(pts.map((p) => p[0])), median(pts.map((p) => p[1]))];
-  const close = pts.filter(([x, y]) => Math.hypot(x - mid[0], y - mid[1]) < 230);
-  const box = boxOf(close);
-  // Too small for a track, or too narrow (hill repeats, a road there and back).
-  if (close.length < 30 || Math.hypot(box.x1 - box.x0, box.y1 - box.y0) < 140) return false;
-
-  /** How far a point is from the middle of the lanes, for a track centred on (cx, cy) and turned by `turn`. */
-  const offLanes = ([x, y]: Pt, cx: number, cy: number, cos: number, sin: number) => {
+  const pts = paced(route, STEP_M);
+  const some = pts.filter((_, i) => i % Math.ceil(pts.length / 200) === 0);
+  let best = { on: 0, cx: 0, cy: 0, cos: 1, sin: 0 };
+  /** Whether a point is on the lanes of a track centred on (cx, cy) with its straights along (cos, sin). */
+  const onLanes = ([x, y]: Pt, { cx, cy, cos, sin }: typeof best) => {
     const along = Math.abs((x - cx) * cos + (y - cy) * sin);
     const across = (y - cy) * cos - (x - cx) * sin;
-    return Math.abs(Math.hypot(Math.max(0, along - HALF_STRAIGHT), across) - LANES_AT);
+    return Math.abs(Math.hypot(Math.max(0, along - HALF_STRAIGHT), across) - LANES_AT) <= LANES_SLACK;
   };
-  let best = { score: 0, cx: mid[0], cy: mid[1], turn: 0 };
-  const search = (sample: Pt[], reach: number, step: number, turns: number, turnStep: number) => {
-    const from = best;
-    best = { ...best, score: 0 };
-    for (let k = -turns; k <= turns; k++) {
-      const turn = from.turn + k * turnStep;
-      const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-      for (let cx = from.cx - reach; cx <= from.cx + reach; cx += step)
-        for (let cy = from.cy - reach; cy <= from.cy + reach; cy += step) {
-          let score = 0;
-          for (const p of sample) score += Math.max(0, 1 - offLanes(p, cx, cy, cos, sin) / LANES_SLACK);
-          if (score > best.score) best = { score, cx, cy, turn };
-        }
+  for (let i = 0; i + LAP_STEPS[0] < pts.length; i++) {
+    let [steps, gap] = [0, LAP_CLOSES_M];
+    for (let n = LAP_STEPS[0]; n <= LAP_STEPS[1] && i + n < pts.length; n++) {
+      const d = Math.hypot(pts[i + n][0] - pts[i][0], pts[i + n][1] - pts[i][1]);
+      if (d < gap) [steps, gap] = [n, d];
     }
-  };
-  const some = (n: number) => {
-    const every = Math.ceil(close.length / n);
-    return close.filter((_, i) => i % every === 0);
-  };
-  // Half a turn covers every angle. Roughly first, on few points: a phone does this for every run in the picture.
-  search(some(60), 120, 15, 6, Math.PI / 12);
-  search(some(200), 10, 5, 3, Math.PI / 48);
+    if (!steps) continue;
+    const lap = pts.slice(i, i + steps);
+    const cx = lap.reduce((a, p) => a + p[0], 0) / steps;
+    const cy = lap.reduce((a, p) => a + p[1], 0) / steps;
+    let [xx, yy, xy] = [0, 0, 0];
+    for (const [x, y] of lap) {
+      xx += (x - cx) ** 2;
+      yy += (y - cy) ** 2;
+      xy += (x - cx) * (y - cy);
+    }
+    const turn = Math.atan2(2 * xy, xx - yy) / 2;
+    const track = { on: 0, cx, cy, cos: Math.cos(turn), sin: Math.sin(turn) };
+    for (const p of some) if (onLanes(p, track)) track.on++;
+    if (track.on > best.on) best = track;
+  }
 
-  const { cx, cy, turn } = best;
-  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   const sectors = new Set<number>();
   let elsewhere = 0;
-  pts.forEach((p, i) => {
-    if (offLanes(p, cx, cy, cos, sin) <= LANES_SLACK)
-      sectors.add(Math.floor((Math.atan2(p[1] - cy, p[0] - cx) / (2 * Math.PI) + 0.5) * TRACK_SECTORS) % TRACK_SECTORS);
-    else if (i) elsewhere += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-  });
-  const laps = distance - elsewhere;
-  return sectors.size >= TRACK_SECTORS - 1 && laps >= 1200 && laps >= distance / 2;
+  for (const p of pts) {
+    if (onLanes(p, best))
+      sectors.add(
+        Math.floor((Math.atan2(p[1] - best.cy, p[0] - best.cx) / (2 * Math.PI) + 0.5) * TRACK_SECTORS) % TRACK_SECTORS,
+      );
+    else elsewhere += STEP_M;
+  }
+  return best.on > 0 && sectors.size >= TRACK_SECTORS - 1 && elsewhere <= distance / 2;
 }
+
+/**
+ * Whether a run marked as indoor went somewhere all the same: nobody moves that far on a treadmill, where GPS only
+ * drifts. A simplified route may show the laps of a track once.
+ */
+export const wentSomewhere = (route: Pt[], distance: number) =>
+  lengthOf(route) >= distance / 2 || isTrack(route, distance);

@@ -139,7 +139,7 @@ describe('buildActivity', () => {
     expect(one('Run', false, true)).toEqual({ ...none, treadmill: true });
     expect(one('Run', true, true)).toEqual(none);
     expect(one('Run', true)).toEqual(none);
-    expect(one('Run', false)).toEqual(none);
+    expect(one('Run', false)).toEqual({ ...none, track: true });
     expect(one('Swim', false)).toMatchObject({ pool: true });
     expect(one('Swim', true)).toMatchObject({ pool: false });
     expect(one('VirtualRide', true)).toMatchObject({ indoor: true });

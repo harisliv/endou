@@ -3,7 +3,7 @@
 
 import type { Activity, Lap, Leg, LegKind, SceneHints, TrackPoint } from '../model';
 import { classifyLaps, type RawLap } from '../laps';
-import { coversDistance, flatRoute, isTrack } from '../runRoute';
+import { flatRoute, isTrack, wentSomewhere } from '../runRoute';
 import type { StravaActivity, StravaStreams } from './types';
 
 /** Longest pause allowed between one activity ending and the next starting. */
@@ -159,8 +159,8 @@ export function buildActivity(parts: Part[]): Activity {
 }
 
 /**
- * Strava has no pool or track flag: a swim without GPS is a pool swim, and laps of a track show in a run's route. Its
- * indoor flag on a run counts only without a real route.
+ * Strava has no pool or track flag: a swim without GPS is a pool swim, and laps of a track show in a run's route. So does
+ * a run without one. Strava's indoor flag on a run counts only without a real route.
  */
 function hintsFor({ summary, streams }: Part): SceneHints {
   const kind = legKindOf(summary.sportType);
@@ -168,12 +168,12 @@ function hintsFor({ summary, streams }: Part): SceneHints {
   const virtual = summary.sportType.startsWith('Virtual');
   const route = kind === 'run' && !virtual ? flatRoute(streams.latlng ?? []) : null;
   const treadmill =
-    kind === 'run' && (virtual || (summary.trainer && !(route && coversDistance(route, summary.distance))));
+    kind === 'run' && (virtual || (summary.trainer && !(route && wentSomewhere(route, summary.distance))));
   return {
     pool: kind === 'swim' && !gps,
     indoor: kind === 'bike' && (summary.trainer || virtual || !gps),
     treadmill,
-    track: !treadmill && !!route && isTrack(route, summary.distance),
+    track: kind === 'run' && !treadmill && (!route || isTrack(route, summary.distance)),
   };
 }
 
