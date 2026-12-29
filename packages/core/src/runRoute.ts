@@ -49,6 +49,7 @@ const TRACK_SECTORS = 16;
 /** The route is walked in steps this long, so a lap is about 40 of them: fewer with corners cut, more with noise. */
 const STEP_M = 10;
 const LAP_STEPS = [36, 52];
+const STRAIGHT_STEPS = 5;
 /** A lap reaches about 79 m either way along its straights, less when a simplified route cuts the bends. */
 const LAP_REACH_M = 67;
 /** How close to its start a lap has to end. */
@@ -110,15 +111,17 @@ export function isTrack(route: Pt[], distance: number): boolean {
 
   const sectors = new Set<number>();
   let elsewhere = 0;
-  for (const p of pts) {
-    if (onLanes(p, best))
-      sectors.add(
-        Math.floor((Math.atan2(p[1] - best.cy, p[0] - best.cx) / (2 * Math.PI) + 0.5) * TRACK_SECTORS) % TRACK_SECTORS,
-      );
-    else elsewhere += STEP_M;
-  }
-  // GPS noise makes the whole route longer than the run, on the track and off it.
-  return best.on > 0 && sectors.size >= TRACK_SECTORS - 1 && elsewhere <= Math.max(distance, pts.length * STEP_M) / 2;
+  pts.forEach((p, i) => {
+    if (onLanes(p, best)) {
+      const around = Math.atan2(p[1] - best.cy, p[0] - best.cx) / (2 * Math.PI) + 0.5;
+      sectors.add(Math.floor(around * TRACK_SECTORS) % TRACK_SECTORS);
+      return;
+    }
+    // Each step counts as its share of the straight line over the next few: GPS noise would make the way there longer.
+    const ahead = pts[i + STRAIGHT_STEPS];
+    if (ahead) elsewhere += Math.hypot(ahead[0] - p[0], ahead[1] - p[1]) / STRAIGHT_STEPS;
+  });
+  return best.on > 0 && sectors.size >= TRACK_SECTORS - 1 && elsewhere <= distance / 2;
 }
 
 /** Indoors, GPS drifts around the building, and its wandering can add up to kilometres. */
