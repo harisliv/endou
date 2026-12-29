@@ -9,6 +9,10 @@ export const Route = createRootRouteWithContext<{ convex: ConvexReactClient }>()
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       { name: 'theme-color', content: '#0b0f17' },
+      // On the Home Screen the app runs under the status bar, as a story does. iOS reads these beside the manifest.
+      { name: 'apple-mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+      { name: 'apple-mobile-web-app-title', content: 'endou' },
       { title: 'endou' },
     ],
     links: [

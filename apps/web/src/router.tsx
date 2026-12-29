@@ -2,6 +2,7 @@ import { createRouter } from '@tanstack/react-router';
 import { AuthKitProvider, useAccessToken, useAuth } from '@workos/authkit-tanstack-react-start/client';
 import { ConvexProviderWithAuth, ConvexReactClient } from 'convex/react';
 import { useCallback, useMemo } from 'react';
+import { Crash } from './app/Crash';
 import { routeTree } from './routeTree.gen';
 
 export function getRouter() {
@@ -10,6 +11,7 @@ export function getRouter() {
   const router = createRouter({
     routeTree,
     scrollRestoration: true,
+    defaultErrorComponent: Crash,
     context: { convex },
     // AuthKitProvider uses router hooks, so it has to render inside the router.
     InnerWrap: ({ children }) => (

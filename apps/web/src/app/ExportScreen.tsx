@@ -6,8 +6,16 @@
 import { downloadFile } from '@endou/story/export/exportVideo';
 import type { Format } from '@endou/story/story/Story';
 import { useEffect, useRef } from 'react';
+import { useCloseRequest } from '@/hooks/use-close-request';
 import { ExportRoad } from './ExportRoad';
 import { Icon } from './icons';
+import { isInstalled, isIOS } from './pwa';
+
+/**
+ * An iPhone's Home Screen app may open a downloaded file with no way back to endou, and its share sheet can save to
+ * Photos anyway, so there the sheet does both, and is tried again if it fails.
+ */
+export const SHEET_SAVES = isIOS && isInstalled;
 
 export type ExportScreenState =
   | { kind: 'rendering'; format: Format; percent: number }
@@ -50,6 +58,8 @@ export function ExportScreen({
   // The Export button that had the focus is gone.
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+
+  useCloseRequest(true, state.kind === 'rendering' ? onCancel : onClose);
 
   const image = state.kind === 'ready' && state.file.type === 'image/png';
   const problem = error ?? previous?.error;
@@ -97,7 +107,11 @@ export function ExportScreen({
               {state.kind === 'done' ? 'All done' : image ? 'Your image is ready' : 'Your video is ready'}
             </h2>
             <p className="m-0 mt-1 text-sm text-soft">
-              {state.kind === 'done' ? state.message : 'Pick Instagram, then Story.'}
+              {state.kind === 'done'
+                ? state.message
+                : SHEET_SAVES
+                  ? `Pick Instagram, then Story, or Save ${image ? 'Image' : 'Video'} to keep it in Photos.`
+                  : 'Pick Instagram, then Story.'}
             </p>
           </div>
         )}
@@ -123,11 +137,13 @@ export function ExportScreen({
                 className={`${buttonShape} flex-1 bg-swim text-primary-foreground`}
                 onClick={() => onShare(state.file)}
               >
-                Share to Instagram
+                {SHEET_SAVES ? 'Share or save' : 'Share to Instagram'}
               </button>
-              <button type="button" className={flatButton} onClick={() => downloadFile(state.file)}>
-                Save
-              </button>
+              {!SHEET_SAVES && (
+                <button type="button" className={flatButton} onClick={() => downloadFile(state.file)}>
+                  Save
+                </button>
+              )}
             </div>
           )}
           <div className="flex gap-2.5">

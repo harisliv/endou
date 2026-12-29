@@ -4,8 +4,9 @@ import { MAX_SLOTS, PROGRESS_SPORTS, periodLabel, type PeriodUnit } from '@endou
 import { canShareFile, downloadFile, shareFile } from '@endou/story/export/exportVideo';
 import { exportProgress, loadProgressFont, ProgressPreview } from '@endou/story/story/Progress';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { Toggle, ToggleGroup } from '@/components/animate-ui/components/base/toggle-group';
-import { ExportScreen, type ExportScreenState } from './ExportScreen';
+import { ExportScreen, SHEET_SAVES, type ExportScreenState } from './ExportScreen';
 import { Icon } from './icons';
 import { SportMarks } from './SportIcon';
 import type { ProgressState } from './useProgress';
@@ -63,6 +64,7 @@ export function ProgressScreen({ p, onBack }: { p: ProgressState; onBack: () => 
   const onShare = async (file: File) => {
     const how = await shareFile(file);
     if (how === 'cancelled') return;
+    if (how === 'failed' && SHEET_SAVES) return void toast.error('Sharing didn’t open. Try again.');
     if (how === 'failed') downloadFile(file);
     setExporting({
       kind: 'done',

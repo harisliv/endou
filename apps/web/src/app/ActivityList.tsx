@@ -22,7 +22,7 @@ export function ActivityList({
   /** Opens the Progress image. */
   onProgress: () => void;
 }) {
-  const { activities, hasMore, busy, error } = list;
+  const { activities, hasMore, busy, refreshing, error, refreshError } = list;
   const [multisport, setMultisport] = useState(false);
   const [selected, setSelected] = useState<number[]>([]);
 
@@ -53,6 +53,19 @@ export function ActivityList({
         <h1 className="m-0 text-[34px] leading-tight font-extrabold tracking-[-0.025em] [text-shadow:0_1px_16px_rgba(0,0,0,0.45)]">
           Activities
         </h1>
+        {!multisport && (
+          <button
+            type="button"
+            // Drawn as tall as its neighbour, with a finger's worth of room around it.
+            className="glass relative ml-auto flex size-[34px] flex-none items-center justify-center rounded-full text-white after:absolute after:-inset-[5px] disabled:text-white/40"
+            aria-label="Refresh activities"
+            title="Refresh"
+            disabled={busy}
+            onClick={list.refresh}
+          >
+            <Icon name="refresh" className="size-4" />
+          </button>
+        )}
         <button
           type="button"
           className="glass h-[34px] flex-none rounded-full px-3.5 text-sm font-semibold text-white aria-pressed:bg-white/92 aria-pressed:text-background"
@@ -65,6 +78,11 @@ export function ActivityList({
           {multisport ? 'Cancel' : 'Multisport'}
         </button>
       </header>
+      {refreshError && (
+        <p role="alert" className="text-shadow m-0 px-1 text-[13px] leading-snug text-rose-200">
+          {refreshError}
+        </p>
+      )}
       {!multisport && (
         <button
           type="button"
@@ -169,7 +187,7 @@ export function ActivityList({
         </button>
       )}
 
-      {busy && <p className="text-shadow px-1.5 pt-2 text-center text-soft">Loading activities…</p>}
+      {busy && !refreshing && <p className="text-shadow px-1.5 pt-2 text-center text-soft">Loading activities…</p>}
       {error && <p className="text-shadow px-1.5 pt-2 text-center text-hr">{error}</p>}
       <p className="mt-3.5 text-center text-[11px] text-soft">Powered by Strava</p>
 

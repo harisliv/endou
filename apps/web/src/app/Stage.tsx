@@ -7,9 +7,10 @@ import { checkExportSupport, canShareFile, downloadFile, shareFile } from '@endo
 import { loadThemeFonts } from '@endou/story/story/fonts';
 import { exportStory, StoryPreview, totalsFrame, type Format } from '@endou/story/story/Story';
 import { useCallback, useEffect, useRef, useState, ViewTransition } from 'react';
+import { toast } from 'sonner';
 import { Toggle, ToggleGroup } from '@/components/animate-ui/components/base/toggle-group';
 import { Slider } from '@/components/ui/slider';
-import { ExportScreen, type ExportScreenState, type PreviousActivity } from './ExportScreen';
+import { ExportScreen, SHEET_SAVES, type ExportScreenState, type PreviousActivity } from './ExportScreen';
 import type { Picked } from './feed';
 import { Icon } from './icons';
 import { OptionsSheet } from './OptionsSheet';
@@ -183,6 +184,7 @@ export function Stage({
   const onShare = async (file: File) => {
     const how = await shareFile(file);
     if (how === 'shared') setExportState({ kind: 'done', message: 'Shared.' });
+    else if (how === 'failed' && SHEET_SAVES) toast.error('Sharing didn’t open. Try again.');
     else if (how === 'failed') {
       downloadFile(file);
       setExportState({
@@ -304,7 +306,7 @@ export function Stage({
             )}
 
             {status && (
-              <div className="pointer-events-auto absolute inset-x-2.5 top-[58px] rounded-xl border border-hr/50 bg-[rgba(12,15,22,0.85)] px-3 py-2.5 text-[13px] text-rose-200">
+              <div className="pointer-events-auto absolute inset-x-2.5 top-[calc(58px+env(safe-area-inset-top))] rounded-xl border border-hr/50 bg-[rgba(12,15,22,0.85)] px-3 py-2.5 text-[13px] text-rose-200">
                 {status}
               </div>
             )}
