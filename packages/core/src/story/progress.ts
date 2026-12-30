@@ -2,7 +2,7 @@
 // activity: its date, its drawing and its kilometres. Dates are plain "YYYY-MM-DD" strings in the athlete's own time.
 
 import { garminDevices } from '../model';
-import { boxOf, dense, flatRoute, isTrack, wentSomewhere, type Pt } from '../runRoute';
+import { boxOf, dense, flatRoute, isTrack, type Pt } from '../runRoute';
 import { legKindOf } from '../strava/group';
 import type { ProgressActivity } from '../strava/types';
 
@@ -207,11 +207,13 @@ const stadium = (w: number, h: number, y = 0): Pt[] => [
   [w - h, y - h],
 ];
 
-/** The route to draw, if the activity has a real one. A virtual ride's GPS is a road in a game. */
+/**
+ * The route to draw, if the activity has a real one. A virtual activity's GPS is a road in a game. A run with GPS
+ * draws it even when Strava marks it as indoor.
+ */
 function drawnRoute(a: ProgressActivity, sport: ProgressSport): Pt[] | null {
   if (!a.route || a.sportType.startsWith('Virtual') || (a.trainer && sport !== 'run')) return null;
-  const route = flatRoute(decodePolyline(a.route));
-  return route && a.trainer && !wentSomewhere(route, a.distance) ? null : route;
+  return flatRoute(decodePolyline(a.route));
 }
 
 /** Laps of a track, as its two edges. */

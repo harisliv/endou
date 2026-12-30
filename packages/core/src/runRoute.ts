@@ -1,4 +1,4 @@
-// What a run's GPS route says about where it happened: laps of a track, or a treadmill, where GPS only drifts.
+// A run's GPS route in metres, and whether it is laps of a track.
 
 export type Pt = [number, number];
 
@@ -36,9 +36,6 @@ export function flatRoute(pts: Pt[]): Pt[] | null {
   const b = boxOf(flat);
   return Math.max(b.x1 - b.x0, b.y1 - b.y0) < MIN_ROUTE_M ? null : flat;
 }
-
-const lengthOf = (line: Pt[]) =>
-  line.reduce((sum, [x, y], i) => (i ? sum + Math.hypot(x - line[i - 1][0], y - line[i - 1][1]) : 0), 0);
 
 /** Half a straight of a 400 m track, and the middle of its lanes' distance from the line between its two bends. */
 const HALF_STRAIGHT = 42;
@@ -122,17 +119,4 @@ export function isTrack(route: Pt[], distance: number): boolean {
     if (ahead) elsewhere += Math.hypot(ahead[0] - p[0], ahead[1] - p[1]) / STRAIGHT_STEPS;
   });
   return best.on > 0 && sectors.size >= TRACK_SECTORS - 1 && elsewhere <= distance / 2;
-}
-
-/** Indoors, GPS drifts around the building, and its wandering can add up to kilometres. */
-const DRIFT_M = 100;
-
-/**
- * Whether a run marked as indoor went somewhere all the same: nobody moves that far on a treadmill. A simplified
- * route may show the laps of a track once.
- */
-export function wentSomewhere(route: Pt[], distance: number): boolean {
-  const b = boxOf(route);
-  if (Math.max(b.x1 - b.x0, b.y1 - b.y0) < DRIFT_M) return false;
-  return lengthOf(route) >= distance / 2 || isTrack(route, distance);
 }
