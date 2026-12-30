@@ -161,34 +161,20 @@ describe('layout', () => {
     expect(route([[6000, 0], ...laps(4, 4), [0, 6000]], 13_600)).toHaveLength(1);
   });
 
-  test('a treadmill only for a run Strava marks as indoor that has no route of its own', () => {
+  test('a treadmill only for a virtual run, or one Strava marks as indoor that has no GPS', () => {
     expect(TREADMILL).toHaveLength(2);
     expect(TREADMILL).not.toEqual(TRACK);
     expect(drawn({ route: null })).toEqual(TRACK);
     expect(drawn({ trainer: true, route: metres(laps(20, 5)), distance: 8000 })).toEqual(TRACK);
-    expect(
-      drawn({
-        trainer: true,
-        route: metres([
-          [0, 0],
-          [3000, 0],
-          [3000, 3000],
-        ]),
-        distance: 6000,
-      }),
-    ).toHaveLength(1);
     expect(drawn({ trainer: true, route: track, distance: 8000 })).toEqual(TRACK);
-    // GPS drifting around a gym.
-    expect(
-      drawn({
-        trainer: true,
-        route: metres([
-          [0, 0],
-          [60, 20],
-          [10, 50],
-        ]),
-      }),
-    ).toEqual(TREADMILL);
+    // Small laps, and a simplified route much shorter than the run.
+    const small = [
+      [0, 0],
+      [60, 20],
+      [10, 50],
+    ];
+    expect(drawn({ trainer: true, route: metres(small), distance: 9000 })).toHaveLength(1);
+    expect(drawn({ sportType: 'VirtualRun', route: metres(laps(20, 5)), distance: 8000 })).toEqual(TREADMILL);
   });
 
   test('a route over the date line is drawn like anywhere else', () => {

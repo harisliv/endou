@@ -127,18 +127,20 @@ describe('buildActivity', () => {
     expect(joined.legs[0].end).toBe(1170);
   });
 
-  test('scene hints: a trainer run on the treadmill unless it has a real route, GPS-less swim in the pool, virtual ride indoors', () => {
+  test('scene hints: a trainer run on the treadmill unless it has GPS, a virtual run always, GPS-less swim in the pool, virtual ride indoors', () => {
     const one = (sportType: string, gps: boolean, trainer = false) =>
       buildActivity([
         {
           summary: summary({ sportType, trainer, start: '2026-10-14T07:00:00Z', elapsed: 60 }),
-          streams: steady(60, 2, gps ? ATHENS : undefined),
+          // 60 m from end to end: however small, a route is a route.
+          streams: steady(60, 1, gps ? ATHENS : undefined),
         },
       ]).hints;
     const none = { pool: false, indoor: false, treadmill: false, track: false };
     expect(one('Run', false, true)).toEqual({ ...none, treadmill: true });
     expect(one('Run', true, true)).toEqual(none);
     expect(one('Run', true)).toEqual(none);
+    expect(one('VirtualRun', true)).toEqual({ ...none, treadmill: true });
     expect(one('Run', false)).toEqual({ ...none, track: true });
     expect(one('Swim', false)).toMatchObject({ pool: true });
     expect(one('Swim', true)).toMatchObject({ pool: false });
