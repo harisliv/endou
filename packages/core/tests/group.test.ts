@@ -132,7 +132,8 @@ describe('buildActivity', () => {
       buildActivity([
         {
           summary: summary({ sportType, trainer, start: '2026-10-14T07:00:00Z', elapsed: 60 }),
-          streams: steady(60, 2, gps ? ATHENS : undefined),
+          // 60 m from end to end: however small, a route is a route.
+          streams: steady(60, 1, gps ? ATHENS : undefined),
         },
       ]).hints;
     const none = { pool: false, indoor: false, treadmill: false, track: false };
